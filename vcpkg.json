@@ -1,7 +1,7 @@
 {
   "name": "maze",
   "version-string": "latest",
-  "builtin-baseline": "91f0baffae4e06a68a961d7f6493e8a1ca6775eb",
+  "builtin-baseline": "80f91105619ad5d1e375f7dad809bab879e6fdf2",
   "dependencies": [
     {
       "name": "fkyaml",
@@ -25,7 +25,7 @@
         "glfw-binding",
         "opengl3-binding"
       ],
-      "version>=": "1.93.0"
+      "version>=": "1.93.1"
     },
     {
       "name": "libspng",
@@ -37,7 +37,7 @@
     },
     {
       "name": "shader-slang",
-      "version>=": "2026.22"
+      "version>=": "2026.23"
     },
     {
       "name": "spdlog",
