@@ -14,7 +14,7 @@ primitives, windowing, or platform backends itself — see
   shadow map, SSAO, occlusion culling, bloom/FXAA/TAA post-processing, and
   the update/render split.
 * `capture/framecapture.hpp` / `.cpp` - the `--capture-frames` and
-  `--dump-nan-stats` debug scan (see the root `AGENTS.md`). Parsed in
+  `--dump-nan-stats` debug scan (see `../../docs/capture-flags.md`). Parsed in
   `createApplication()` under `#ifndef NDEBUG`; `MazeLayer::recordCapture()`
   feeds it float readbacks on the render thread. Test NaN and Inf by bits,
   through a pointer: the build uses fast math, so `std::isnan`, `std::isinf`
