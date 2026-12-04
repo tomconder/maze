@@ -1,7 +1,7 @@
 {
   "name": "maze",
   "version-string": "latest",
-  "builtin-baseline": "80f91105619ad5d1e375f7dad809bab879e6fdf2",
+  "builtin-baseline": "e847a87ca2cf996c461f2c9d58f7ed0c53872649",
   "dependencies": [
     {
       "name": "fkyaml",
@@ -37,7 +37,7 @@
     },
     {
       "name": "shader-slang",
-      "version>=": "2026.23"
+      "version>=": "2026.23.1"
     },
     {
       "name": "spdlog",
