@@ -1,6 +1,9 @@
 //! yeschef, the build-time asset converter. It bakes everything the asset
-//! manifest lists, and `--verify` checks a baked model.
+//! manifest lists and can pack the outputs, `--verify` checks a baked model,
+//! and `--extract-atlas` and `--insert-atlas` take the atlas out of a baked
+//! font and put it back.
 
+mod archive;
 mod atlas;
 mod bake;
 mod darken;
@@ -13,15 +16,17 @@ mod mip;
 mod model;
 mod notices;
 mod pack;
+mod progress;
 mod shaders;
 mod texture;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use bake::{Baker, Job, collect_files};
 use clap::{ArgGroup, Parser};
 use manifest::Manifest;
 use notices::{Licenses, write_notices};
 use std::collections::BTreeSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -30,7 +35,11 @@ use std::process::ExitCode;
 #[command(
     version,
     help_template = "{name} {version}\n{about-with-newline}\n{usage-heading} {usage}\n\n{all-args}",
-    group(ArgGroup::new("mode").required(true).args(["manifest", "verify"]))
+    group(
+        ArgGroup::new("mode")
+            .required(true)
+            .args(["manifest", "verify", "extract_atlas", "insert_atlas"])
+    )
 )]
 struct Cli {
     /// Bake every asset the manifest lists. An output is skipped when it is
@@ -42,6 +51,29 @@ struct Cli {
     /// Import SOURCE again and compare it with the baked OUTPUT.
     #[arg(long, num_args = 2, value_names = ["SOURCE", "OUTPUT"])]
     verify: Option<Vec<PathBuf>>,
+
+    /// Write the KTX2 atlas of the baked FONT to the file KTX2 and print the
+    /// layout ID that a manifest `atlas` entry needs.
+    #[arg(long, num_args = 2, value_names = ["FONT", "KTX2"])]
+    extract_atlas: Option<Vec<PathBuf>>,
+
+    /// Replace the atlas of the baked FONT with the file KTX2, which must have
+    /// the same format, size and mip levels and no supercompression. The next
+    /// bake of the font overwrites it unless the manifest names the atlas.
+    #[arg(long, num_args = 2, value_names = ["KTX2", "FONT"])]
+    insert_atlas: Option<Vec<PathBuf>>,
+
+    /// After the bake, write the outputs into one asset pack in DIR, which
+    /// cannot be the output directory or a folder in it. The pack is written
+    /// again only when an output changed.
+    #[arg(long, value_name = "DIR", requires = "manifest")]
+    pack: Option<PathBuf>,
+
+    /// When a saved font atlas was made for another layout, warn and use the
+    /// drawn atlas in place of failing. The font then bakes again every time.
+    /// For debug builds.
+    #[arg(long, requires = "manifest")]
+    allow_stale_atlas: bool,
 
     /// Leave `#line` directives out of the shader pack.
     #[arg(long, requires = "manifest")]
@@ -78,10 +110,16 @@ enum Failure {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let outcome = match (&cli.manifest, &cli.verify) {
-        (Some(paths), _) => bake_manifest(&cli, &paths[0], &paths[1]),
-        (_, Some(paths)) => model::verify(&paths[0], &paths[1]).map_err(Failure::Bake),
-        _ => unreachable!("clap requires one mode"),
+    let outcome = if let Some(paths) = &cli.manifest {
+        bake_manifest(&cli, &paths[0], &paths[1])
+    } else if let Some(paths) = &cli.verify {
+        model::verify(&paths[0], &paths[1]).map_err(Failure::Bake)
+    } else if let Some(paths) = &cli.extract_atlas {
+        font::extract_atlas(&paths[0], &paths[1]).map_err(Failure::Bake)
+    } else if let Some(paths) = &cli.insert_atlas {
+        font::insert_atlas(&paths[0], &paths[1]).map_err(Failure::Bake)
+    } else {
+        unreachable!("clap requires one mode")
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -99,6 +137,10 @@ fn main() -> ExitCode {
 fn bake_manifest(cli: &Cli, manifest_path: &Path, output_dir: &Path) -> Result<(), Failure> {
     let manifest = Manifest::load(manifest_path)
         .map_err(|error| Failure::Manifest(error.context(manifest_path.display().to_string())))?;
+    // A bad --pack is a bad command line, so it fails before the bake.
+    if let Some(pack) = &cli.pack {
+        archive::check_folder(pack, output_dir).map_err(Failure::Manifest)?;
+    }
     let mut baker = Baker::new(manifest_path, output_dir).map_err(Failure::Bake)?;
 
     bake_all(
@@ -106,6 +148,7 @@ fn bake_manifest(cli: &Cli, manifest_path: &Path, output_dir: &Path) -> Result<(
         &manifest,
         !cli.no_line_directives,
         !cli.no_debug_assets,
+        cli.allow_stale_atlas,
     )
     .map_err(Failure::Bake)?;
 
@@ -114,6 +157,16 @@ fn bake_manifest(cli: &Cli, manifest_path: &Path, output_dir: &Path) -> Result<(
             "removed orphan {}",
             orphan.to_string_lossy().replace('\\', "/")
         );
+    }
+
+    if let Some(pack) = &cli.pack {
+        let cap = manifest.pack.max_file_size;
+        if let Some(warnings) = archive::update(&baker, pack, cap).map_err(Failure::Bake)? {
+            for warning in warnings {
+                eprintln!("yeschef: warning: {warning}");
+            }
+            println!("asset pack -> {}", pack.display());
+        }
     }
 
     // Asset licenses come from the manifest and code licenses from the command
@@ -145,6 +198,7 @@ fn bake_all(
     manifest: &Manifest,
     line_directives: bool,
     debug_assets: bool,
+    allow_stale_atlas: bool,
 ) -> Result<()> {
     let mut jobs = Vec::new();
 
@@ -179,8 +233,14 @@ fn bake_all(
 
     for font in &manifest.fonts {
         let from = baker.source(&font.source);
-        jobs.push(Job::new(&font.output, vec![from.clone()], move |to| {
-            font::convert(&from, to, &font.sizes)
+        let saved = font.atlas.as_ref().map(|atlas| font::Saved {
+            file: baker.source(&atlas.file),
+            layout: atlas.layout.clone(),
+        });
+        let mut inputs = vec![from.clone()];
+        inputs.extend(saved.iter().map(|saved| saved.file.clone()));
+        jobs.push(Job::new(&font.output, inputs, move |to| {
+            font::convert(&from, to, &font.sizes, saved.as_ref(), allow_stale_atlas)
         }));
     }
 
@@ -193,6 +253,20 @@ fn bake_all(
         let inputs = sprites.iter().map(|(_, path)| path.clone()).collect();
         jobs.push(Job::new(&atlas.output, inputs, move |to| {
             atlas::convert(&sprites, to)
+        }));
+    }
+
+    for file in manifest.scenes.iter().chain(&manifest.audio) {
+        if !debug_assets && file.debug {
+            continue;
+        }
+        let from = baker.source(&file.source);
+        jobs.push(Job::new(&file.output, vec![from.clone()], move |to| {
+            // Not fs::copy, which on Windows keeps the time of the source. The
+            // output would then look old, and the job would run on every build.
+            let bytes =
+                fs::read(&from).with_context(|| format!("unable to read {}", from.display()))?;
+            fs::write(to, bytes).with_context(|| format!("unable to write {}", to.display()))
         }));
     }
 

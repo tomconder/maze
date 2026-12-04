@@ -20,7 +20,6 @@ env:
 
 permissions:
     contents: read
-    packages: write
 
 jobs:
     changed:
@@ -94,12 +93,12 @@ jobs:
             matrix:
                 include:
                     - os: ubuntu-latest
-                      slang-archive: slang-2026.20-linux-x86_64.tar.gz
-                      slang-sha256: e863e568c204810d6e8bc31852f056aef6763c55ea9925db2db7affa060347c9
+                      slang-archive: slang-2026.22-linux-x86_64.tar.gz
+                      slang-sha256: a877b75c6ec515f5d8bf66ea4bae4f0a5ba85050b9540c2046670285808347e6
 
                     - os: windows-latest
-                      slang-archive: slang-2026.20-windows-x86_64.zip
-                      slang-sha256: e6dd32bbddf1720ebb4e679d55e9635ce792865a5bd84f3d2cd9af28647c0174
+                      slang-archive: slang-2026.22-windows-x86_64.zip
+                      slang-sha256: dd0c4a86bd44cdb7e9cf712af0c8ebf2fff1bba19fa5e3c128ff87384e8ff17b
 
         defaults:
             run:
@@ -118,7 +117,7 @@ jobs:
                   SLANG_ARCHIVE: ${{matrix.slang-archive}}
                   SLANG_SHA256: ${{matrix.slang-sha256}}
               run: |
-                  curl -fsSL -o "${RUNNER_TEMP}/${SLANG_ARCHIVE}" "https://github.com/shader-slang/slang/releases/download/v2026.20/${SLANG_ARCHIVE}"
+                  curl -fsSL -o "${RUNNER_TEMP}/${SLANG_ARCHIVE}" "https://github.com/shader-slang/slang/releases/download/v2026.22/${SLANG_ARCHIVE}"
                   echo "${SLANG_SHA256}  ${RUNNER_TEMP}/${SLANG_ARCHIVE}" | sha256sum --check
                   mkdir "${RUNNER_TEMP}/slang"
                   cd "${RUNNER_TEMP}/slang"
@@ -144,6 +143,10 @@ jobs:
               run: cargo test --locked
 
     build:
+        permissions:
+            contents: read
+            packages: write
+
         needs: changed
         if: needs.changed.outputs.should_skip != 'true'
         name: ${{matrix.name}}
@@ -200,12 +203,34 @@ jobs:
                   key: vcpkg-bin-linux-${{hashFiles('vcpkg.json', 'CMakePresets.json')}}
                   restore-keys: vcpkg-bin-linux-
 
+            # The MSVC STL on the runner needs Clang 22 or newer. This replaces
+            # the older LLVM in C:\Program Files\LLVM, which LIBCLANG_PATH uses.
+            - name: Install LLVM 22
+              if: runner.os == 'Windows'
+              shell: pwsh
+              env:
+                  LLVM_VERSION: 22.1.8
+                  LLVM_SHA256: 16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c
+              run: |
+                  $installer = Join-Path $env:RUNNER_TEMP "LLVM-$env:LLVM_VERSION-win64.exe"
+                  $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$env:LLVM_VERSION/LLVM-$env:LLVM_VERSION-win64.exe"
+                  Invoke-WebRequest -Uri $url -OutFile $installer -MaximumRetryCount 5 -RetryIntervalSec 10
+                  if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:LLVM_SHA256) {
+                      throw "LLVM installer checksum mismatch"
+                  }
+                  Start-Process $installer -ArgumentList '/S', '/D=C:\Program Files\LLVM' -Wait
+                  $clang = "C:\Program Files\LLVM\bin\clang++.exe"
+                  & $clang --version
+                  if ((& $clang --version | Select-Object -First 1) -notmatch 'version 22\.') {
+                      throw "LLVM 22 install failed"
+                  }
+
             - name: Setup MSVC toolchain
               if: runner.os == 'Windows'
               uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
 
             - name: Setup CMake
-              uses: lukka/get-cmake@f86dd60acae0d132056913e248bdabf0e0580b7a # v4.4.5
+              uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
 
             - name: Configure sccache
               shell: bash
