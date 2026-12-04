@@ -1,0 +1,89 @@
+# Capture flags and leak checking
+
+## Capture flags (debug builds only)
+
+Two flags exist only when `NDEBUG` is not defined. A release build ignores
+them and starts normally. Use them to check the render pipeline for NaN, Inf
+and isolated bright pixels without a screen capture, which quantizes to 8 bits.
+
+```
+maze.exe --capture-frames 600
+maze.exe --capture-frames=600 --dump-nan-stats
+```
+
+* `--capture-frames N` (or `=N`): skips the splash and intro screens, loads the
+  maze, turns the camera once over N frames in a fixed 1600x900 window with
+  vsync off, writes the last frame of each stage and exits. The `scene` and
+  `bloom` stages hold radiance and are float `capture_<stage>_last.pfm`; the
+  0 to 1 stages (`tonemap`, `taa`, `backbuffer`) are 8-bit
+  `capture_<stage>_last.png`. A missing, zero or non-numeric N leaves the
+  normal start.
+* `--dump-nan-stats`: scans every stage on every frame and writes
+  `capture_stats.txt` (NaN, Inf, values over 1000, bright and dark specks,
+  highest finite value, first hit), `capture_specks.txt` (frame and pixel of
+  each scene-stage speck) and `capture_<stage>_first_hit.pfm`. N defaults to
+  600 when `--capture-frames` is not given.
+* `--capture-walk=D`: with `--capture-frames`, move the camera D world units
+  per update along +X and keep its yaw fixed, instead of turning it. A turn
+  never redraws a shadow cascade, so a walk is the way to count redraws:
+  `gpu shadow calls` in `capture_timing.txt` is one per cascade redraw. A
+  near cascade redraws when the camera has moved `ShadowMap::snapTexels`
+  texels of its map.
+* `--capture-cascades=N`: use N shadow cascades (1 to 4, default 2). One is
+  the whole-scene map alone, for an A/B against the cascades.
+* `--capture-scene=<name>`: load `assets/scenes/<name>.yaml` in place of
+  `maze.yaml`. `lodtest` is the mesh LOD test scene.
+* `--capture-menu=intro|exit|display|keyboard|audio|confirm|reset`: skip the splash, show that
+  menu screen for two seconds, write the back buffer as
+  `capture_menu_<name>.png` (8-bit RGB) and exit. The window has no frame, so
+  `--capture-size=WxH` can be larger than the screen; it also sets the window
+  size of any other capture run (default 1600x900). Use it to check menu layout
+  at a resolution the monitor cannot show, such as
+  `--capture-menu=display --capture-size=3840x2160`. Debug builds link libspng
+  for the PNG; release builds do not.
+* `--dump-yoga`: with `--capture-menu=<name>`, write that menu's Yoga tree as
+  JSX for yogalayout.dev/playground to `capture_menu_<name>.jsx` at the
+  `--capture-size` window size (default 1600x900) and exit. No window or
+  OpenGL is used. The tree has every row part (sliders, select lists,
+  checkboxes, buttons). The display tab lists three aspect ratios and four
+  resolutions in place of what a monitor reports, so its dot counts and
+  value width can differ from a run on a real monitor. Debug builds only.
+* `--capture-off=a,b`: turn passes off for the run. Names: `aa`, `bloom`,
+  `ssao`, `ssr`, `shadow`, `pointshadow`, `probe`, `gi` (flat ambient diffuse in place of
+  the probe irradiance), `planar`, `lod` (draw LOD0 for every
+  mesh, for an A/B of the cut). Two more names change the measurement:
+  `shadowcache` draws the shadow map and the point light cubes every frame (the
+  cache would otherwise draw them once and hide their cost), and `gputimer` turns the GPU timer off. Without
+  `--dump-nan-stats`, the run also writes `capture_timing.txt` (mean, p50, p95 frame time, a `gpu frame` line, and one `gpu` line per pass
+  with its GPU time) from the frames after a 60 frame warm-up. Pass times come
+  from `GL_TIME_ELAPSED` queries, so they hold in a debug build; only the CPU
+  side is slower there. `gpu frame` has two GPU clock times: the span, from
+  the start of `onRender()` to its last pass, and the period, from one frame
+  start to the next. Period minus span is the time the GPU spends idle, in
+  the swap, or in work outside `onRender()`. The `cpu` line gives the median
+  wall time of each part of the frame loop (`Application::loopTimes`): the
+  render task, the buffer swap inside it, the update task, and the time the
+  main thread waits for the render and for the update. The task that the main
+  thread waits on longest sets the frame rate.
+* Stages: `scene` and `bloom` (RGB16F, linear radiance), `tonemap` and `taa`
+  or `fxaa` input (0 to 1), `backbuffer` (8-bit). Files go to the working
+  directory, so run from the build directory as above.
+* The back buffer cannot show NaN: it reads as black. Trust the float stages.
+* Each stage read stalls the GPU. Debug builds also run slower, so a 600-frame
+  stats run takes minutes.
+
+## Leak checking (Linux)
+
+The `linux-sanitize` preset builds Debug with AddressSanitizer, LeakSanitizer
+and UBSan (`ENABLE_SANITIZERS`). Run the game from its build directory and
+quit normally; leaks print at exit. Windows has no leak checker, and
+`ENABLE_SANITIZERS` stops the configure on Windows.
+
+```
+cmake --preset linux-sanitize
+cmake --build out/build/linux-sanitize --target game
+cd out/build/linux-sanitize/maze && ASAN_OPTIONS=detect_leaks=1 ./maze
+```
+
+Driver and GLFW leaks can show up as noise; suppress them with
+`LSAN_OPTIONS=suppressions=<file>` once seen.
