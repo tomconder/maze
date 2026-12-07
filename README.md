@@ -4,34 +4,43 @@ A game engine featuring a nice walk through a maze.
 
 ![work in progress](docs/docs/static/img/workinprogress.png "work in progress")
 
-## Features
-
-* OpenGL and C++ for Windows and Linux
-* Physically based rendering with glTF 2.0 materials, clear coat and diffuse transmission
-* Point and directional lights with clustered light culling
-* Exponential variance shadow maps
-* Bloom, SSAO, screen-space and planar reflections, reflection probe, refraction
-* AgX, ACES, Filmic or Reinhard tone mapping
-* FXAA or temporal anti-aliasing
-* Frustum and occlusion culling
-* Shaders in Slang, compiled at build time into one pack
-* Build-time asset converter: glTF models to an engine format, BC7 and BC5 textures in KTX2
-* LCD subpixel text (skrifa, HarfRust) and Yoga flexbox UI that scales with the window
-* Options screen for display, keyboard and audio, with key rebinding and gamepad support
-* Audio with miniaudio
-* Tracy profiling and Dear ImGui debug UI
-
-## Project Organization
-
-```
-assets/          # game assets
-docs/            # documentation
-game/            # source files for maze
-sponge/          # source files for sponge game engine
-tools/           # tools and utility scripts, including the yeschef asset converter
-```
-
 ## Getting Started
 
 For instructions on how to build and run the application, see
 the [full documentation](https://tomconder.github.io/maze/).
+
+## Background
+
+This repository holds two programs and one tool:
+
+* `sponge` is a game engine written in C++ with OpenGL. It runs on Windows and Linux.
+* `maze` is a game built on `sponge`. The player walks through a maze.
+* `yeschef` is a Rust tool that the build runs. It converts source assets (glTF models, textures, fonts, shaders) into the formats the engine reads.
+
+The engine code that does not depend on the platform is kept apart from the GLFW, OpenGL and OS code. The game is the test of the engine.
+
+## Project Scope
+
+The project covers a real-time 3D renderer and the systems a walkable game needs.
+
+**Rendering**
+
+* Physically based materials from glTF 2.0, with clear coat and diffuse transmission
+* Point and directional lights with clustered light culling
+* Exponential variance shadow maps
+* Bloom, SSAO, screen-space and planar reflections, a reflection probe and refraction
+* AgX, ACES, Filmic and Reinhard tone mapping
+* FXAA and temporal anti-aliasing
+* Frustum and occlusion culling
+
+**Assets and build**
+
+* Shaders in Slang, compiled at build time into one pack
+* glTF models converted to an engine format, with BC7 and BC5 textures in KTX2
+
+**Game systems**
+
+* LCD subpixel text and a Yoga flexbox UI that scales with the window
+* Options screen for display, keyboard and audio, with key rebinding and gamepad support
+* Audio with miniaudio
+* Tracy profiling and a Dear ImGui debug UI
