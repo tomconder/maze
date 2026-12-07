@@ -10,7 +10,7 @@ publish = false
 anyhow = "1.0.105"
 base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["derive"] }
-console = "0.16.6"
+console = "0.16.7"
 ctt-bc7f = "0.6.1"
 glam = "0.34.3"
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "extensions"] }
