@@ -27,6 +27,7 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             should_skip: ${{steps.changed-files.outputs.only_changed == 'true'}}
+            yeschef_changed: ${{steps.changed-files.outputs.yeschef_changed}}
 
         steps:
             - name: Checkout code
@@ -42,6 +43,16 @@ jobs:
                   CHANGED_FILES=$(git diff --name-only "$PREVIOUS_COMMIT" "$CURRENT_COMMIT")
 
                   only_changed=false
+
+                  # The yeschef checks depend on the crate, the generated layout
+                  # header that cargo test compares against, and the Slang
+                  # version in vcpkg.json.
+                  yeschef_changed=false
+                  YESCHEF_FILES=$(echo "$CHANGED_FILES" | grep -E "^(tools/yeschef/|sponge/src/scene/format/assetlayout\.generated\.hpp$|vcpkg\.json$|\.github/workflows/build\.yml$)" || true)
+                  if [ -n "$YESCHEF_FILES" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+                    yeschef_changed=true
+                  fi
+                  echo "yeschef_changed=$yeschef_changed" >> $GITHUB_OUTPUT
 
                   if [ -n "$CHANGED_FILES" ]; then
                     echo "Changed files:"
@@ -82,7 +93,7 @@ jobs:
 
     yeschef:
         needs: changed
-        if: needs.changed.outputs.should_skip != 'true'
+        if: needs.changed.outputs.should_skip != 'true' && needs.changed.outputs.yeschef_changed == 'true'
         name: yeschef checks (${{matrix.os}})
         runs-on: ${{matrix.os}}
 
