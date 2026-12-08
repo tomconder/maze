@@ -8,9 +8,10 @@
 namespace game::ui {
 
 // Sizes baked into the font. Keep in step with `sizes` in assets/manifest.yaml.
-inline constexpr std::array<uint32_t, 11> bakedFontSizes = { 12, 14, 16, 18,
-                                                             21, 24, 27, 32,
-                                                             43, 48, 56 };
+inline constexpr std::array<uint32_t, 23> bakedFontSizes = {
+    12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 26,
+    28, 30, 32, 34, 37, 40, 43, 46, 49, 53, 57
+};
 
 // The menu font size at 1920 wide, which the layout was drawn for.
 inline constexpr float menuFontAt1920 = 21.F;

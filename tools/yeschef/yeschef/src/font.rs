@@ -33,7 +33,7 @@ use crate::pack;
 
 const PHASES: usize = SUBPIXEL_PHASES as usize;
 const CHANNELS: usize = 3;
-const MAX_SIDE: u32 = 2048;
+const MAX_SIDE: u32 = 4096;
 
 /// FreeType's default five tap filter across the subpixels, summing to 256.
 const LCD_FILTER: [u32; 5] = [0x08, 0x4D, 0x56, 0x4D, 0x08];
