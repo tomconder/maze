@@ -1,7 +1,7 @@
 {
   "name": "maze",
   "version-string": "latest",
-  "builtin-baseline": "20cea6e1fcc975e6c3cc4dc406b8030e12bcbe31",
+  "builtin-baseline": "a06f181f28277b10436c3d239af078d6d0c1bc32",
   "dependencies": [
     {
       "name": "fkyaml",
