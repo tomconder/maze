@@ -34,13 +34,9 @@ struct Metrics {
 };
 
 Metrics metricsFor(const float windowWidth) {
-    // one baked step below the menu size, or the smallest baked size; an
-    // unbaked size renders no glyphs
-    const auto menuSize =
-        game::ui::menuFontSizeForWidth(static_cast<uint32_t>(windowWidth));
-    const auto     at = std::ranges::find(game::ui::bakedFontSizes, menuSize);
-    const uint32_t size =
-        at == game::ui::bakedFontSizes.begin() ? *at : *std::prev(at);
+    // a little smaller than the menu text: 18 px at 1920 wide against 21
+    const uint32_t size = game::ui::menuFontSizeForWidth(
+        static_cast<uint32_t>(windowWidth), 18.F);
 
     // the prompt art is inset in its sprite, so it needs more room than the
     // label text to read at the same weight
