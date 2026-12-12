@@ -72,6 +72,19 @@ maze.exe --capture-frames=600 --dump-nan-stats
 * Each stage read stalls the GPU. Debug builds also run slower, so a 600-frame
   stats run takes minutes.
 
+## Render check (debug builds)
+
+```
+python tools/scripts/render_check.py out/build/ci-windows-debug/maze
+```
+
+Runs `--capture-frames 120` and compares the linear scene image to
+`tests/golden/scene.json`, the mean of each 50x50 block. It fails on a block
+that moves more than 3%, on NaN or Inf, and on a near-black image. The
+reference depends on the GPU and driver: after a driver change or an intended
+render change, run it again with `--update` and review the picture. Flags after
+`--` go to `maze.exe`, for example `-- --capture-off=shadow`.
+
 ## Leak checking (Linux)
 
 The `linux-sanitize` preset builds Debug with AddressSanitizer, LeakSanitizer
