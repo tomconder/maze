@@ -28,6 +28,7 @@ skrifa = "0.50.0"
 yeschef-format = { version = "0.1.0", path = "../format" }
 zeno = "0.3.3"
 zune-core = "0.5.4"
+zune-hdr = "0.5.2"
 zune-jpeg = "0.5.15"
 
 [dev-dependencies]
