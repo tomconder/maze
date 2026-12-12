@@ -2,55 +2,32 @@
 
 #include <fmt/format.h>
 
-#include <algorithm>
 #include <cstdint>
-#include <cstring>
-#include <limits>
-#include <map>
 #include <span>
 #include <string>
-#include <vector>
+#include <string_view>
 
 namespace sponge::scene::shaderpack {
 
 Sources read(const std::span<const uint8_t> bytes, const std::string& path,
              std::string& error) {
-    if (bytes.size() < sizeof(Header)) {
-        error = fmt::format(
-            "Unable to read shader pack, or it is truncated: {}", path);
-        return {};
-    }
-
-    Header header{};
-    std::memcpy(&header, bytes.data(), sizeof(Header));
-    if (std::memcmp(header.magic, magic.data(), magic.size()) != 0) {
-        error = fmt::format("Not a shader pack: {}", path);
-        return {};
-    }
-    if (header.version != version) {
-        error = fmt::format("Shader pack version {}, expected {}: {}",
-                            header.version, version, path);
-        return {};
-    }
-    if (bytes.size() < sizeof(Header) + (sizeof(Entry) * header.count)) {
-        error = fmt::format("Shader pack entry table is truncated: {}", path);
-        return {};
-    }
-
-    Sources sources;
-    for (uint32_t i = 0; i < header.count; i++) {
-        Entry entry{};
-        std::memcpy(&entry, bytes.data() + sizeof(Header) + (sizeof(Entry) * i),
-                    sizeof(Entry));
-        if (uint64_t{ entry.nameOffset } + entry.nameSize > bytes.size() ||
-            uint64_t{ entry.sourceOffset } + entry.sourceSize > bytes.size()) {
-            error = fmt::format("Shader {} runs past the end of {}", i, path);
+    const std::string_view rest{ reinterpret_cast<const char*>(bytes.data()),
+                                 bytes.size() };
+    Sources                sources;
+    size_t                 pos = 0;
+    while (pos < rest.size()) {
+        const size_t nameEnd   = rest.find('\0', pos);
+        const size_t sourceEnd = nameEnd == std::string_view::npos ?
+                                     nameEnd :
+                                     rest.find('\0', nameEnd + 1);
+        if (sourceEnd == std::string_view::npos) {
+            error = fmt::format("Shader pack is truncated: {}", path);
             return {};
         }
-        const auto* base = reinterpret_cast<const char*>(bytes.data());
         sources.emplace(
-            std::string{ base + entry.nameOffset, entry.nameSize },
-            std::string{ base + entry.sourceOffset, entry.sourceSize });
+            std::string{ rest.substr(pos, nameEnd - pos) },
+            std::string{ rest.substr(nameEnd + 1, sourceEnd - nameEnd - 1) });
+        pos = sourceEnd + 1;
     }
     return sources;
 }
