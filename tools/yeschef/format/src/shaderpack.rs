@@ -34,11 +34,13 @@ pub fn read(bytes: &[u8]) -> Result<Sources, String> {
         };
     };
     let parts: Vec<&[u8]> = body.split(|&byte| byte == 0).collect();
-    if parts.len() % 2 != 0 {
+    if !parts.len().is_multiple_of(2) {
         return Err("the shader pack is truncated".into());
     }
     parts
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             let text = |part: &[u8]| {
                 String::from_utf8(part.to_vec()).map_err(|_| "a shader is not UTF-8".to_string())
