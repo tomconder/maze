@@ -29,6 +29,8 @@ struct ApplicationSpecification {
         sponge::core::DisplayMode::FullScreen;
     bool vsync     = true;
     bool decorated = true;
+    // False leaves the window hidden, for a capture run nobody watches.
+    bool visible = true;
     // Cap the frame rate while the window is unfocused. A capture run turns
     // it off so its timings do not depend on which window has focus.
     bool throttleInBackground = true;

@@ -59,7 +59,8 @@ def main():
     folder = Path([a for a in args if not a.startswith("--")][0])
 
     subprocess.run(
-        [str(folder / "maze.exe"), "--capture-frames", "120", *extra],
+        [str(folder / "maze.exe"), "--capture-frames", "120",
+         "--capture-hidden", *extra],
         cwd=folder, check=True, timeout=300, stdout=subprocess.DEVNULL,
     )
     width, height, data = read_pfm(folder / "capture_scene_last.pfm")
