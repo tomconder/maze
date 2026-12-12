@@ -60,3 +60,12 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
+
+  - repo: local
+    hooks:
+      - id: synced-constants
+        name: C++, Slang and manifest constants match
+        entry: python tools/scripts/check_synced_constants.py
+        language: system
+        pass_filenames: false
+        files: \.(slang|hpp)$|manifest\.yaml$
