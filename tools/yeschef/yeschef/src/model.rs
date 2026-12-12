@@ -5,9 +5,9 @@
 //! 1. Generate tangents when the file has none.
 //! 2. Weld, then order vertices and triangles for the cache, the overdraw and
 //!    the fetch.
-//! 3. Build the cluster hierarchy (`clusterlod`) for opaque meshes. A cutout or
-//!    blended surface changes shape through its alpha when simplified, so it
-//!    keeps LOD0 only.
+//! 3. Build the cluster hierarchy (`clusterlod`) for opaque meshes. A cutout
+//!    surface changes shape through its alpha when simplified, so it keeps
+//!    LOD0 only.
 //! 4. Pack the normal and tangent into 10:10:10:2 integers.
 
 use crate::import::{self, AlphaMode, Mesh, Model, Vertex};
@@ -221,8 +221,8 @@ fn prepare(mesh: &Mesh) -> Baked {
     }
     optimize(&mut vertices, &mut indices);
 
-    // A cutout or blended surface changes shape through its texture alpha
-    // when simplified, so those meshes keep LOD0 only.
+    // A cutout surface changes shape through its texture alpha when
+    // simplified, so those meshes keep LOD0 only.
     let clusters = if mesh.alpha_mode == AlphaMode::Opaque && !indices.is_empty() {
         build_clusters(&mut vertices, &mut indices)
     } else {
@@ -594,23 +594,6 @@ mod tests {
         assert!(x > 0.99 && y.abs() < 0.05 && z.abs() < 0.05, "{x} {y} {z}");
         assert_eq!(vertex.tangent >> 30, 1);
         assert_eq!(unpack(vertex.normal)[2], 1.0);
-    }
-
-    #[test]
-    fn a_blended_mesh_keeps_lod0_only() {
-        let mut mesh = grid(40);
-        mesh.alpha_mode = AlphaMode::Blend;
-        let model = Model {
-            meshes: vec![mesh],
-            ..Model::default()
-        };
-        let bytes = bake(&model).unwrap();
-        let entry = entry(&bytes, 0);
-        let clusters = clusters(&bytes, &entry);
-        assert_eq!(clusters.len(), 1);
-        assert_eq!(clusters[0].index_count, entry.index_count);
-        assert_eq!(clusters[0].parent.error, f32::MAX);
-        assert_eq!(entry.alpha_mode, 2);
     }
 
     #[test]

@@ -163,9 +163,7 @@ float3 evaluateSpecular<L : ILight>(
     return specular * radiance * NdotL;
 }
 
-// Light leaving a surface, kept in two parts. Their sum is the colour. Apart,
-// a caller can fade the diffuse part alone, as a premultiplied-alpha blend
-// needs: specular reflection does not get fainter as a surface gets clearer.
+// Light leaving a surface, kept in two parts. Their sum is the colour.
 struct SurfaceLight {
     float3 diffuse;
     float3 specular;

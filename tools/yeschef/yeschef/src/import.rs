@@ -49,7 +49,6 @@ pub enum AlphaMode {
     #[default]
     Opaque = 0,
     Mask = 1,
-    Blend = 2,
 }
 
 /// Places in `Model::images`. A slot is `None` when the material has no such
@@ -571,8 +570,8 @@ fn apply_material(mesh: &mut Mesh, material: &gltf::Material, document: &gltf::D
             mesh.alpha_mode = AlphaMode::Mask;
             mesh.alpha_cutoff = material.alpha_cutoff().unwrap_or(0.5);
         }
-        gltf::material::AlphaMode::Blend => mesh.alpha_mode = AlphaMode::Blend,
-        gltf::material::AlphaMode::Opaque => {}
+        // BLEND is not drawn blended: the mesh stays opaque.
+        gltf::material::AlphaMode::Blend | gltf::material::AlphaMode::Opaque => {}
     }
 
     if let Some(coat) = material.extension_value(CLEARCOAT) {

@@ -76,7 +76,7 @@ void Reflectionpass::renderPlanar(const thread::MazeRenderFrame& frame,
             "normalMatrix",
             glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix)))));
         shader->setFloat3("emissive", frame.objectEmissives[i]);
-        frame.objectModels[i]->render(shader, AlphaPass::Solid);
+        frame.objectModels[i]->render(shader, AlphaPass::All);
     }
 
     shader->setInteger("numLights", frame.settings.numLights);
@@ -117,7 +117,7 @@ void Reflectionpass::captureProbe(const thread::MazeRenderFrame& frame,
                             glm::mat4(glm::transpose(
                                 glm::inverse(glm::mat3(modelMatrix)))));
             shader->setFloat3("emissive", frame.objectEmissives[i]);
-            frame.objectModels[i]->render(shader, AlphaPass::Solid);
+            frame.objectModels[i]->render(shader, AlphaPass::All);
         }
         shader->unbind();
         probe->end();

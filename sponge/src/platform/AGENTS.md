@@ -193,8 +193,7 @@ than calling GLFW/OpenGL/OS APIs directly.
   albedo so the share of texels passing the cutoff matches level 0; the
   cutoff is part of the baked pixels, so changing a material's cutoff needs a
   rebake.
-* glTF `alphaMode` BLEND is not drawn. A BLEND mesh is `AlphaPass::Blended`,
-  which `AlphaPass::Solid` leaves out of every pass.
+* glTF `alphaMode` BLEND is baked as opaque: there is no blended pass.
 * glTF `doubleSided` is baked per mesh. Face culling is on by default; `Model`
   turns it off for a double-sided mesh and back on after, and the PBR and
   depth prepass fragment programs flip the normal when `SV_IsFrontFace` is
