@@ -1,31 +1,19 @@
 //! Mip level filtering for RGBA8 textures.
 
-// The chunk sizes are constants, but several are generic over the float count,
-// where `as_chunks` does not apply, so one style reads better than two.
+// The chunk sizes are constants, but the coverage code below reads better
+// with plain iterators over texels.
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
-use rayon::prelude::*;
-use std::sync::LazyLock;
+use fast_image_resize::images::Image;
+use fast_image_resize::{
+    FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer, create_srgb_mapper,
+};
 
 const CHANNELS: usize = 4;
 
-/// Floats per texel while filtering. Opaque or linear data needs R, G, B and
-/// A. Color with transparent texels also carries the plain R, G and B beside
-/// the alpha weighted ones, as R G B A Rw Gw Bw Aw. Where the weighted alpha
-/// is 0 only the plain color has a value, and the engine draws albedo without
-/// alpha, so dropping it would turn foliage cards black.
-const SINGLE: usize = CHANNELS;
-const DOUBLE: usize = CHANNELS * 2;
-
-/// Below this the weighted alpha is rounding noise and the plain color is
-/// used instead.
-const MIN_ALPHA: f32 = 1.0e-6;
-
-/// A table converts linear light to an sRGB byte, looked up by
-/// `linear * SRGB_STEPS`, because `powf` per texel costs more than the whole
-/// filter. The steps are fine enough that a lookup is within one level of the
-/// exact curve, even in the darks where the curve is steep.
-const SRGB_STEPS: usize = 16384;
+/// Below this 16 bit alpha, one level of an 8 bit alpha, dividing the
+/// weighted color by alpha is rounding noise, so the plain color is used.
+const MIN_ALPHA: u16 = 257;
 
 /// How the channels of a mip level are averaged.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -37,251 +25,64 @@ pub enum MipSpace {
     Linear,
 }
 
-/// Mitchell-Netravali, B = C = 1/3. The weight is 0 from 2 on.
-fn mitchell(x: f32) -> f32 {
-    let x = x.abs();
-    if x < 1.0 {
-        (16.0 + x * x * (21.0 * x - 36.0)) / 18.0
-    } else if x < 2.0 {
-        (32.0 + x * (-60.0 + x * (36.0 - 7.0 * x))) / 18.0
-    } else {
-        0.0
-    }
+fn resize(src: &Image, dst: &mut Image, weight_by_alpha: bool) {
+    // Mitchell-Netravali, B = C = 1/3, stretched to the scale ratio.
+    let options = ResizeOptions::new()
+        .resize_alg(ResizeAlg::Convolution(FilterType::Mitchell))
+        .use_alpha(weight_by_alpha);
+    Resizer::new()
+        .resize(src, dst, &options)
+        .expect("the images have the same pixel type");
 }
 
-/// The source texels that make one output texel, as a run from `first`.
-#[derive(Default)]
-struct Taps {
-    first: usize,
-    weights: Vec<f32>,
-}
-
-fn make_taps(src_size: u32, dst_size: u32) -> Vec<Taps> {
-    // Only a one pixel axis keeps its size. A filter would blur it.
-    if src_size == dst_size {
-        return (0..dst_size as usize)
-            .map(|i| Taps {
-                first: i,
-                weights: vec![1.0],
-            })
-            .collect();
-    }
-
-    let scale = src_size as f32 / dst_size as f32;
-    let radius = 2.0 * scale;
-    let last = i64::from(src_size) - 1;
-
-    (0..dst_size)
-        .map(|i| {
-            let center = (i as f32 + 0.5) * scale;
-            let lo = (center - radius).floor() as i64;
-            let hi = (center + radius).ceil() as i64;
-            let first = lo.clamp(0, last);
-            let mut weights = vec![0.0f32; (hi.clamp(0, last) - first + 1) as usize];
-
-            // Taps past the border use the edge texel.
-            let mut sum = 0.0f32;
-            for k in lo..=hi {
-                let weight = mitchell((k as f32 + 0.5 - center) / scale);
-                weights[(k.clamp(0, last) - first) as usize] += weight;
-                sum += weight;
-            }
-            for weight in &mut weights {
-                *weight /= sum;
-            }
-            Taps {
-                first: first as usize,
-                weights,
-            }
-        })
-        .collect()
-}
-
-static SRGB_TO_LINEAR: LazyLock<[f32; 256]> = LazyLock::new(|| {
-    std::array::from_fn(|i| {
-        let v = i as f32 / 255.0;
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    })
-});
-
-fn to_byte(v: f32) -> u8 {
-    ((v.clamp(0.0, 1.0) * 255.0) + 0.5) as u8
-}
-
-static LINEAR_TO_SRGB: LazyLock<Vec<u8>> = LazyLock::new(|| {
-    (0..=SRGB_STEPS)
-        .map(|i| {
-            let l = i as f32 / SRGB_STEPS as f32;
-            to_byte(if l <= 0.003_130_8 {
-                l * 12.92
-            } else {
-                1.055 * l.powf(1.0 / 2.4) - 0.055
-            })
-        })
-        .collect()
-});
-
-/// Source row to floats. Color is decoded and multiplied by alpha, and kept
-/// plain as well when there are two sets of channels.
-fn decode_row<const F: usize>(src: &[u8], space: MipSpace, out: &mut [f32]) {
-    const BYTE_SCALE: f32 = 1.0 / 255.0;
-
-    if space == MipSpace::Srgb {
-        let lut = &*SRGB_TO_LINEAR;
-        for (texel_in, dst) in src.chunks_exact(CHANNELS).zip(out.chunks_exact_mut(F)) {
-            let alpha = f32::from(texel_in[3]) * BYTE_SCALE;
-            let texel = [
-                lut[usize::from(texel_in[0])],
-                lut[usize::from(texel_in[1])],
-                lut[usize::from(texel_in[2])],
-                1.0,
-            ];
-            if F == DOUBLE {
-                dst[..CHANNELS].copy_from_slice(&[texel[0], texel[1], texel[2], alpha]);
-            }
-            for c in 0..CHANNELS {
-                dst[F - CHANNELS + c] = texel[c] * alpha;
-            }
-        }
-        return;
-    }
-
-    for (dst, &byte) in out.iter_mut().zip(src) {
-        *dst = f32::from(byte) * BYTE_SCALE;
-    }
-}
-
-/// Output row back to bytes. Color is divided by alpha and encoded. Where
-/// alpha is 0 the plain color is used, if there is one.
-fn encode_row<const F: usize>(src: &[f32], space: MipSpace, out: &mut [u8]) {
-    if space == MipSpace::Srgb {
-        let table = &*LINEAR_TO_SRGB;
-        for (texel, dst) in src.chunks_exact(F).zip(out.chunks_exact_mut(CHANNELS)) {
-            let alpha = texel[3].clamp(0.0, 1.0);
-            for c in 0..3 {
-                let unit = if alpha >= MIN_ALPHA {
-                    texel[F - CHANNELS + c] * (1.0 / alpha)
-                } else if F == DOUBLE {
-                    texel[c]
-                } else {
-                    0.0
-                };
-                dst[c] = table[((unit.clamp(0.0, 1.0) * SRGB_STEPS as f32) + 0.5) as usize];
-            }
-            dst[3] = to_byte(alpha);
-        }
-        return;
-    }
-
-    for (dst, &value) in out.iter_mut().zip(src) {
-        *dst = to_byte(value);
-    }
-}
-
-/// One source row, filtered across its width.
-fn filter_row<const F: usize>(decoded: &[f32], taps: &[Taps], out: &mut [f32]) {
-    for (tap, dst) in taps.iter().zip(out.chunks_exact_mut(F)) {
-        let input = &decoded[tap.first * F..];
-        let mut acc = [0.0f32; F];
-        for (k, &weight) in tap.weights.iter().enumerate() {
-            for (i, sum) in acc.iter_mut().enumerate() {
-                *sum += input[k * F + i] * weight;
-            }
-        }
-        dst.copy_from_slice(&acc);
-    }
-}
-
-fn has_transparency(pixels: &[u8]) -> bool {
-    pixels.chunks_exact(CHANNELS).any(|texel| texel[3] != 255)
-}
-
-/// Output rows `y_begin..y_end` of a halved image. Source rows are filtered
-/// across once, in order, and kept in a circular buffer just big enough for
-/// the widest vertical window. Whole image intermediates would cost hundreds
-/// of MB on a 4K texture.
-fn halve_band<const F: usize>(
-    pixels: &[u8],
-    width: usize,
-    space: MipSpace,
-    columns: &[Taps],
-    rows: &[Taps],
-    y_range: std::ops::Range<usize>,
-) -> Vec<u8> {
-    let dst_width = columns.len();
-    let window = rows.iter().map(|row| row.weights.len()).max().unwrap_or(1);
-    let stride = dst_width * F;
-
-    let mut ring = vec![0.0f32; window * stride];
-    let mut line = vec![0.0f32; stride];
-    let mut decoded = vec![0.0f32; width * F];
-    let mut out = vec![0u8; y_range.len() * dst_width * CHANNELS];
-
-    let mut filtered = rows[y_range.start].first;
-    for y in y_range.clone() {
-        let tap = &rows[y];
-
-        while filtered < tap.first + tap.weights.len() {
-            let row = &pixels[filtered * width * CHANNELS..][..width * CHANNELS];
-            decode_row::<F>(row, space, &mut decoded);
-            let slot = (filtered % window) * stride;
-            filter_row::<F>(&decoded, columns, &mut ring[slot..slot + stride]);
-            filtered += 1;
-        }
-
-        for (i, value) in line.iter_mut().enumerate() {
-            let mut acc = 0.0f32;
-            for (k, &weight) in tap.weights.iter().enumerate() {
-                acc += weight * ring[((tap.first + k) % window) * stride + i];
-            }
-            *value = acc;
-        }
-
-        let row = (y - y_range.start) * dst_width * CHANNELS;
-        encode_row::<F>(&line, space, &mut out[row..row + dst_width * CHANNELS]);
-    }
-    out
-}
-
-fn halve<const F: usize>(pixels: &[u8], width: u32, height: u32, space: MipSpace) -> Vec<u8> {
-    let dst_width = (width / 2).max(1);
-    let dst_height = ((height / 2).max(1)) as usize;
-    let columns = make_taps(width, dst_width);
-    let rows = make_taps(height, dst_height as u32);
-
-    // Rows below this many per band are not worth a thread.
-    const MIN_BAND_ROWS: usize = 64;
-    let bands = (dst_height / MIN_BAND_ROWS).max(1);
-
-    // Output rows are independent, so each band is filtered on its own
-    // thread. A band starts by filtering the few source rows its first window
-    // needs, which its neighbor also filters, so the bytes are the same as one
-    // pass over the whole image.
-    (0..bands)
-        .into_par_iter()
-        .map(|band| {
-            let range = dst_height * band / bands..dst_height * (band + 1) / bands;
-            halve_band::<F>(pixels, width as usize, space, &columns, &rows, range)
-        })
-        .flatten_iter()
-        .collect()
-}
-
-/// Halves an RGBA8 image to `max(width / 2, 1)` by `max(height / 2, 1)` with a
-/// Mitchell filter (B = C = 1/3) stretched to the scale ratio, so odd sizes
-/// need no special case. Edge texels repeat past the border.
+/// Halves an RGBA8 image to `max(width / 2, 1)` by `max(height / 2, 1)`.
 pub fn halve_mip(pixels: &[u8], width: u32, height: u32, space: MipSpace) -> Vec<u8> {
     assert_eq!(pixels.len(), width as usize * height as usize * CHANNELS);
-    // Only color with transparent texels needs the second set of channels.
-    if space == MipSpace::Srgb && has_transparency(pixels) {
-        halve::<DOUBLE>(pixels, width, height, space)
-    } else {
-        halve::<SINGLE>(pixels, width, height, space)
+    let (dst_width, dst_height) = ((width / 2).max(1), (height / 2).max(1));
+    let src = Image::from_vec_u8(width, height, pixels.to_vec(), PixelType::U8x4)
+        .expect("the buffer matches the size");
+
+    if space == MipSpace::Linear {
+        let mut dst = Image::new(dst_width, dst_height, PixelType::U8x4);
+        resize(&src, &mut dst, false);
+        return dst.into_vec();
     }
+
+    // Color is filtered in linear light, in 16 bits so the darks keep their
+    // steps.
+    let mapper = create_srgb_mapper();
+    let mut linear = Image::new(width, height, PixelType::U16x4);
+    mapper.forward_map(&src, &mut linear).expect("same size");
+    let mut mip = Image::new(dst_width, dst_height, PixelType::U16x4);
+    if pixels
+        .as_chunks::<CHANNELS>()
+        .0
+        .iter()
+        .any(|texel| texel[3] != 255)
+    {
+        resize(&linear, &mut mip, true);
+        // The engine draws albedo without alpha, so a texel with no alpha left
+        // keeps the plain average, which would otherwise turn foliage cards
+        // black.
+        let mut plain = Image::new(dst_width, dst_height, PixelType::U16x4);
+        resize(&linear, &mut plain, false);
+        for (texel, plain) in mip
+            .buffer_mut()
+            .as_chunks_mut::<{ CHANNELS * 2 }>()
+            .0
+            .iter_mut()
+            .zip(plain.buffer().as_chunks::<{ CHANNELS * 2 }>().0)
+        {
+            if u16::from_ne_bytes([texel[6], texel[7]]) < MIN_ALPHA {
+                texel[..6].copy_from_slice(&plain[..6]);
+            }
+        }
+    } else {
+        resize(&linear, &mut mip, false);
+    }
+    let mut dst = Image::new(dst_width, dst_height, PixelType::U8x4);
+    mapper.backward_map(&mip, &mut dst).expect("same size");
+    dst.into_vec()
 }
 
 // The alpha test of a glTF MASK material keeps a texel when alpha >= cutoff.
@@ -403,24 +204,6 @@ mod tests {
         assert_eq!(&out[..4], [255, 0, 0, 255]);
         // The last sees only clear texels, so the plain color stays.
         assert_eq!(&out[12..16], [0, 255, 0, 0]);
-    }
-
-    #[test]
-    fn a_tall_image_uses_bands_and_matches_one_pass() {
-        let (w, h) = (6u32, 300u32);
-        let pixels: Vec<u8> = (0..w * h * 4).map(|i| (i * 31 % 251) as u8).collect();
-        let whole = halve_mip(&pixels, w, h, MipSpace::Linear);
-        let columns = make_taps(w, w / 2);
-        let rows = make_taps(h, h / 2);
-        let one = halve_band::<SINGLE>(
-            &pixels,
-            w as usize,
-            MipSpace::Linear,
-            &columns,
-            &rows,
-            0..(h / 2) as usize,
-        );
-        assert_eq!(whole, one);
     }
 
     #[test]

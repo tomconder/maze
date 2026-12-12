@@ -225,7 +225,9 @@ bool Application::start() {
     auto resizeEvent = event::WindowResizeEvent{ w, h };
     onEvent(resizeEvent);
 
-    glfwShowWindow(static_cast<GLFWwindow*>(window->getNativeWindow()));
+    if (appSpec.visible) {
+        glfwShowWindow(static_cast<GLFWwindow*>(window->getNativeWindow()));
+    }
 
     return true;
 }

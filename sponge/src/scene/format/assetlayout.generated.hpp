@@ -21,13 +21,6 @@ constexpr static const uint32_t ASSET_VERSION = 9;
 /// integer.
 constexpr static const uint64_t ASSET_MAGIC = 280369188947;
 
-/// Shader pack version.
-constexpr static const uint32_t SHADERPACK_VERSION = 1;
-
-/// Shader pack magic, the bytes `SPNGSH\0\0` read as a little endian
-/// integer.
-constexpr static const uint64_t SHADERPACK_MAGIC = 79522515800147;
-
 /// Asset pack version.
 constexpr static const uint32_t ARCHIVE_VERSION = 1;
 
@@ -147,22 +140,6 @@ struct MeshEntry {
 struct TextureEntry {
   uint32_t offset;
   uint32_t size;
-};
-
-/// Start of a shader pack.
-struct ShaderPackHeader {
-  /// The bytes of `SHADERPACK_MAGIC`.
-  uint8_t magic[8];
-  uint32_t version;
-  uint32_t count;
-};
-
-/// One shader. The `count` entries follow the header, sorted by name.
-struct ShaderPackEntry {
-  uint32_t nameOffset;
-  uint32_t nameSize;
-  uint32_t sourceOffset;
-  uint32_t sourceSize;
 };
 
 /// Start of a font file.

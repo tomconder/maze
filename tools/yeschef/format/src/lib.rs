@@ -32,13 +32,6 @@ pub const ASSET_VERSION: u32 = 9;
 /// integer.
 pub const ASSET_MAGIC: u64 = 0x0000_0041_474E_5053;
 
-/// Shader pack version.
-pub const SHADERPACK_VERSION: u32 = 1;
-
-/// Shader pack magic, the bytes `SPNGSH\0\0` read as a little endian
-/// integer.
-pub const SHADERPACK_MAGIC: u64 = 0x0000_4853_474E_5053;
-
 /// A sphere and the simplification error inside it, in model units. The error
 /// is how far the simplified surface can be from LOD0.
 #[repr(C)]
@@ -151,31 +144,10 @@ pub struct TextureEntry {
     pub size: u32,
 }
 
-/// Start of a shader pack.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct ShaderPackHeader {
-    /// The bytes of `SHADERPACK_MAGIC`.
-    pub magic: [u8; 8],
-    pub version: u32,
-    pub count: u32,
-}
-
-/// One shader. The `count` entries follow the header, sorted by name.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct ShaderPackEntry {
-    pub name_offset: u32,
-    pub name_size: u32,
-    pub source_offset: u32,
-    pub source_size: u32,
-}
-
 // A size or offset change shows up here first. Change the version in the same
 // edit.
 const _: () = {
     assert!(ASSET_MAGIC == u64::from_le_bytes(*b"SPNGA\0\0\0"));
-    assert!(SHADERPACK_MAGIC == u64::from_le_bytes(*b"SPNGSH\0\0"));
     assert!(size_of::<PackedVertex>() == 28);
     assert!(offset_of!(PackedVertex, tangent) == 24);
     assert!(size_of::<ClusterBounds>() == 20);
@@ -185,6 +157,4 @@ const _: () = {
     assert!(size_of::<AssetHeader>() == 24);
     assert!(size_of::<MeshEntry>() == 204);
     assert!(size_of::<TextureEntry>() == 8);
-    assert!(size_of::<ShaderPackHeader>() == 16);
-    assert!(size_of::<ShaderPackEntry>() == 16);
 };

@@ -4,13 +4,13 @@ yeschef is the asset converter for the game. It replaced the C++ converter `asse
 
 ## format
 
-`format` (`yeschef-format`) defines the byte layout of the baked files, which are the `.spnga` model container, the `shaders.spnga` shader pack, the `.spnga` font file and the asset pack index. The structs are `repr(C)`, and compile-time asserts pin their sizes.
+`format` (`yeschef-format`) defines the byte layout of the baked files, which are the `.spnga` model container, the `.spnga` font file and the asset pack index. The structs are `repr(C)`, and compile-time asserts pin their sizes. The shader pack (`format/src/shaderpack.rs`) is plain NUL-separated name and source pairs, with no header or version.
 
 cbindgen turns the structs into `sponge/src/scene/format/assetlayout.generated.hpp`. The engine includes that header, so it uses the layout that Rust defines. The header is checked in, and the C++ build does not run Rust.
 
 To change the layout:
 
-1. Edit `format/src/lib.rs`, or `format/src/font.rs` for the font tables. The asset pack layout is in `format/src/archive.rs`. Bump `ASSET_VERSION`, `SHADERPACK_VERSION`, `FONT_VERSION` or `ARCHIVE_VERSION` if the layout changes.
+1. Edit `format/src/lib.rs`, or `format/src/font.rs` for the font tables. The asset pack layout is in `format/src/archive.rs`. Bump `ASSET_VERSION`, `FONT_VERSION` or `ARCHIVE_VERSION` if the layout changes.
 2. Run `UPDATE_LAYOUT_HEADER=1 cargo test` here to rewrite the header.
 3. Rebuild the C++ side. The asserts in `sponge/src/scene/format/assetformat.hpp` fail if a hand-written glm twin no longer matches.
 
@@ -45,9 +45,9 @@ Converters, in `yeschef/src`:
 
 ## Asset pack
 
-`--pack <dir>` also writes every baked output into one pack in `<dir>`. The pack is an index, `assets.spnidx`, and data files, `assets_000.spndat` and up. The engine reads a pack when `assets.spnidx` is in its asset folder, and then loads no loose baked file. `<dir>` cannot be the output directory or a folder in it, because the orphan sweep would delete the pack.
+`--pack <dir>` also writes every baked output into one pack in `<dir>`. The pack is an index, `assets.spnidx`, and data files, `assets_000.spndat` and up. The engine reads only the pack. `<dir>` cannot be the output directory or a folder in it, because the orphan sweep would delete the pack.
 
-The game build passes `--pack <build>/assets-pack` and deploys that folder in place of the loose baked files when the CMake option `MAZE_PACK_ASSETS` is on. The option is off by default in a Debug build and on in the other build types. CMake caches the value the first time it configures a build folder with this option, and a later change of build type does not change it.
+The game build always passes `--pack <build>/assets-pack` and deploys that folder in place of the baked files.
 
 - Each entry is one complete baked file on a 4096 byte boundary, in name order, with no compression.
 - `pack.max_file_size` in the manifest is the largest data file, in bytes. The default is 1 GiB and the minimum is 8192. A larger asset has a data file of its own, and yeschef prints a warning.

@@ -31,6 +31,7 @@ maze.exe --capture-frames=600 --dump-nan-stats
   texels of its map.
 * `--capture-cascades=N`: use N shadow cascades (1 to 4, default 2). One is
   the whole-scene map alone, for an A/B against the cascades.
+* `--capture-hidden`: never show the window, so a capture run does not flash a window or take focus. `render_check.py` passes it.
 * `--capture-scene=<name>`: load `assets/scenes/<name>.yaml` in place of
   `maze.yaml`. `lodtest` is the mesh LOD test scene.
 * `--capture-menu=intro|exit|display|keyboard|audio|confirm|reset`: skip the splash, show that
@@ -71,6 +72,19 @@ maze.exe --capture-frames=600 --dump-nan-stats
 * The back buffer cannot show NaN: it reads as black. Trust the float stages.
 * Each stage read stalls the GPU. Debug builds also run slower, so a 600-frame
   stats run takes minutes.
+
+## Render check (debug builds)
+
+```
+python tools/scripts/render_check.py out/build/ci-windows-debug/maze
+```
+
+Runs `--capture-frames 120` and compares the linear scene image to
+`tests/golden/scene.json`, the mean of each 50x50 block. It fails on a block
+that moves more than 3%, on NaN or Inf, and on a near-black image. The
+reference depends on the GPU and driver: after a driver change or an intended
+render change, run it again with `--update` and review the picture. Flags after
+`--` go to `maze.exe`, for example `-- --capture-off=shadow`.
 
 ## Leak checking (Linux)
 

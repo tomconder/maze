@@ -87,9 +87,14 @@ fn a_saved_atlas_is_baked_until_the_layout_changes() {
     edited[last] ^= 0xFF;
     fs::write(&saved, &edited).unwrap();
 
+    // A file time ticks about every 15 ms on Windows. A manifest written in the
+    // same tick as the last output would look older than it, and the bake would
+    // be skipped as up to date, so a bake that must run starts without output.
+    fs::remove_dir_all(&out).unwrap();
     let run = bake("[12]", &entry(&layout));
     assert!(run.status.success(), "{run:?}");
     assert!(fs::read(&font).unwrap().ends_with(&edited));
+    fs::remove_dir_all(&out).unwrap();
 
     for (sizes, id) in [("[12, 14]", layout.as_str()), ("[12]", "0000000000000000")] {
         let run = bake(sizes, &entry(id));
@@ -123,7 +128,6 @@ fn a_saved_atlas_is_baked_until_the_layout_changes() {
     let run = bake_with("[12, 14]", &entry(&layout), &flags);
     assert_eq!(run.status.code(), Some(1), "{run:?}");
 }
-
 #[test]
 fn licenses_only_manifest_writes_notices_and_removes_orphans() {
     let dir = tempfile::tempdir().unwrap();
@@ -341,7 +345,7 @@ fn shaders_are_compiled_into_a_readable_pack() {
         "--no-line-directives",
     ]);
     assert!(run.status.success(), "{run:?}");
-    assert!(String::from_utf8_lossy(&run.stdout).contains("1 shaders ->"));
+    assert!(String::from_utf8_lossy(&run.stdout).contains("shaders.spnga"));
 
     let pack =
         yeschef_format::shaderpack::read(&fs::read(out.join("shaders.spnga")).unwrap()).unwrap();
