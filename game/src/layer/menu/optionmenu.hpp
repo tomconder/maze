@@ -13,7 +13,7 @@
 #include <optional>
 #include <string_view>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 class OptionMenu final : public ScrollMenu {
 public:
@@ -111,4 +111,4 @@ protected:
     void onResized(uint32_t width, uint32_t height) override;
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

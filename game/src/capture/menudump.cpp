@@ -35,11 +35,12 @@ constexpr std::array<std::string_view, 3> aspectStandIns = { "4:3", "16:9",
 std::string confirmTree(const bool timed, const float width, const float height,
                         const ui::RowText& text) {
     ui::ConfirmLayout layout;
-    layout.calculate(
-        width, height, text,
-        timed ? layer::displayChangeTitle : layer::resetBindingsTitle,
-        timed ? layer::displayChangeMessage : layer::resetBindingsMessage,
-        timed ? std::optional{ countdownText } : std::nullopt);
+    layout.calculate(width, height, text,
+                     timed ? layer::menu::displayChangeTitle :
+                             layer::menu::resetBindingsTitle,
+                     timed ? layer::menu::displayChangeMessage :
+                             layer::menu::resetBindingsMessage,
+                     timed ? std::optional{ countdownText } : std::nullopt);
     return yogaToPlayground(layout.root());
 }
 
@@ -81,31 +82,34 @@ std::optional<std::string> dumpMenuYoga(const std::string_view screen,
                         });
     }
     if (screen == "exit") {
-        return menuTree(layer::exitMenuLabels.size(), layer::exitMenuLayout,
-                        layer::exitKeyHints, false, w, h, text,
-                        [](const auto& layout, const auto& t) {
-                            ui::layoutMenuButtons(layout, t,
-                                                  layer::exitMenuLabels);
-                        });
+        return menuTree(
+            layer::menu::exitMenuLabels.size(), layer::menu::exitMenuLayout,
+            layer::menu::exitKeyHints, false, w, h, text,
+            [](const auto& layout, const auto& t) {
+                ui::layoutMenuButtons(layout, t, layer::menu::exitMenuLabels);
+            });
     }
     if (screen == "keyboard") {
-        return menuTree(layer::keyMapRowCount, layer::scrollMenuLayout,
-                        layer::keyMapKeyHints, true, w, h, text,
-                        layer::layoutKeyMapRows);
+        return menuTree(layer::menu::keyMapRowCount,
+                        layer::menu::scrollMenuLayout,
+                        layer::menu::keyMapKeyHints, true, w, h, text,
+                        layer::menu::layoutKeyMapRows);
     }
     if (screen == "audio") {
-        return menuTree(layer::audioRowCount, layer::scrollMenuLayout,
-                        layer::adjustKeyHints, true, w, h, text,
-                        layer::layoutAudioRows);
+        return menuTree(layer::menu::audioRowCount,
+                        layer::menu::scrollMenuLayout,
+                        layer::menu::adjustKeyHints, true, w, h, text,
+                        layer::menu::layoutAudioRows);
     }
     if (screen == "display") {
         const std::array<std::string, 4> resolutions = {
             "1280 × 720", "1920 × 1080", "2560 × 1440", "3840 × 2160"
         };
-        return menuTree(layer::optionRowCount, layer::scrollMenuLayout,
-                        layer::adjustKeyHints, true, w, h, text,
+        return menuTree(layer::menu::optionRowCount,
+                        layer::menu::scrollMenuLayout,
+                        layer::menu::adjustKeyHints, true, w, h, text,
                         [&](const auto& layout, const auto& t) {
-                            layer::layoutOptionRows(
+                            layer::menu::layoutOptionRows(
                                 layout, t,
                                 { .aspectLabels     = aspectStandIns,
                                   .resolutionLabels = resolutions,

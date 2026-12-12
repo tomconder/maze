@@ -10,7 +10,7 @@
 #include <memory>
 #include <string_view>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 inline constexpr std::string_view displayChangeTitle =
     "Confirm Graphical Changes";
@@ -55,4 +55,4 @@ private:
     static bool onWindowResize(const sponge::event::WindowResizeEvent& event);
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

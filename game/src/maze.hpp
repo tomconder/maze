@@ -68,15 +68,15 @@ public:
         return static_cast<Maze&>(Application::get());
     }
 
-    std::shared_ptr<layer::AudioMenu> getAudioMenu() const {
+    std::shared_ptr<layer::menu::AudioMenu> getAudioMenu() const {
         return audioMenu;
     }
 
-    std::shared_ptr<layer::ConfirmMenu> getConfirmMenu() const {
+    std::shared_ptr<layer::menu::ConfirmMenu> getConfirmMenu() const {
         return confirmMenu;
     }
 
-    std::shared_ptr<layer::ExitMenu> getExitMenu() const {
+    std::shared_ptr<layer::menu::ExitMenu> getExitMenu() const {
         return exitMenu;
     }
 
@@ -88,7 +88,7 @@ public:
         return introLayer;
     }
 
-    std::shared_ptr<layer::KeyMapMenu> getKeyMapMenu() const {
+    std::shared_ptr<layer::menu::KeyMapMenu> getKeyMapMenu() const {
         return keyMapMenu;
     }
 
@@ -107,7 +107,7 @@ public:
         return mazeLayer;
     }
 
-    std::shared_ptr<layer::OptionMenu> getOptionMenu() const {
+    std::shared_ptr<layer::menu::OptionMenu> getOptionMenu() const {
         return optionMenu;
     }
 
@@ -142,25 +142,25 @@ private:
     void startCaptureLoad();
 #endif
 
-    std::shared_ptr<layer::AudioMenu> audioMenu =
-        std::make_shared<layer::AudioMenu>();
-    std::shared_ptr<layer::ConfirmMenu> confirmMenu =
-        std::make_shared<layer::ConfirmMenu>();
-    std::shared_ptr<layer::ExitMenu> exitMenu =
-        std::make_shared<layer::ExitMenu>();
+    std::shared_ptr<layer::menu::AudioMenu> audioMenu =
+        std::make_shared<layer::menu::AudioMenu>();
+    std::shared_ptr<layer::menu::ConfirmMenu> confirmMenu =
+        std::make_shared<layer::menu::ConfirmMenu>();
+    std::shared_ptr<layer::menu::ExitMenu> exitMenu =
+        std::make_shared<layer::menu::ExitMenu>();
     std::shared_ptr<layer::FpsLayer> fpsLayer =
         std::make_shared<layer::FpsLayer>();
     std::shared_ptr<layer::imgui::ImGuiLayer> imguiLayer =
         std::make_shared<layer::imgui::ImGuiLayer>();
     std::shared_ptr<layer::IntroLayer> introLayer =
         std::make_shared<layer::IntroLayer>();
-    std::shared_ptr<layer::KeyMapMenu> keyMapMenu =
-        std::make_shared<layer::KeyMapMenu>();
+    std::shared_ptr<layer::menu::KeyMapMenu> keyMapMenu =
+        std::make_shared<layer::menu::KeyMapMenu>();
     std::shared_ptr<layer::LoadingLayer> loadingLayer =
         std::make_shared<layer::LoadingLayer>();
-    std::shared_ptr<layer::MazeLayer>  mazeLayer;
-    std::shared_ptr<layer::OptionMenu> optionMenu =
-        std::make_shared<layer::OptionMenu>();
+    std::shared_ptr<layer::MazeLayer>        mazeLayer;
+    std::shared_ptr<layer::menu::OptionMenu> optionMenu =
+        std::make_shared<layer::menu::OptionMenu>();
     std::shared_ptr<layer::SplashScreenLayer> splashScreenLayer =
         std::make_shared<layer::SplashScreenLayer>();
 

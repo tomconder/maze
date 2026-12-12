@@ -35,7 +35,7 @@ bool contains(const float x, const float y, const float w, const float h,
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
@@ -370,4 +370,4 @@ bool ScrollMenu::onWindowResize(const WindowResizeEvent& event) {
 
     return false;
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

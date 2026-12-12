@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 class AudioMenu final : public ScrollMenu {
 public:
@@ -46,4 +46,4 @@ protected:
                     const ui::RowText&    text) override;
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

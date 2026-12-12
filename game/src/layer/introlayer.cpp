@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 
 namespace {
-game::layer::ButtonMenuStyle introStyle() {
+game::layer::menu::ButtonMenuStyle introStyle() {
     return {
         .name            = "intro",
         .labels          = game::layer::introMenuLabels,

@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 class KeyMapMenu final : public ScrollMenu {
 public:
@@ -45,4 +45,4 @@ protected:
     bool onRowPressed(size_t row, const glm::vec2& mouse) override;
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

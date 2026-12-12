@@ -11,7 +11,7 @@
 #include <memory>
 #include <optional>
 
-namespace game::layer {
+namespace game::layer::passes {
 
 // The planar mirror's reflection image and the reflection probe's cubemap,
 // both drawn from a frame snapshot. Render thread only.
@@ -63,4 +63,4 @@ private:
     scene::SceneProbe                                                 probeDesc;
     bool probeCaptured{ false };
 };
-}  // namespace game::layer
+}  // namespace game::layer::passes

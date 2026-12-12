@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <span>
 
-namespace game::layer {
+namespace game::layer::passes {
 using sponge::platform::opengl::debug::GpuTimer;
 using sponge::platform::opengl::renderer::Shader;
 using sponge::platform::opengl::scene::AlphaPass;
@@ -173,4 +173,4 @@ void MazeShadows::drawCube(const thread::MazeRenderFrame& frame,
         pointMap->unbind();
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::passes

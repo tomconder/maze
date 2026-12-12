@@ -5,7 +5,7 @@
 #include "ui/menulayout.hpp"
 #include "ui/rowlayout.hpp"
 
-namespace game::layer {
+namespace game::layer::menu {
 
 void layoutKeyMapRows(const ui::MenuLayout& layout, const ui::RowText& text) {
     for (size_t row = 0; row < keyMapRowCount; row++) {
@@ -13,4 +13,4 @@ void layoutKeyMapRows(const ui::MenuLayout& layout, const ui::RowText& text) {
     }
 }
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

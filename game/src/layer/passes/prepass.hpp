@@ -12,7 +12,7 @@
 #include <memory>
 #include <vector>
 
-namespace game::layer {
+namespace game::layer::passes {
 
 // The camera-view depth prepass, the occlusion queries that test every object
 // against it, and the light cubes it also draws. Render thread only.
@@ -59,4 +59,4 @@ private:
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
         depthPrepassCubeShader;
 };
-}  // namespace game::layer
+}  // namespace game::layer::passes

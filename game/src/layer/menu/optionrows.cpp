@@ -6,7 +6,7 @@
 #include "ui/menulayout.hpp"
 #include "ui/rowlayout.hpp"
 
-namespace game::layer {
+namespace game::layer::menu {
 
 namespace {
 // The widest value any cycling row shows, so the arrows stay put. The aspect
@@ -69,4 +69,4 @@ void layoutOptionRows(const ui::MenuLayout& layout, const ui::RowText& text,
     }
 }
 
-}  // namespace game::layer
+}  // namespace game::layer::menu
