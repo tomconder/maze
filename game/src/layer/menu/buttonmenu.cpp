@@ -1,4 +1,4 @@
-#include "layer/menu/buttonmenulayer.hpp"
+#include "layer/menu/buttonmenu.hpp"
 
 #include "input/gameaction.hpp"
 #include "input/inputcontext.hpp"
@@ -31,10 +31,10 @@ using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::scene::FontCreateInfo;
 using sponge::platform::opengl::scene::Quad;
 
-ButtonMenuLayer::ButtonMenuLayer(ButtonMenuStyle style) :
+ButtonMenu::ButtonMenu(ButtonMenuStyle style) :
     Layer(style.name), menuStyle(std::move(style)) {}
 
-void ButtonMenuLayer::onAttach() {
+void ButtonMenu::onAttach() {
     font   = AssetManager::createFont(FontCreateInfo{
         .name = std::string(fontName),
         .path = std::string(fontPath),
@@ -62,11 +62,11 @@ void ButtonMenuLayer::onAttach() {
     recalculateLayout();
 }
 
-void ButtonMenuLayer::onDetach() {
+void ButtonMenu::onDetach() {
     layout.reset();
 }
 
-void ButtonMenuLayer::onEvent(Event& event) {
+void ButtonMenu::onEvent(Event& event) {
     EventDispatcher dispatcher(event);
 
     dispatcher.dispatch<MouseButtonPressedEvent>(
@@ -83,13 +83,13 @@ void ButtonMenuLayer::onEvent(Event& event) {
         });
 }
 
-bool ButtonMenuLayer::takesInput() const {
+bool ButtonMenu::takesInput() const {
     // the options screen sits on top of the menu, so the menu is not taking
     // input while it is open
     return !Maze::get().isOptionsOpen();
 }
 
-void ButtonMenuLayer::handleInput() {
+void ButtonMenu::handleInput() {
     auto& mgr = Application::get().getInputManager();
     mgr.setActiveContext(sponge::input::InputContext::Menu);
 
@@ -113,7 +113,7 @@ void ButtonMenuLayer::handleInput() {
     confirmGate.end(takes);
 }
 
-bool ButtonMenuLayer::onUpdate(const double elapsedTime) {
+bool ButtonMenu::onUpdate(const double elapsedTime) {
     handleInput();
 
     if (Maze::get().isOptionsOpen()) {
@@ -149,18 +149,18 @@ bool ButtonMenuLayer::onUpdate(const double elapsedTime) {
     return true;
 }
 
-void ButtonMenuLayer::activate(const size_t item) {
+void ButtonMenu::activate(const size_t item) {
     selected = item;
     onSelect(item);
 }
 
-void ButtonMenuLayer::clearHoveredItems() const {
+void ButtonMenu::clearHoveredItems() const {
     for (const auto& button : buttons) {
         button->setHover(false);
     }
 }
 
-void ButtonMenuLayer::recalculateLayout() {
+void ButtonMenu::recalculateLayout() {
     const auto width   = static_cast<float>(camera->getWidth());
     const auto measure = ui::fontMeasure(font);
     layout->setKeyHintSizes(
@@ -171,8 +171,7 @@ void ButtonMenuLayer::recalculateLayout() {
     layout->calculate(width, static_cast<float>(camera->getHeight()));
 }
 
-bool ButtonMenuLayer::onMouseButtonPressed(
-    const MouseButtonPressedEvent& event) {
+bool ButtonMenu::onMouseButtonPressed(const MouseButtonPressedEvent& event) {
     if (!takesInput() ||
         event.getMouseButton() != sponge::input::MouseButton::Button0) {
         return false;
@@ -188,7 +187,7 @@ bool ButtonMenuLayer::onMouseButtonPressed(
     return menuStyle.modal;
 }
 
-bool ButtonMenuLayer::onMouseMoved(const MouseMovedEvent& event) {
+bool ButtonMenu::onMouseMoved(const MouseMovedEvent& event) {
     const auto pos = glm::vec2{ event.getX(), event.getY() };
     for (const auto& button : buttons) {
         ui::updateButtonHover(button.get(), pos);
@@ -196,7 +195,7 @@ bool ButtonMenuLayer::onMouseMoved(const MouseMovedEvent& event) {
     return menuStyle.modal;
 }
 
-bool ButtonMenuLayer::onWindowResize(const WindowResizeEvent& event) {
+bool ButtonMenu::onWindowResize(const WindowResizeEvent& event) {
     camera->setWidthAndHeight(event.getWidth(), event.getHeight());
 
     // the buttons size their nodes to the font, so it changes before the layout

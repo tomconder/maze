@@ -1,6 +1,6 @@
 #pragma once
 
-#include "layer/menu/buttonmenulayer.hpp"
+#include "layer/menu/buttonmenu.hpp"
 #include "ui/menulayout.hpp"
 
 #include <array>
@@ -37,9 +37,9 @@ inline constexpr std::array<ui::KeyHint, 3> exitKeyHints = {
     ui::KeyHint{ "keyboard_escape", "xbox_button_b", "Back" },
 };
 
-class ExitLayer final : public ButtonMenuLayer {
+class ExitMenu final : public ButtonMenu {
 public:
-    ExitLayer();
+    ExitMenu();
 
 protected:
     void onSelect(size_t item) override;

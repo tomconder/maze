@@ -1,7 +1,7 @@
 #pragma once
 
 #include "layer/menu/optionrows.hpp"
-#include "layer/menu/scrollmenulayer.hpp"
+#include "layer/menu/scrollmenu.hpp"
 #include "ui/checkbox.hpp"
 #include "ui/confirmdialog.hpp"
 #include "ui/selectlist.hpp"
@@ -15,9 +15,9 @@
 
 namespace game::layer {
 
-class OptionLayer final : public ScrollMenuLayer {
+class OptionMenu final : public ScrollMenu {
 public:
-    OptionLayer();
+    OptionMenu();
 
     void onAttach() override;
 

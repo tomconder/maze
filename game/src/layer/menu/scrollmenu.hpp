@@ -59,7 +59,7 @@ struct ScrollMenuStyle {
 // One tab of the options screen: rows under a tab bar, scrolling when they do
 // not fit. The base owns chrome, selection, scrolling and the mouse; a subclass
 // draws a row's content and reacts to keys and clicks on it.
-class ScrollMenuLayer : public sponge::layer::Layer {
+class ScrollMenu : public sponge::layer::Layer {
 public:
     void onAttach() override;
 
@@ -74,7 +74,7 @@ public:
     }
 
 protected:
-    explicit ScrollMenuLayer(ScrollMenuStyle menuStyle);
+    explicit ScrollMenu(ScrollMenuStyle menuStyle);
 
     // Draws a row's content over its highlight, inside the scroll clip. y is
     // where the row starts as drawn.

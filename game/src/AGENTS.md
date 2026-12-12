@@ -32,7 +32,7 @@ primitives, windowing, or platform backends itself — see
   frame all menus have drawn, and shows the named screen through
   `introLayer` or `ui::showOptionTab()`. It writes a PNG with libspng, which
   only debug builds link (`game/CMakeLists.txt`).
-* `layer/menu/buttonmenulayer.hpp` / `.cpp` - the base of the intro and exit menus:
+* `layer/menu/buttonmenu.hpp` / `.cpp` - the base of the intro and exit menus:
   a column of buttons with keyboard, gamepad and mouse selection. A subclass
   gives a `ButtonMenuStyle` (labels, key hints, colours, `MenuLayoutSpec`) and
   overrides `onSelect()`, and `onBack()` if it has a back action. The layout is
@@ -40,7 +40,7 @@ primitives, windowing, or platform backends itself — see
   frees it. `--capture-menu=<name> --dump-yoga` writes that tree as JSX for
   yogalayout.dev/playground (`capture/yogadump.hpp`, `capture/menudump.hpp`) without a
   window.
-* `layer/menu/scrollmenulayer.hpp` / `.cpp` - the base of an options tab with rows
+* `layer/menu/scrollmenu.hpp` / `.cpp` - the base of an options tab with rows
   under the tab bar. It owns the camera, font, `ui::MenuLayout`, `MenuScroll`,
   selection, hover, tab switching, wheel and scroll bar handling. A subclass
   gives a `ScrollMenuStyle` and overrides `renderRow()`, plus `onRowKeys()`,
@@ -51,16 +51,16 @@ primitives, windowing, or platform backends itself — see
   hops over it. A style can name one clickable key hint (`actionHint`, handled
   in `onActionHint()`) and the row selected on open (`firstRow`). All three
   option tabs use it.
-* `layer/introlayer.hpp`, `layer/menu/optionlayer.hpp`, `layer/menu/keymaplayer.hpp`,
-  `layer/menu/audiolayer.hpp`, `layer/menu/exitlayer.hpp`, `layer/splashscreenlayer.hpp`
+* `layer/introlayer.hpp`, `layer/menu/optionmenu.hpp`, `layer/menu/keymapmenu.hpp`,
+  `layer/menu/audiomenu.hpp`, `layer/menu/exitmenu.hpp`, `layer/splashscreenlayer.hpp`
   - other screens in the layer stack. The options screen is one layer per tab:
-  `OptionLayer` is Display, `KeyMapLayer` is Keyboard, `AudioLayer` is Audio.
+  `OptionMenu` is Display, `KeyMapMenu` is Keyboard, `AudioMenu` is Audio.
   Only one is ever active; `ui/tabbar.hpp` draws the shared tab strip and owns
   the swap (`showOptionTab`) and the wraparound next/prev order
   (`cycleTab`). The tab strip is a row of five nodes at the top of the Yoga root (`MenuLayoutSpec::optionTab`):
-  the two prompt icons around one node per tab. Label sizes come from the font (`setTabLabelSizes()`), and `renderTabBar()` draws where `MenuLayout::tabBarRects()` says. Each tab is a Yoga row of a marker dot and its label (`layoutTab()`): its box is the highlight, and only the active tab draws the dot. The headless `--dump-yoga` measures them with `capture/fontmetrics.hpp`, which needs no GL. `KeyMapLayer` rebinds keys through
+  the two prompt icons around one node per tab. Label sizes come from the font (`setTabLabelSizes()`), and `renderTabBar()` draws where `MenuLayout::tabBarRects()` says. Each tab is a Yoga row of a marker dot and its label (`layoutTab()`): its box is the highlight, and only the active tab draws the dot. The headless `--dump-yoga` measures them with `capture/fontmetrics.hpp`, which needs no GL. `KeyMapMenu` rebinds keys through
   `InputManager::requestRebind()`; the key capture and the settings write both
-  happen on the main thread, never in the layer. `AudioLayer`'s volume rows
+  happen on the main thread, never in the layer. `AudioMenu`'s volume rows
   are `ui::Slider` (drag, click-to-jump, clicks on the arrows, and
   keyboard/gamepad step), applied live to `sponge::platform::audio::Audio` and
   written to `Settings` on every change, but only flushed to disk on
@@ -71,8 +71,8 @@ primitives, windowing, or platform backends itself — see
   `TextMeasure` and the font size, no GL, and they build a row's nodes the
   first time and size them every time. A layer lists its rows in a GL-free
   header (`layer/menu/audiorows.hpp`, `optionrows.hpp`, `keymaprows.hpp`) and
-  overrides `ScrollMenuLayer::layoutRows()`, which `recalculateLayout()`
-  calls; `ButtonMenuLayer` and `ConfirmLayout` call `layoutButton()` the same
+  overrides `ScrollMenu::layoutRows()`, which `recalculateLayout()`
+  calls; `ButtonMenu` and `ConfirmLayout` call `layoutButton()` the same
   way. `capture/menudump.cpp` calls the same functions, which is how
   `--dump-yoga` reads the real tree without a window. A row is a label that
   takes the free width, then the arrows, track, value or box. A heading row is
@@ -82,11 +82,11 @@ primitives, windowing, or platform backends itself — see
   `attach(node)` to the row, and draw and hit-test from `nodeRect()`. The value
   part of a `ui::SelectList` is as tall as the row: the text sits in the middle
   and a strip of dots, one node per item, hangs from the bottom edge. When the
-  Resolution list changes with the aspect ratio, `OptionLayer` calls
+  Resolution list changes with the aspect ratio, `OptionMenu` calls
   `recalculateLayout()`. The scroll bar is still placed by hand.
   The three layers scroll through `ui/menuscroll.hpp`. The setting rows are
   fixed-height Yoga column nodes laid out once; the scroll offset is subtracted from
-  their computed y in `ScrollMenuLayer::rowRect()`. No screen has a
+  their computed y in `ScrollMenu::rowRect()`. No screen has a
   pinned row now. Esc is the only way back; there is no Return row.
   The key hint bar (`ui/keyhints.hpp`) is a row of Yoga nodes below the menu
   (an icon and a label per hint, sized by `keyHintSizes()`, drawn where
@@ -94,7 +94,7 @@ primitives, windowing, or platform backends itself — see
   hint with `leftAligned` set, and right-aligns the rest. Every prompt has the
   same size, so a device change needs no new layout. Reset to Defaults is
   a left-aligned hint on the Keyboard tab: the `MenuReset` action (R, gamepad
-  Y), or a click on the hint (`hitTestKeyHints()`), opens a `ConfirmLayer`
+  Y), or a click on the hint (`hitTestKeyHints()`), opens a `ConfirmMenu`
   prompt with Cancel selected and no countdown. Only Accept calls
   `requestResetBindings()`. The Keyboard tab ignores its keys while that
   prompt is open.
@@ -213,14 +213,14 @@ primitives, windowing, or platform backends itself — see
   Moving it back into the prepass deletes the image behind the glass.
 
 * The Display tab has three sections, General, Quality and Advanced. Each
-  starts with a heading row (`isHeading()` in `optionlayer.cpp`), which takes a
+  starts with a heading row (`isHeading()` in `optionmenu.cpp`), which takes a
   scroll slot but is never selected, hovered or clicked.
 * The Display tab has no Apply row: every row applies the moment it changes.
-  A Display Mode change also opens `layer/menu/confirmlayer.hpp` ("Confirm
+  A Display Mode change also opens `layer/menu/confirmmenu.hpp` ("Confirm
   Graphical Changes", 15 second countdown, Accept selected), which draws a
   `ui::ConfirmDialog`, whose panel, text lines and buttons are the Yoga nodes of
   `ui::ConfirmLayout` (`ui/confirmlayout.hpp`). It is the top overlay and modal: it takes the mouse
-  events first, and `OptionLayer` skips its keys while it is active. It runs
+  events first, and `OptionMenu` skips its keys while it is active. It runs
   its callback after it goes inactive, and ignores the key press that opened
   it. `--capture-menu=confirm` shows it over the Display tab, and
   `--capture-menu=reset` shows the Reset to Defaults prompt over the Keyboard tab. `show()` takes the

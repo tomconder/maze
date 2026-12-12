@@ -1,7 +1,7 @@
 #pragma once
 
 #include "layer/menu/keymaprows.hpp"
-#include "layer/menu/scrollmenulayer.hpp"
+#include "layer/menu/scrollmenu.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,9 +9,9 @@
 
 namespace game::layer {
 
-class KeyMapLayer final : public ScrollMenuLayer {
+class KeyMapMenu final : public ScrollMenu {
 public:
-    KeyMapLayer();
+    KeyMapMenu();
 
     void onAttach() override;
 

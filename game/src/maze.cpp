@@ -11,13 +11,13 @@
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "layer/introlayer.hpp"
-#include "layer/menu/audiolayer.hpp"
-#include "layer/menu/confirmlayer.hpp"
-#include "layer/menu/exitlayer.hpp"
-#include "layer/menu/keymaplayer.hpp"
-#include "layer/menu/optionlayer.hpp"
+#include "layer/menu/audiomenu.hpp"
+#include "layer/menu/confirmmenu.hpp"
+#include "layer/menu/exitmenu.hpp"
+#include "layer/menu/keymapmenu.hpp"
+#include "layer/menu/optionmenu.hpp"
 #include "layer/menu/optionrows.hpp"
-#include "layer/menu/scrollmenulayer.hpp"
+#include "layer/menu/scrollmenu.hpp"
 #include "ui/confirmlayout.hpp"
 #include "ui/keyhints.hpp"
 #include "ui/menufontsize.hpp"
@@ -77,25 +77,25 @@ bool Maze::onUserCreate() {
     imguiLayer->setActive(false);
 
     pushOverlay(splashScreenLayer);
-    pushOverlay(exitLayer);
-    pushOverlay(optionLayer);
-    pushOverlay(keyMapLayer);
-    pushOverlay(audioLayer);
-    pushOverlay(confirmLayer);
+    pushOverlay(exitMenu);
+    pushOverlay(optionMenu);
+    pushOverlay(keyMapMenu);
+    pushOverlay(audioMenu);
+    pushOverlay(confirmMenu);
     pushOverlay(fpsLayer);
 
     pushLayer(mazeLayer);
     pushLayer(loadingLayer);
     pushLayer(introLayer);
 
-    exitLayer->setActive(false);
+    exitMenu->setActive(false);
     introLayer->setActive(false);
     loadingLayer->setActive(false);
     mazeLayer->setActive(false);
-    keyMapLayer->setActive(false);
-    optionLayer->setActive(false);
-    audioLayer->setActive(false);
-    confirmLayer->setActive(false);
+    keyMapMenu->setActive(false);
+    optionMenu->setActive(false);
+    audioMenu->setActive(false);
+    confirmMenu->setActive(false);
 
 #ifndef NDEBUG
     setUpCapture();
@@ -144,15 +144,14 @@ void Maze::setUpCapture() {
             ui::showOptionTab(ui::OptionTab::Audio);
         } else if (capture.menu == "confirm") {
             ui::showOptionTab(ui::OptionTab::Display);
-            confirmLayer->show(layer::displayChangeTitle,
-                               layer::displayChangeMessage, nullptr, 15.F);
+            confirmMenu->show(layer::displayChangeTitle,
+                              layer::displayChangeMessage, nullptr, 15.F);
         } else if (capture.menu == "reset") {
             ui::showOptionTab(ui::OptionTab::Keyboard);
-            confirmLayer->show(layer::resetBindingsTitle,
-                               layer::resetBindingsMessage, nullptr, 0.F,
-                               false);
+            confirmMenu->show(layer::resetBindingsTitle,
+                              layer::resetBindingsMessage, nullptr, 0.F, false);
         } else if (capture.menu == "exit") {
-            exitLayer->setActive(true);
+            exitMenu->setActive(true);
         } else {
             introLayer->setActive(true);
         }
