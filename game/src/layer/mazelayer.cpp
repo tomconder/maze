@@ -276,8 +276,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     shader->setFloat3("directionalLight.color", directional.color);
     shader->setFloat("evsmBleedThreshold", 0.2F);
 
-    shadowMap       = std::make_unique<ShadowMap>(directional.shadowMapRes);
-    pointShadowMap  = std::make_unique<PointShadowMap>();
+    shadows         = std::make_unique<MazeShadows>(directional.shadowMapRes);
     cube            = std::make_unique<Cube>();
     occlusionCuller = std::make_unique<OcclusionCuller>(objectModels.size());
 
@@ -611,7 +610,7 @@ void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
     if (directional.enabled && directional.castShadow) {
         frame.cascadeCount = s.shadowCascades;
         const auto& proj   = frame.cameraProjection;
-        // Pure function: onRender() may be replacing shadowMap.
+        // Pure function: onRender() may be rebuilding the shadow map.
         frame.lightSpaceMatrices = ShadowMap::fitLightSpace(
             glm::normalize(directional.direction), sceneBounds,
             { .position    = frame.cameraPos,
@@ -731,8 +730,7 @@ void MazeLayer::applyPendingChanges() {
     if (pendingShadowRebuild.load(std::memory_order_acquire)) {
         const auto res =
             pendingShadowRebuildRes.load(std::memory_order_relaxed);
-        shadowMap = std::make_unique<ShadowMap>(res);
-        shadowCached.fill(false);
+        shadows->rebuild(res);
         pendingShadowRebuild.store(false, std::memory_order_relaxed);
     }
 
@@ -767,64 +765,6 @@ void MazeLayer::applyPendingChanges() {
         shader->setFloat2("screenSize", glm::vec2(static_cast<float>(w),
                                                   static_cast<float>(h)));
         pendingResize.store(false, std::memory_order_relaxed);
-    }
-}
-
-void MazeLayer::renderShadowMaps(const thread::MazeRenderFrame& frame) {
-    // Phase 1: shadow map. Each cascade is drawn again only when its own
-    // matrix changed, so a camera that only turns redraws nothing.
-    if (frame.settings.directional.enabled &&
-        frame.settings.directional.castShadow) {
-        if (frame.refractionEnabled != shadowCachedRefraction) {
-            // every cascade, including ones not drawn this frame
-            shadowCached.fill(false);
-            shadowCachedRefraction = frame.refractionEnabled;
-        }
-        for (uint32_t c = 0; c < frame.cascadeCount; c++) {
-            if (shadowCacheOff || !shadowCached[c] ||
-                frame.lightSpaceMatrices[c] != shadowCachedMatrices[c] ||
-                frame.shadowCuts[c] != shadowCachedCuts[c]) {
-                gpuBegin("shadow");
-                renderSceneToDepthMap(frame, c);
-                gpuEnd();
-                shadowCachedMatrices[c] = frame.lightSpaceMatrices[c];
-                shadowCachedCuts[c]     = frame.shadowCuts[c];
-                shadowCached[c]         = true;
-            }
-        }
-    }
-    renderPointShadows(frame);
-}
-
-uint32_t
-    MazeLayer::pointShadowCount(const thread::MazeRenderFrame& frame) const {
-    if (pointShadowOff) {
-        return 0;
-    }
-    return std::min(static_cast<uint32_t>(frame.settings.numLights),
-                    PointShadowMap::maxLights);
-}
-
-void MazeLayer::renderPointShadows(const thread::MazeRenderFrame& frame) {
-    // One attenuation index for every light, so one range for every cube.
-    const auto range =
-        scene::Light::getAttenuationDistance(frame.settings.attenuationIndex);
-    if (range != pointShadowCachedRange ||
-        frame.refractionEnabled != pointShadowCachedRefraction) {
-        // glass casts a shadow only while refraction is off
-        pointShadowCached.fill(false);
-        pointShadowCachedRange      = range;
-        pointShadowCachedRefraction = frame.refractionEnabled;
-    }
-    for (uint32_t l = 0; l < pointShadowCount(frame); l++) {
-        if (shadowCacheOff || !pointShadowCached[l] ||
-            frame.lightPositions[l] != pointShadowCachedPositions[l]) {
-            gpuBegin("pointshadow");
-            renderPointLightToCube(frame, l, range);
-            gpuEnd();
-            pointShadowCachedPositions[l] = frame.lightPositions[l];
-            pointShadowCached[l]          = true;
-        }
     }
 }
 
@@ -911,7 +851,7 @@ void MazeLayer::onRender() {
         frame.planarActive && planarReflection &&
         !(occlusionCuller && !occlusionCuller->isVisible(frame.planarIndex));
 
-    renderShadowMaps(frame);
+    shadows->render(frame, gpuTimer);
 
     // Phase 1.5: the reflection probe, once, after the shadow map it lights
     // with. Waits for the first fully populated frame: finishLoading()
@@ -1106,7 +1046,7 @@ void MazeLayer::onRender() {
 #ifndef NDEBUG
 void MazeLayer::enableCapture(const uint32_t frames, const bool stats,
                               std::string off, const float walk,
-                              const uint32_t cascades) {
+                              const uint32_t cascades, const int32_t lights) {
     frameCapture.emplace(frames, stats);
     captureOff      = std::move(off);
     gpuTimerOff     = ("," + captureOff + ",").contains(",gputimer,");
@@ -1114,6 +1054,12 @@ void MazeLayer::enableCapture(const uint32_t frames, const bool stats,
     captureWalkStep = walk;
     if (cascades != 0) {
         setShadowCascades(cascades);
+    }
+    if (lights >= 0) {
+        // finishLoading() applies live.numLights to the shader.
+        edit([lights](auto& s) {
+            s.numLights = std::min(lights, maxPointLights);
+        });
     }
     captureYawStep =
         walk != 0.F ? 0.F : 360.F / static_cast<float>(std::max(frames, 1U));
@@ -1130,10 +1076,10 @@ void MazeLayer::recordCapture(const bool fxaaActive, const bool taaActive,
             return list.contains("," + name + ",");
         };
         if (has("shadowcache")) {
-            shadowCacheOff = true;
+            shadows->drawEveryFrame();
         }
         if (has("pointshadow")) {
-            pointShadowOff = true;
+            shadows->disablePoint();
         }
         if (has("aa")) {
             setAntiAliasing(AntiAliasing::None);
@@ -1360,12 +1306,10 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
                                  frame.cameraView[2][2]));
     shader->setInteger("attenuationIndex", frame.settings.attenuationIndex);
 
-    bindShadow(*shader, frame);
+    shadows->bind(*shader, frame);
     // Unit 13 is also the glass pass's probe, so the cubes are bound again
     // here for every lit pass that follows it.
-    shader->setInteger("pointShadowCount",
-                       static_cast<int>(pointShadowCount(frame)));
-    pointShadowMap->bindTexture(13);
+    shadows->bindPoint(*shader, frame);
 
     if (ssao) {
         RendererAPI::bindTexture(10, ssao->getTexture());
@@ -1526,7 +1470,7 @@ void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
     shader->setFloat3("directionalLight.color",
                       frame.settings.directional.color);
 
-    bindShadow(*shader, frame);
+    shadows->bind(*shader, frame);
 
     RendererAPI::bindTexture(11, sceneCopy);
     RendererAPI::bindTexture(12, depthPrepass->getDepthTexture());
@@ -1702,7 +1646,7 @@ void MazeLayer::renderPlanarReflection(
     shader->setBoolean("ssaoEnabled", false);
     shader->setBoolean("probeEnabled", false);
     shader->setFloat3("viewPos", frame.planarViewPos);
-    bindShadow(*shader, frame);
+    shadows->bind(*shader, frame);
 
     for (size_t i = 0; i < frame.objectModels.size(); i++) {
         if (i == frame.planarIndex || frame.objectRefraction[i].refractive ||
@@ -1739,7 +1683,7 @@ void MazeLayer::captureProbe(const thread::MazeRenderFrame& frame) const {
     shader->setBoolean("ssaoEnabled", false);
     shader->setBoolean("probeEnabled", false);
     shader->setFloat3("viewPos", desc.position);
-    bindShadow(*shader, frame);
+    shadows->bind(*shader, frame);
 
     for (int face = 0; face < 6; face++) {
         // beginFace() clears the face. On NVIDIA, a clear with this program
@@ -1812,86 +1756,6 @@ void MazeLayer::renderPlanarComposite(
                                   AlphaPass::All, frame.cameraCut.meshes[i],
                                   frame.cameraCut.ranges);
     planarShader->unbind();
-}
-
-void MazeLayer::bindShadow(const Shader&                  shader,
-                           const thread::MazeRenderFrame& frame) const {
-    shader.setMat4Array(
-        "lightSpaceMatrices",
-        std::span(frame.lightSpaceMatrices).first(frame.cascadeCount));
-    shader.setInteger("cascadeCount", static_cast<int>(frame.cascadeCount));
-    if (frame.settings.directional.enabled &&
-        frame.settings.directional.castShadow) {
-        shadowMap->bindTexture(1);
-    }
-}
-
-void MazeLayer::renderSceneToDepthMap(const thread::MazeRenderFrame& frame,
-                                      const uint32_t cascade) const {
-    SPONGE_PROFILE_SECTION("renderSceneToDepthMap");
-    shadowMap->bind(cascade);
-
-    const auto drawObjects = [&](const auto& shader, const AlphaPass pass) {
-        shader->bind();
-        shader->setMat4("lightSpaceMatrix", frame.lightSpaceMatrices[cascade]);
-        for (size_t i = 0; i < frame.objectModels.size(); i++) {
-            if (frame.objectRefraction[i].refractive ||
-                (pass == AlphaPass::Masked &&
-                 !frame.objectModels[i]->hasMaskedMeshes())) {
-                continue;
-            }
-            shader->setMat4("model", frame.objectModelMatrices[i]);
-            const auto* cut = frame.shadowCuts[cascade].get();
-            frame.objectModels[i]->render(
-                shader, frame.objectMeshVisibleLight[cascade][i], pass,
-                cut != nullptr ? std::span(cut->meshes[i]) :
-                                 std::span<const sponge::scene::MeshCut>{},
-                cut != nullptr ? std::span(cut->ranges) :
-                                 std::span<const sponge::scene::IndexRange>{});
-        }
-        shader->unbind();
-    };
-    drawObjects(shadowMap->getShader(), AlphaPass::Opaque);
-    drawObjects(shadowMap->getMaskedShader(), AlphaPass::Masked);
-
-    // The blur runs inside unbind(); time it apart from the draw.
-    gpuEnd();
-    gpuBegin("shadowblur");
-    shadowMap->unbind(cascade);
-}
-
-void MazeLayer::renderPointLightToCube(const thread::MazeRenderFrame& frame,
-                                       const uint32_t                 light,
-                                       const float range) const {
-    SPONGE_PROFILE_SECTION("renderPointLightToCube");
-    const auto& position = frame.lightPositions[light];
-
-    for (uint32_t face = 0; face < 6; face++) {
-        pointShadowMap->bind(light, face);
-        const auto viewProj =
-            PointShadowMap::faceViewProj(position, face, range);
-
-        // Every mesh, at LOD0: the cube does not depend on the camera.
-        const auto drawObjects = [&](const auto& shader, const AlphaPass pass) {
-            shader->bind();
-            shader->setMat4("viewProj", viewProj);
-            shader->setFloat3("lightPos", position);
-            shader->setFloat("lightRange", range);
-            for (size_t i = 0; i < frame.objectModels.size(); i++) {
-                if (frame.objectRefraction[i].refractive ||
-                    (pass == AlphaPass::Masked &&
-                     !frame.objectModels[i]->hasMaskedMeshes())) {
-                    continue;
-                }
-                shader->setMat4("model", frame.objectModelMatrices[i]);
-                frame.objectModels[i]->render(shader, pass);
-            }
-            shader->unbind();
-        };
-        drawObjects(pointShadowMap->getShader(), AlphaPass::Opaque);
-        drawObjects(pointShadowMap->getMaskedShader(), AlphaPass::Masked);
-        pointShadowMap->unbind();
-    }
 }
 
 void MazeLayer::updateCamera(const InputSnapshot& snap,

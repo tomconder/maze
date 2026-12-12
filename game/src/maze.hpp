@@ -37,6 +37,7 @@ struct CaptureOptions {
     std::string off;
     float       walk     = 0.F;
     uint32_t    cascades = 0;
+    int32_t     lights   = -1;
     // Non-empty skips the splash, shows that menu screen and writes one
     // capture. See MenuCaptureLayer.
     std::string menu;
