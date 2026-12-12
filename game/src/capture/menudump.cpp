@@ -12,13 +12,13 @@
 #include <string>
 #include <string_view>
 
-#include "layer/audiorows.hpp"
-#include "layer/confirmlayer.hpp"
-#include "layer/exitlayer.hpp"
 #include "layer/introlayer.hpp"
-#include "layer/keymaprows.hpp"
-#include "layer/optionrows.hpp"
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/audiorows.hpp"
+#include "layer/menu/confirmlayer.hpp"
+#include "layer/menu/exitlayer.hpp"
+#include "layer/menu/keymaprows.hpp"
+#include "layer/menu/optionrows.hpp"
+#include "layer/menu/scrollmenulayer.hpp"
 #include "ui/confirmlayout.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menulayout.hpp"

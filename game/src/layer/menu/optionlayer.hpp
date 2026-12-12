@@ -1,7 +1,7 @@
 #pragma once
 
-#include "layer/optionrows.hpp"
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/optionrows.hpp"
+#include "layer/menu/scrollmenulayer.hpp"
 #include "ui/checkbox.hpp"
 #include "ui/confirmdialog.hpp"
 #include "ui/selectlist.hpp"
