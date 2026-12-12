@@ -1,0 +1,55 @@
+---
+name: build-and-run
+description: "Use to configure, build, run or pre-commit check the maze executable on Windows, macOS or Linux."
+---
+
+# Building
+
+Use a configuration preset to compile `maze` (list in `CMakePresets.json`).
+
+These are configure presets. The only build presets are `windows-release`,
+`osx-release` and `linux-release`, which build the matching `ci-*-release`
+configuration. For any other configure preset, build its binary directory:
+
+```
+cmake --build out/build/ci-windows-debug
+```
+
+To use the preset on Windows:
+
+```
+cmake.exe -B build --preset windows-clang-release
+cmake.exe --build build --target game
+```
+
+All Windows presets use LLVM `clang` (the GNU-style driver, not `clang-cl`) —
+run both commands from a Developer Command Prompt, or `VsDevCmd.bat` first, so
+`rc.exe`/`INCLUDE`/`LIB` are on `PATH`.
+
+# Running
+
+On Windows, the maze executable is in the build directory:
+
+```
+build\maze\maze.exe
+```
+
+Run it from its own directory. `File::getResourceDir()` returns the relative
+path `assets` on Windows and Linux, so a different working directory loads no
+assets and the window stays grey.
+
+Or, for MacOS, the app bundle is in the build directory:
+
+```
+build/maze/maze.app
+```
+
+Debug capture flags and Linux leak checks: see `docs/capture-flags.md`. Run from the build directory.
+
+# Before you commit
+
+Run the pre-commit script:
+
+```
+pre-commit.exe run --all-files
+```
