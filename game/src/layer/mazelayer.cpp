@@ -269,11 +269,11 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     shader->setFloat3("directionalLight.color", directional.color);
     shader->setFloat("evsmBleedThreshold", 0.2F);
 
-    shadows = std::make_unique<MazeShadows>(directional.shadowMapRes);
+    shadows = std::make_unique<passes::MazeShadows>(directional.shadowMapRes);
 
-    post = std::make_unique<MazePost>(width, height);
+    post = std::make_unique<passes::MazePost>(width, height);
 
-    reflections = std::make_unique<MazeReflections>(
+    reflections = std::make_unique<passes::MazeReflections>(
         planarObject.has_value(), width, height, sceneDesc.probe);
 
     sceneTarget = std::make_unique<SceneTarget>(width, height);
@@ -292,9 +292,9 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
         .vertexShader   = "refraction.vert",
         .fragmentShader = "refraction.frag",
     });
-    prepass          = std::make_unique<MazePrepass>(static_cast<uint32_t>(w),
-                                                     static_cast<uint32_t>(h),
-                                                     objectModels.size());
+    prepass = std::make_unique<passes::MazePrepass>(static_cast<uint32_t>(w),
+                                                    static_cast<uint32_t>(h),
+                                                    objectModels.size());
 
     shader->setFloat("clusterNear", ClusteredLights::clusterNear);
     shader->setFloat("farPlane", camera->getFar());

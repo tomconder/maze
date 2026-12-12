@@ -19,9 +19,9 @@ constexpr glm::vec3 arrowDisabledColor = { 0.4F, 0.4F, 0.4F };
 
 constexpr float volumeStep = 0.05F;
 
-using game::layer::AudioMenuItem;
+using game::layer::menu::AudioMenuItem;
 
-constexpr size_t rowCount = game::layer::audioRowCount;
+constexpr size_t rowCount = game::layer::menu::audioRowCount;
 
 constexpr std::array<const char*, rowCount> volumeKeys = {
     "audio.masterVolume",
@@ -29,17 +29,17 @@ constexpr std::array<const char*, rowCount> volumeKeys = {
     "audio.musicVolume",
 };
 
-game::layer::ScrollMenuStyle audioStyle() {
+game::layer::menu::ScrollMenuStyle audioStyle() {
     return {
         .name     = "audio",
         .tab      = game::ui::OptionTab::Audio,
         .rowCount = rowCount,
-        .keyHints = game::layer::adjustKeyHints,
+        .keyHints = game::layer::menu::adjustKeyHints,
     };
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
 AudioMenu::AudioMenu() : ScrollMenu(audioStyle()) {}
 
@@ -152,4 +152,4 @@ void AudioMenu::onFontSizeChanged() {
         slider->setFontSize(menuFontSize());
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

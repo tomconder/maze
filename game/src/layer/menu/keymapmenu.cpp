@@ -19,18 +19,18 @@ constexpr std::string_view captureMessage = "Press a key";
 constexpr glm::vec3 textColor    = { 1.F, 1.F, 1.F };
 constexpr glm::vec3 captureColor = { 1.F, 0.84F, 0.2F };
 
-using game::layer::bindingRows;
+using game::layer::menu::bindingRows;
 
-constexpr size_t rowCount = game::layer::keyMapRowCount;
+constexpr size_t rowCount = game::layer::menu::keyMapRowCount;
 
 constexpr size_t resetHint = 3;  // Reset to Defaults in keyMapKeyHints
 
-game::layer::ScrollMenuStyle keyMapStyle() {
+game::layer::menu::ScrollMenuStyle keyMapStyle() {
     return {
         .name       = "keymap",
         .tab        = game::ui::OptionTab::Keyboard,
         .rowCount   = rowCount,
-        .keyHints   = game::layer::keyMapKeyHints,
+        .keyHints   = game::layer::menu::keyMapKeyHints,
         .actionHint = resetHint,
     };
 }
@@ -40,7 +40,7 @@ sponge::platform::glfw::core::InputManager& inputManager() {
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
 KeyMapMenu::KeyMapMenu() : ScrollMenu(keyMapStyle()) {}
 
@@ -129,4 +129,4 @@ void KeyMapMenu::askReset() {
         },
         0.F, false);
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

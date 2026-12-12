@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 enum class ExitMenuItem : uint8_t {
     Continue = 0,
@@ -49,4 +49,4 @@ protected:
 private:
     void resumeGame();
 };
-}  // namespace game::layer
+}  // namespace game::layer::menu

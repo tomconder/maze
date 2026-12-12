@@ -26,7 +26,7 @@
 #include <string>
 #include <tuple>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 // The hints of the tabs whose rows change a value.
 inline constexpr std::array<ui::KeyHint, 4> adjustKeyHints = {
@@ -196,4 +196,4 @@ private:
     bool onWindowResize(const sponge::event::WindowResizeEvent& event);
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

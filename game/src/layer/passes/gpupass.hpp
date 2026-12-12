@@ -6,7 +6,7 @@
 #include <optional>
 #include <string_view>
 
-namespace game::layer {
+namespace game::layer::passes {
 
 // Names a pass in the GPU timer, when there is one, and in RenderDoc and
 // Nsight captures.
@@ -26,4 +26,4 @@ inline void
     }
     sponge::platform::opengl::renderer::RendererAPI::popGroup();
 }
-}  // namespace game::layer
+}  // namespace game::layer::passes

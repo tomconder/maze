@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <ranges>
 
-namespace game::layer {
+namespace game::layer::passes {
 using sponge::platform::opengl::debug::GpuTimer;
 using sponge::platform::opengl::scene::Bloom;
 using sponge::platform::opengl::scene::DepthPrepass;
@@ -144,4 +144,4 @@ void MazePost::resolve(const thread::MazeRenderFrame& frame,
         gpuEnd(timer);
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::passes

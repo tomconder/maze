@@ -254,12 +254,12 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
         clusteredLights;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-                                 refractionShader;
-    std::unique_ptr<MazePrepass> prepass;
-    std::unique_ptr<MazePost>    post;
+                                         refractionShader;
+    std::unique_ptr<passes::MazePrepass> prepass;
+    std::unique_ptr<passes::MazePost>    post;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
-    std::unique_ptr<MazeShadows>                                  shadows;
-    std::unique_ptr<MazeReflections>                              reflections;
+    std::unique_ptr<passes::MazeShadows>                          shadows;
+    std::unique_ptr<passes::MazeReflections>                      reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
@@ -398,10 +398,10 @@ private:
 #endif
     // Names a pass in the GPU timer and in RenderDoc / Nsight captures.
     void gpuBegin(std::string_view name) const {
-        layer::gpuBegin(gpuTimer, name);
+        passes::gpuBegin(gpuTimer, name);
     }
     void gpuEnd() const {
-        layer::gpuEnd(gpuTimer);
+        passes::gpuEnd(gpuTimer);
     }
 
     void updateCamera(const sponge::input::InputSnapshot& snap,

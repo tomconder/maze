@@ -22,7 +22,7 @@
 #include <string_view>
 #include <vector>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 // What differs between two menus built from a column of buttons.
 struct ButtonMenuStyle {
@@ -96,4 +96,4 @@ private:
 
     bool onWindowResize(const sponge::event::WindowResizeEvent& event);
 };
-}  // namespace game::layer
+}  // namespace game::layer::menu

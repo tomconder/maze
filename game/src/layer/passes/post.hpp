@@ -14,7 +14,7 @@
 #include <memory>
 #include <optional>
 
-namespace game::layer {
+namespace game::layer::passes {
 
 // Screen-space ambient occlusion and reflections, bloom, and the resolve to the
 // back buffer with FXAA or TAA. Each pass reads a frame snapshot and runs on
@@ -77,4 +77,4 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::Ssao>  ssao;
     std::unique_ptr<sponge::platform::opengl::scene::Ssr>   ssr;
 };
-}  // namespace game::layer
+}  // namespace game::layer::passes

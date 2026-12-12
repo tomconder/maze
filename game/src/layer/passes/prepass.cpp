@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <array>
 
-namespace game::layer {
+namespace game::layer::passes {
 using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::scene::AlphaPass;
 using sponge::platform::opengl::scene::Cube;
@@ -169,4 +169,4 @@ void MazePrepass::drawLightCubes(const thread::MazeRenderFrame& frame,
 
     shader->unbind();
 }
-}  // namespace game::layer
+}  // namespace game::layer::passes

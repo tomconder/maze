@@ -10,7 +10,7 @@
 
 #include <chrono>
 
-namespace game::layer {
+namespace game::layer::passes {
 using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::renderer::RendererAPI;
 using sponge::platform::opengl::scene::AlphaPass;
@@ -176,4 +176,4 @@ void MazeReflections::compositePlanar(const thread::MazeRenderFrame& frame,
                                   frame.cameraCut.ranges);
     planarShader->unbind();
 }
-}  // namespace game::layer
+}  // namespace game::layer::passes

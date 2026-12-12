@@ -14,7 +14,7 @@
 #include <memory>
 #include <optional>
 
-namespace game::layer {
+namespace game::layer::passes {
 
 // The directional shadow cascades and the point light cube maps, drawn from a
 // frame snapshot. Render thread only.
@@ -101,4 +101,4 @@ private:
     bool cacheOff = false;
     bool pointOff = false;
 };
-}  // namespace game::layer
+}  // namespace game::layer::passes

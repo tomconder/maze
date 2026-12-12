@@ -10,12 +10,12 @@
 #include <string_view>
 
 namespace {
-game::layer::ButtonMenuStyle exitStyle() {
+game::layer::menu::ButtonMenuStyle exitStyle() {
     return {
         .name            = "exit",
-        .labels          = game::layer::exitMenuLabels,
-        .keyHints        = game::layer::exitKeyHints,
-        .layout          = game::layer::exitMenuLayout,
+        .labels          = game::layer::menu::exitMenuLabels,
+        .keyHints        = game::layer::menu::exitKeyHints,
+        .layout          = game::layer::menu::exitMenuLayout,
         .buttonColor     = { 0.05F, 0.05F, 0.05F, 1.F },
         .selectedColor   = { 0.84F, 0.04F, 0.04F, 0.07F },
         .backgroundColor = std::nullopt,
@@ -24,7 +24,7 @@ game::layer::ButtonMenuStyle exitStyle() {
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
 ExitMenu::ExitMenu() : ButtonMenu(exitStyle()) {}
 
@@ -63,4 +63,4 @@ void ExitMenu::resumeGame() {
         Maze::get().getImGuiLayer()->setActive(true);
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

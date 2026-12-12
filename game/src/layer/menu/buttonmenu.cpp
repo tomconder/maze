@@ -20,7 +20,7 @@ constexpr std::string_view fontPath  = "/fonts/inter.spnga";
 constexpr glm::vec3        textColor = { 1.F, 1.F, 1.F };
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
@@ -206,4 +206,4 @@ bool ButtonMenu::onWindowResize(const WindowResizeEvent& event) {
     recalculateLayout();
     return false;
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

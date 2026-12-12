@@ -10,7 +10,7 @@
 #include "ui/menulayout.hpp"
 #include "ui/rowlayout.hpp"
 
-namespace game::layer {
+namespace game::layer::menu {
 
 enum class KeyMapItem : uint8_t {
     MoveForward = 0,
@@ -56,4 +56,4 @@ inline constexpr std::array<BindingRow, keyMapRowCount> bindingRows = {
 // Every row of the keyboard tab is a label and a value. Needs no window.
 void layoutKeyMapRows(const ui::MenuLayout& layout, const ui::RowText& text);
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

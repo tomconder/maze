@@ -61,16 +61,16 @@ constexpr glm::vec3 arrowDisabledColor = { 0.4F, 0.4F, 0.4F };
 constexpr glm::vec3 headingColor       = { 0.6F, 0.6F, 0.6F };
 
 // The slider holds 0 to 1; the frame rate is that across the range.
-constexpr float frameRateSpan =
-    static_cast<float>(game::layer::maxFrameRate - game::layer::minFrameRate);
+constexpr float frameRateSpan = static_cast<float>(
+    game::layer::menu::maxFrameRate - game::layer::menu::minFrameRate);
 
 // One key press or arrow click moves the frame rate slider 5 frames a second.
 constexpr float frameRateSliderStep = 5.F / frameRateSpan;
 
 float frameRateToSlider(const uint32_t fps) {
-    const auto clamped =
-        std::clamp(fps, game::layer::minFrameRate, game::layer::maxFrameRate);
-    return static_cast<float>(clamped - game::layer::minFrameRate) /
+    const auto clamped = std::clamp(fps, game::layer::menu::minFrameRate,
+                                    game::layer::menu::maxFrameRate);
+    return static_cast<float>(clamped - game::layer::menu::minFrameRate) /
            frameRateSpan;
 }
 
@@ -128,21 +128,21 @@ size_t findAspectRatioIndex(const uint32_t width, const uint32_t height) {
                0;
 }
 
-static_assert(game::layer::displayModeLabels.size() ==
+static_assert(game::layer::menu::displayModeLabels.size() ==
               static_cast<size_t>(sponge::core::DisplayMode::Count));
 
 // The display mode a change replaced, until the player accepts it.
 std::optional<sponge::core::DisplayMode> previousDisplayMode;
 
-using game::layer::OptionMenuItem;
-using game::layer::optionRows;
+using game::layer::menu::OptionMenuItem;
+using game::layer::menu::optionRows;
 
-constexpr size_t rowCount = game::layer::optionRowCount;
+constexpr size_t rowCount = game::layer::menu::optionRowCount;
 
 // A heading is a label only: it is never selected, hovered or clicked.
 constexpr bool isHeading(const OptionMenuItem item) {
-    return game::layer::optionRows[static_cast<size_t>(item)].kind ==
-           game::layer::OptionRowKind::Heading;
+    return game::layer::menu::optionRows[static_cast<size_t>(item)].kind ==
+           game::layer::menu::OptionRowKind::Heading;
 }
 
 std::optional<size_t> currentDisplayModeIndex;
@@ -155,8 +155,8 @@ constexpr std::array aaModes = {
     game::thread::AntiAliasing::Fxaa,
     game::thread::AntiAliasing::Taa,
 };
-static_assert(aaModes.size() == game::layer::aaModeCount);
-static_assert(game::layer::shadowQualityCount ==
+static_assert(aaModes.size() == game::layer::menu::aaModeCount);
+static_assert(game::layer::menu::shadowQualityCount ==
               static_cast<size_t>(game::layer::ShadowQuality::Count));
 
 // The applied index the dot strip lights for the cycling rows.
@@ -177,18 +177,18 @@ std::optional<size_t> appliedIndexFor(const OptionMenuItem item) {
     }
 }
 
-game::layer::ScrollMenuStyle optionStyle() {
+game::layer::menu::ScrollMenuStyle optionStyle() {
     return {
         .name     = "options",
         .tab      = game::ui::OptionTab::Display,
         .rowCount = rowCount,
-        .keyHints = game::layer::adjustKeyHints,
+        .keyHints = game::layer::menu::adjustKeyHints,
         .firstRow = static_cast<size_t>(OptionMenuItem::DisplayMode),
     };
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
 OptionMenu::OptionMenu() : ScrollMenu(optionStyle()) {}
 
@@ -787,4 +787,4 @@ void OptionMenu::resetSelectionToCurrentState() {
 
     filterResolutions();
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

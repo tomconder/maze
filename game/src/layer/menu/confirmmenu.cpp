@@ -22,7 +22,7 @@ std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> menuFont;
 std::shared_ptr<game::scene::OrthoCamera>                    orthoCamera;
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
@@ -128,4 +128,4 @@ bool ConfirmMenu::onWindowResize(const WindowResizeEvent& event) {
     orthoCamera->setWidthAndHeight(event.getWidth(), event.getHeight());
     return false;
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

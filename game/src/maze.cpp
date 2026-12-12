@@ -64,9 +64,9 @@ bool Maze::onUserCreate() {
     // options screen reads it back from the settings.
     if (sponge::core::Settings::getUInt32("video.maxFrameRate", 0) == 0) {
         const auto refresh = getRefreshRate();
-        const auto rate    = refresh > 0 ?
-                                 (std::min)(layer::defaultFrameRate, refresh) :
-                                 layer::defaultFrameRate;
+        const auto rate =
+            refresh > 0 ? (std::min)(layer::menu::defaultFrameRate, refresh) :
+                          layer::menu::defaultFrameRate;
         sponge::core::Settings::set("video.maxFrameRate", rate);
         if (getFrameRateCap() > 0) {
             setFrameRateCap(rate);
@@ -144,12 +144,13 @@ void Maze::setUpCapture() {
             ui::showOptionTab(ui::OptionTab::Audio);
         } else if (capture.menu == "confirm") {
             ui::showOptionTab(ui::OptionTab::Display);
-            confirmMenu->show(layer::displayChangeTitle,
-                              layer::displayChangeMessage, nullptr, 15.F);
+            confirmMenu->show(layer::menu::displayChangeTitle,
+                              layer::menu::displayChangeMessage, nullptr, 15.F);
         } else if (capture.menu == "reset") {
             ui::showOptionTab(ui::OptionTab::Keyboard);
-            confirmMenu->show(layer::resetBindingsTitle,
-                              layer::resetBindingsMessage, nullptr, 0.F, false);
+            confirmMenu->show(layer::menu::resetBindingsTitle,
+                              layer::menu::resetBindingsMessage, nullptr, 0.F,
+                              false);
         } else if (capture.menu == "exit") {
             exitMenu->setActive(true);
         } else {
@@ -319,7 +320,7 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
         .frameRateCap =
             !capturing && Settings::getBool("video.frameRateCap", true) ?
                 Settings::getUInt32("video.maxFrameRate",
-                                    game::layer::defaultFrameRate) :
+                                    game::layer::menu::defaultFrameRate) :
                 0,
     };
 

@@ -28,7 +28,7 @@ inline constexpr std::array<ui::KeyHint, 2> introKeyHints = {
     ui::KeyHint{ "keyboard_enter", "xbox_button_a", "Select" },
 };
 
-class IntroLayer final : public ButtonMenu {
+class IntroLayer final : public menu::ButtonMenu {
 public:
     IntroLayer();
 
