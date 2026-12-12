@@ -326,9 +326,10 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
         .vertexShader   = "depthprepass.vert",
         .fragmentShader = "depthprepass_masked.frag",
     });
-    // Same stages, own program: the cube VAO enables only position, the
-    // mesh VAOs enable four attributes, and NVIDIA recompiles the vertex
-    // shader whenever one program sees both (API PERFORMANCE 131218).
+    // Own vertex stage (instanced) and own program: the cube VAO enables only
+    // position, the mesh VAOs enable four attributes, and NVIDIA recompiles
+    // the vertex shader whenever one program sees both (API PERFORMANCE
+    // 131218).
     depthPrepassCubeShader = AssetManager::createShader({
         .name           = "depthprepass_cube",
         .vertexShader   = "depthprepass_cube.vert",
@@ -1333,9 +1334,8 @@ size_t
     shader->bind();
     bindLitShader(shader, frame);
 
-    const auto submitStart      = std::chrono::steady_clock::now();
-    uint32_t   occlusionVisible = 0;
-    size_t     drawn            = 0;
+    uint32_t occlusionVisible = 0;
+    size_t   drawn            = 0;
     for (size_t i = 0; i < frame.objectModels.size(); i++) {
         if (frame.objectRefraction[i].refractive) {
             continue;
@@ -1358,11 +1358,6 @@ size_t
             shader, frame.objectMeshVisible[i], AlphaPass::Solid,
             frame.cameraCut.meshes[i], frame.cameraCut.ranges);
     }
-    const auto submitUs = std::chrono::duration_cast<std::chrono::microseconds>(
-                              std::chrono::steady_clock::now() - submitStart)
-                              .count();
-    submitMicros.store(static_cast<uint32_t>(submitUs),
-                       std::memory_order_relaxed);
     occlusionVisibleCount.store(occlusionVisible, std::memory_order_relaxed);
     occlusionTotalCount.store(static_cast<uint32_t>(frame.objectModels.size()),
                               std::memory_order_relaxed);
