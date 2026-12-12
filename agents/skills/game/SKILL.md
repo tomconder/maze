@@ -1,9 +1,14 @@
+---
+name: game
+description: "Use before changing code in game/src: maze layers, scenes, UI, render passes, capture flags. Paths in this skill are relative to game/src."
+---
+
 # Game
 
 The `maze` game itself: layers, scenes, UI, and the game-specific render frame.
 Built on top of the sponge engine (`sponge/src`); does not implement rendering
 primitives, windowing, or platform backends itself — see
-`../../sponge/src/AGENTS.md` and `../../sponge/src/platform/AGENTS.md`.
+the `engine-core` and `platform-backends` skills.
 
 ## Entry Points
 
@@ -22,7 +27,7 @@ primitives, windowing, or platform backends itself — see
   thread only; `MazeLayer` passes the shadows, screen size and GPU timer in
   per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.
 * `capture/framecapture.hpp` / `.cpp` - the `--capture-frames` and
-  `--dump-nan-stats` debug scan (see `../../docs/capture-flags.md`). Parsed in
+  `--dump-nan-stats` debug scan (see `docs/capture-flags.md`). Parsed in
   `createApplication()` under `#ifndef NDEBUG`; `MazeLayer::recordCapture()`
   feeds it float readbacks on the render thread. Test NaN and Inf by bits,
   through a pointer: the build uses fast math, so `std::isnan`, `std::isinf`
@@ -110,7 +115,7 @@ primitives, windowing, or platform backends itself — see
   `ENABLE_IMGUI`. `layer/imgui/noopimguilayer.hpp` defines an inert
   `ImGuiLayer` with the same name for release builds, picked by the single
   `#ifdef` in `maze.hpp`, so no other file needs one. Mirrors
-  `GLFWManager`/`NoopManager` in `../../sponge/src/platform/glfw/imgui/`.
+  `GLFWManager`/`NoopManager` in `sponge/src/platform/glfw/imgui/`.
   Never link imgui into release: keep the `imgui::imgui` link and the
   `layer/imgui/*.cpp` glob behind `ENABLE_IMGUI`.
 * `layer/fpslayer.hpp` / `.cpp` - the FPS counter in the upper right corner,
@@ -262,5 +267,5 @@ primitives, windowing, or platform backends itself — see
 
 ## Related Context
 
-* Engine core (Layer, Worker, GameAction): `../../sponge/src/AGENTS.md`
-* Clustered lighting, shadows, AA: `../../sponge/src/platform/AGENTS.md`
+* Engine core (Layer, Worker, GameAction): the `engine-core` skill
+* Clustered lighting, shadows, AA: the `platform-backends` skill

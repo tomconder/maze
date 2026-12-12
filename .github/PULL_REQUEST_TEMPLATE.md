@@ -17,5 +17,5 @@ capture_timing.txt table.
 
 <!--
 Paths, platforms or passes the check did not exercise, and known limits.
-Check the Global Invariants in AGENTS.md.
+Check the Global Invariants in agents/skills/architecture/SKILL.md.
 -->

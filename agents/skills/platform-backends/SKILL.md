@@ -1,3 +1,8 @@
+---
+name: platform-backends
+description: "Use before changing code in sponge/src/platform: GLFW, OpenGL, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src/platform."
+---
+
 # Platform Backends
 
 Everything that talks to the OS, the window, or the GPU directly. Game code
@@ -273,5 +278,5 @@ than calling GLFW/OpenGL/OS APIs directly.
 
 ## Related Context
 
-* Threading (Worker, double-buffered frame snapshots): `../thread/`.
-* Game-side usage of these backends: `../../../game/src/AGENTS.md`.
+* Threading (Worker, double-buffered frame snapshots): `sponge/src/thread/`.
+* Game-side usage of these backends: the `game` skill.

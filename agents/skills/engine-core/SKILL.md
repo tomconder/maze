@@ -1,8 +1,13 @@
+---
+name: engine-core
+description: "Use before changing code in sponge/src outside platform/: layers, events, input types, settings, logging, Worker, CPU-side scene types, asset reading. Paths are relative to sponge/src."
+---
+
 # Engine Core
 
 Platform-agnostic sponge engine: layer stack, events, input *types*, settings, logging, Worker, CPU-side scene types.
-Does NOT own windowing, GL, or OS file shims — see `platform/AGENTS.md`.
-Does NOT own maze gameplay — see `../../game/src/AGENTS.md`.
+Does NOT own windowing, GL, or OS file shims — see the `platform-backends` skill.
+Does NOT own maze gameplay — see the `game` skill.
 
 ## Entry Points
 
@@ -41,5 +46,5 @@ New setting: `Settings::get*` / `set` with a dotted key; persist with `Settings:
 
 ## Related Context
 
-* Platform backends: `platform/AGENTS.md`
-* Game usage: `../../game/src/AGENTS.md`
+* Platform backends: the `platform-backends` skill
+* Game usage: the `game` skill
