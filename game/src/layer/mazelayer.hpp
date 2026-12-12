@@ -9,7 +9,7 @@
 #include "input/inputsnapshot.hpp"
 #include "layer/layer.hpp"
 #include "layer/passes/gpupass.hpp"
-#include "layer/passes/post.hpp"
+#include "layer/passes/postpass.hpp"
 #include "layer/passes/prepass.hpp"
 #include "layer/passes/reflections.hpp"
 #include "layer/passes/shadows.hpp"
