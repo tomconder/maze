@@ -7,9 +7,8 @@
 #include <string_view>
 #include <vector>
 
-// Reads baked assets from the resource folder. When the folder has an asset
-// pack, the pack is the only source. If not, each asset is a loose file. The
-// choice is made at the first read and does not change.
+// Reads baked assets from the asset pack in the resource folder. The pack is
+// mounted at the first read and does not change.
 namespace sponge::core::assets {
 
 // The asset `name`, relative to the asset root, or at most maxBytes of it.

@@ -11,22 +11,10 @@
 # It also joins the asset licenses in the manifest and THIRD_PARTY_LICENSES
 # into NOTICES_FILE, both set by game/CMakeLists.txt.
 #
-# With MAZE_PACK_ASSETS, yeschef also writes the baked assets as pack files, and
-# DEPLOY_BAKED_DIR, which game/CMakeLists.txt deploys, holds only the pack. Debug
-# defaults to loose files, so a changed asset needs no new pack. The default
-# comes from CMAKE_BUILD_TYPE, which a single-configuration generator sets.
-set(PACK_DEFAULT ON)
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(PACK_DEFAULT OFF)
-endif ()
-option(MAZE_PACK_ASSETS "Ship the baked assets as pack files" ${PACK_DEFAULT})
-
-set(PACK_ARGS "")
-set(DEPLOY_BAKED_DIR "${CMAKE_BINARY_DIR}/assets")
-if (MAZE_PACK_ASSETS)
-    set(PACK_ARGS --pack "${CMAKE_BINARY_DIR}/assets-pack")
-    set(DEPLOY_BAKED_DIR "${CMAKE_BINARY_DIR}/assets-pack")
-endif ()
+# yeschef also writes the baked assets as a pack in assets-pack, which
+# game/CMakeLists.txt deploys in place of the baked files in assets.
+set(PACK_ARGS --pack "${CMAKE_BINARY_DIR}/assets-pack")
+set(DEPLOY_BAKED_DIR "${CMAKE_BINARY_DIR}/assets-pack")
 
 set(LICENSE_ARGS "")
 foreach (LICENSE IN LISTS THIRD_PARTY_LICENSES)
