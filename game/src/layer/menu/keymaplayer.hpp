@@ -1,7 +1,7 @@
 #pragma once
 
-#include "layer/keymaprows.hpp"
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/keymaprows.hpp"
+#include "layer/menu/scrollmenulayer.hpp"
 
 #include <cstddef>
 #include <cstdint>

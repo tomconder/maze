@@ -2,14 +2,14 @@
 
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
-#include "layer/audiolayer.hpp"
-#include "layer/confirmlayer.hpp"
-#include "layer/exitlayer.hpp"
 #include "layer/fpslayer.hpp"
 #include "layer/introlayer.hpp"
-#include "layer/keymaplayer.hpp"
 #include "layer/loadinglayer.hpp"
 #include "layer/mazelayer.hpp"
+#include "layer/menu/audiolayer.hpp"
+#include "layer/menu/confirmlayer.hpp"
+#include "layer/menu/exitlayer.hpp"
+#include "layer/menu/keymaplayer.hpp"
 #include "layer/splashscreenlayer.hpp"
 #include "platform/glfw/core/application.hpp"
 
@@ -19,7 +19,7 @@
 #include "layer/imgui/noopimguilayer.hpp"
 #endif
 
-#include "layer/optionlayer.hpp"
+#include "layer/menu/optionlayer.hpp"
 
 #include <atomic>
 #include <cstdint>
