@@ -152,25 +152,22 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
         transmission *= diffuseTransmissionMap.Sample(transmissionUV).a;
     }
 
-    float3 V = normalize(params.viewPos - input.worldPosition);
-    // Diffuse and specular light kept apart; see SurfaceLight.
-    float3 Ld = float3(0.0);
-    float3 Ls = float3(0.0);
+    float3 V  = normalize(params.viewPos - input.worldPosition);
+    float3 Lo = float3(0.0);
 
     // Directional light
-    SurfaceLight dirContrib = evaluatePBR(params.directionalLight, input.worldPosition, albedo, N, V, metallic, roughness,
-                                          Nc, params.clearcoatFactor, coatRoughness, transmission);
-    float        shadow     = 0.0;
+    float3 dirContrib = evaluatePBR(params.directionalLight, input.worldPosition, albedo, N, V, metallic, roughness,
+                                    Nc, params.clearcoatFactor, coatRoughness, transmission);
+    float  shadow     = 0.0;
     if (params.directionalLight.castShadow) {
         shadow = shadowCascaded(shadowMap, params.lightSpaceMatrices, params.cascadeCount,
                                 input.worldPosition, params.evsmBleedThreshold);
     }
-    Ld += dirContrib.diffuse * (1.0 - shadow) * float(params.directionalLight.enabled);
-    Ls += dirContrib.specular * (1.0 - shadow) * float(params.directionalLight.enabled);
+    Lo += dirContrib * (1.0 - shadow) * float(params.directionalLight.enabled);
     if (transmission > 0.0) {
         // Unshadowed: the surface would shadow its own back light. Objects
         // between the light and the surface do not block it.
-        Ld += evaluateTransmission(params.directionalLight, input.worldPosition, albedo, N,
+        Lo += evaluateTransmission(params.directionalLight, input.worldPosition, albedo, N,
                                    transmissionTint, transmission) *
               float(params.directionalLight.enabled);
     }
@@ -188,12 +185,12 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
             uint          li  = lightIndices[j];
             PointLightGPU gpu = lightBuffer[li];
             PointLight    pl;
-            pl.color             = gpu.color;
-            pl.position          = gpu.position;
-            pl.attenuationIndex  = params.attenuationIndex;
-            SurfaceLight contrib = evaluatePBR(pl, input.worldPosition, albedo, N, V,
-                                               metallic, roughness,
-                                               Nc, params.clearcoatFactor, coatRoughness, transmission);
+            pl.color            = gpu.color;
+            pl.position         = gpu.position;
+            pl.attenuationIndex = params.attenuationIndex;
+            float3 contrib      = evaluatePBR(pl, input.worldPosition, albedo, N, V,
+                                              metallic, roughness,
+                                              Nc, params.clearcoatFactor, coatRoughness, transmission);
             // Only the first maxPointShadows lights have a cube map, and the
             // slot is the light's index.
             float visible = 1.0;
@@ -202,10 +199,9 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
                                             input.worldPosition, N,
                                             attenuationRadius[params.attenuationIndex]);
             }
-            Ld += contrib.diffuse * visible;
-            Ls += contrib.specular * visible;
+            Lo += contrib * visible;
             if (transmission > 0.0) {
-                Ld += evaluateTransmission(pl, input.worldPosition, albedo, N,
+                Lo += evaluateTransmission(pl, input.worldPosition, albedo, N,
                                            transmissionTint, transmission);
             }
         }
@@ -262,5 +258,5 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
 
     // Linear HDR out. Tone mapping, gamma and dither happen once in
     // tonemap.slang, after bloom has extracted from this unbounded radiance.
-    return float4(((ambientDiffuse + Ld) + (ambientSpecular + Ls) + emission) * tint, 1.0);
+    return float4((ambientDiffuse + ambientSpecular + Lo + emission) * tint, 1.0);
 };
