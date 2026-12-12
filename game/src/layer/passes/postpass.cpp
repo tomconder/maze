@@ -18,43 +18,43 @@ using sponge::platform::opengl::scene::Ssao;
 using sponge::platform::opengl::scene::Ssr;
 using sponge::platform::opengl::scene::TAA;
 
-MazePost::MazePost(const uint32_t width, const uint32_t height) :
+MazePostpass::MazePostpass(const uint32_t width, const uint32_t height) :
     fxaa(std::make_unique<FXAA>(width, height)),
     taa(std::make_unique<TAA>(width, height)),
     bloom(std::make_unique<Bloom>(width, height)),
     ssao(std::make_unique<Ssao>(width, height)),
     ssr(std::make_unique<Ssr>()) {}
 
-void MazePost::resize(const uint32_t width, const uint32_t height) {
+void MazePostpass::resize(const uint32_t width, const uint32_t height) {
     fxaa->resize(width, height);
     taa->resize(width, height);
     bloom->resize(width, height);
     ssao->resize(width, height);
 }
 
-void MazePost::invalidateTaaHistory() {
+void MazePostpass::invalidateTaaHistory() {
     taa->invalidateHistory();
 }
 
-uint32_t MazePost::ssaoTexture() const {
+uint32_t MazePostpass::ssaoTexture() const {
     return ssao->getTexture();
 }
 
-uint32_t MazePost::fxaaInputTexture() const {
+uint32_t MazePostpass::fxaaInputTexture() const {
     return fxaa->getInputTexture();
 }
 
-uint32_t MazePost::taaInputTexture() const {
+uint32_t MazePostpass::taaInputTexture() const {
     return taa->getInputTexture();
 }
 
-uint32_t MazePost::taaResolvedTexture() const {
+uint32_t MazePostpass::taaResolvedTexture() const {
     return taa->getResolvedTexture();
 }
 
-void MazePost::renderSsao(const thread::MazeRenderFrame& frame,
-                          const DepthPrepass&            prepass,
-                          std::optional<GpuTimer>&       timer) const {
+void MazePostpass::renderSsao(const thread::MazeRenderFrame& frame,
+                              const DepthPrepass&            prepass,
+                              std::optional<GpuTimer>&       timer) const {
     // Skipped when disabled: the lit pass also gates the shader's read of the
     // texture on frame.settings.ssaoEnabled, so a stale/unrun texture is never
     // sampled.
@@ -69,9 +69,9 @@ void MazePost::renderSsao(const thread::MazeRenderFrame& frame,
     gpuEnd(timer);
 }
 
-void MazePost::renderSsr(const thread::MazeRenderFrame& frame,
-                         SceneTarget& target, const DepthPrepass& prepass,
-                         std::optional<GpuTimer>& timer) const {
+void MazePostpass::renderSsr(const thread::MazeRenderFrame& frame,
+                             SceneTarget& target, const DepthPrepass& prepass,
+                             std::optional<GpuTimer>& timer) const {
     const auto usesSsr = [&frame](const size_t i) {
         return frame.objectReflectivity[i] > 0.F &&
                !(frame.planarActive && i == frame.planarIndex);
@@ -89,10 +89,10 @@ void MazePost::renderSsr(const thread::MazeRenderFrame& frame,
     }
 }
 
-MazePost::BloomResult
-    MazePost::renderBloom(const thread::MazeRenderFrame& frame,
-                          SceneTarget&                   target,
-                          std::optional<GpuTimer>&       timer) const {
+MazePostpass::BloomResult
+    MazePostpass::renderBloom(const thread::MazeRenderFrame& frame,
+                              SceneTarget&                   target,
+                              std::optional<GpuTimer>&       timer) const {
     if (!frame.settings.bloomEnabled) {
         return {};
     }
@@ -104,11 +104,11 @@ MazePost::BloomResult
              .weight  = frame.settings.bloomIntensity };
 }
 
-void MazePost::resolve(const thread::MazeRenderFrame& frame,
-                       SceneTarget& target, const DepthPrepass& prepass,
-                       const BloomResult bloomResult, const bool fxaaActive,
-                       const bool               taaActive,
-                       std::optional<GpuTimer>& timer) const {
+void MazePostpass::resolve(const thread::MazeRenderFrame& frame,
+                           SceneTarget& target, const DepthPrepass& prepass,
+                           const BloomResult bloomResult, const bool fxaaActive,
+                           const bool               taaActive,
+                           std::optional<GpuTimer>& timer) const {
     // Phase 6: resolve to display. Anti-aliasing, when on, consumes the
     // resolved image and does its own dithered write to the back buffer.
     {

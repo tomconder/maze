@@ -254,9 +254,9 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
         clusteredLights;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-                                         refractionShader;
-    std::unique_ptr<passes::MazePrepass> prepass;
-    std::unique_ptr<passes::MazePost>    post;
+                                          refractionShader;
+    std::unique_ptr<passes::MazePrepass>  prepass;
+    std::unique_ptr<passes::MazePostpass> post;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
     std::unique_ptr<passes::MazeShadows>                          shadows;
     std::unique_ptr<passes::MazeReflections>                      reflections;
