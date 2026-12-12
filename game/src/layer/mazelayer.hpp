@@ -9,6 +9,7 @@
 #include "input/inputsnapshot.hpp"
 #include "layer/gpupass.hpp"
 #include "layer/layer.hpp"
+#include "layer/mazereflections.hpp"
 #include "layer/mazeshadows.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
@@ -20,9 +21,7 @@
 #include "platform/opengl/scene/fxaa.hpp"
 #include "platform/opengl/scene/model.hpp"
 #include "platform/opengl/scene/occlusionculler.hpp"
-#include "platform/opengl/scene/planarreflection.hpp"
 #include "platform/opengl/scene/pointshadowmap.hpp"
-#include "platform/opengl/scene/reflectionprobe.hpp"
 #include "platform/opengl/scene/scenetarget.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
 #include "platform/opengl/scene/ssao.hpp"
@@ -273,16 +272,6 @@ private:
         depthPrepassCubeShader;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
         refractionShader;
-    // The scene seen in the planar mirror, and the shader that draws it on
-    // the mirror.
-    std::unique_ptr<sponge::platform::opengl::scene::PlanarReflection>
-        planarReflection;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader> planarShader;
-    // The scene captured once from the scene file's probe position; empty
-    // when the scene has no probe.
-    std::unique_ptr<sponge::platform::opengl::scene::ReflectionProbe> probe;
-    // Render thread only: set after the first capture.
-    mutable bool probeCaptured{ false };
     std::unique_ptr<sponge::platform::opengl::scene::DepthPrepass> depthPrepass;
     std::unique_ptr<sponge::platform::opengl::scene::Cube>         cube;
     std::unique_ptr<sponge::platform::opengl::scene::FXAA>         fxaa;
@@ -292,6 +281,7 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::Ssr>          ssr;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget>  sceneTarget;
     std::unique_ptr<MazeShadows>                                   shadows;
+    std::unique_ptr<MazeReflections>                               reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
@@ -445,12 +435,6 @@ private:
     void gpuEnd() const {
         layer::gpuEnd(gpuTimer);
     }
-
-    void renderPlanarReflection(const thread::MazeRenderFrame& frame) const;
-
-    void captureProbe(const thread::MazeRenderFrame& frame) const;
-
-    void renderPlanarComposite(const thread::MazeRenderFrame& frame) const;
 
     void updateCamera(const sponge::input::InputSnapshot& snap,
                       double                              elapsedTime) const;
