@@ -1,7 +1,7 @@
 #include "layer/passes/shadows.hpp"
 
 #include "debug/profiler.hpp"
-#include "layer/gpupass.hpp"
+#include "layer/passes/gpupass.hpp"
 #include "platform/opengl/scene/mesh.hpp"
 #include "scene/light.hpp"
 

@@ -20,7 +20,7 @@ primitives, windowing, or platform backends itself — see
   `MazePrepass` owns the depth prepass, the occlusion queries and the light
   cubes. Each reads a `MazeRenderFrame` and runs on the render
   thread only; `MazeLayer` passes the shadows, screen size and GPU timer in
-  per call. `layer/gpupass.hpp` names a pass in the GPU timer.
+  per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.
 * `capture/framecapture.hpp` / `.cpp` - the `--capture-frames` and
   `--dump-nan-stats` debug scan (see `../../docs/capture-flags.md`). Parsed in
   `createApplication()` under `#ifndef NDEBUG`; `MazeLayer::recordCapture()`
