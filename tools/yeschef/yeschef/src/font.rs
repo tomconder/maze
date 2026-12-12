@@ -626,16 +626,14 @@ pub fn convert(
     allow_stale: bool,
 ) -> Result<()> {
     let data = read_file(from)?;
-    let (mut file, (width, height)) =
+    let (mut file, _) =
         bake(&data, sizes).with_context(|| format!("unable to bake {}", from.display()))?;
-    let mut note = "";
     let mut stale = None;
     if let Some(saved) = saved {
         let atlas = read_file(&saved.file)?;
         let unusable = || format!("unable to use {}", saved.file.display());
         if layout_id(&file).map_err(|e| anyhow!(e))? == saved.layout {
             file = with_atlas(&file, &atlas).with_context(unusable)?;
-            note = ", saved atlas";
         } else {
             // The size may differ with the layout, so only the file itself is
             // checked here. A broken atlas fails every build.
@@ -651,21 +649,14 @@ pub fn convert(
                 from.display()
             );
             ensure!(allow_stale, "{message}");
-            note = ", drawn atlas";
             stale = Some(message);
         }
     }
     std::fs::write(to, &file).with_context(|| format!("unable to write {}", to.display()))?;
     if let Some(message) = stale {
         backdate(to).with_context(|| format!("unable to date {}", to.display()))?;
-        crate::progress::say!("warning: using the drawn atlas: {message}");
+        println!("warning: using the drawn atlas: {message}");
     }
-    crate::progress::say!(
-        "{} sizes{note} -> {} ({width}x{height}, {} bytes)",
-        sizes.len(),
-        crate::progress::display(to),
-        file.len()
-    );
     Ok(())
 }
 

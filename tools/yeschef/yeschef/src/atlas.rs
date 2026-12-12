@@ -134,14 +134,8 @@ pub fn convert(sprites: &[(String, PathBuf)], to: &Path) -> Result<()> {
         }
         images.push((name.as_str(), decoded));
     }
-    let (file, width, height) = pack_atlas(&images)?;
+    let (file, ..) = pack_atlas(&images)?;
     std::fs::write(to, &file).with_context(|| format!("unable to write {}", to.display()))?;
-    crate::progress::say!(
-        "{} sprites -> {} ({width}x{height}, {} bytes)",
-        sprites.len(),
-        crate::progress::display(to),
-        file.len()
-    );
     Ok(())
 }
 

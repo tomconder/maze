@@ -1,13 +1,13 @@
 //! Up-to-date checks, the clean-up of a failed output, and the removal of
 //! outputs the manifest does not list.
 
-use crate::progress::Progress;
 use anyhow::{Context, Result, bail};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 use yeschef_format::archive::normalize_name;
 
 type Run<'a> = Box<dyn FnOnce(&Path) -> Result<()> + Send + 'a>;
@@ -105,16 +105,11 @@ impl Baker {
             self.outputs.insert(self.output_root.join(&job.name));
         }
         let baker = &*self;
-        let progress = Progress::new(
-            jobs.len(),
-            vec![self.source_root.clone(), self.output_root.clone()],
-        );
-        let progress = &progress;
         let results: Vec<Result<()>> = jobs
             .into_par_iter()
             .map(|job| {
                 let name = job.name.clone();
-                baker.bake(job, progress).with_context(|| name)
+                baker.bake(job).with_context(|| name)
             })
             .collect();
         let mut failed = 0;
@@ -131,16 +126,15 @@ impl Baker {
     /// Runs the job unless its output is newer than its inputs, the manifest
     /// and the converter. A failed run deletes its output, so a partial file
     /// never looks current.
-    fn bake(&self, job: Job<'_>, progress: &Progress) -> Result<()> {
+    fn bake(&self, job: Job<'_>) -> Result<()> {
         let output = self.output_root.join(&job.name);
         let mut inputs = job.inputs;
         inputs.extend(self.shared_inputs());
         if up_to_date(&output, &inputs) {
-            progress.skip();
             return Ok(());
         }
         self.ran.store(true, Ordering::Relaxed);
-        progress.start(&job.name);
+        let start = Instant::now();
         if let Some(parent) = output.parent() {
             fs::create_dir_all(parent)
                 .with_context(|| format!("unable to create {}", parent.display()))?;
@@ -148,9 +142,13 @@ impl Baker {
         let result = (job.run)(&output).inspect_err(|_| {
             let _ = fs::remove_file(&output);
         });
-        match result {
-            Ok(()) => progress.done(&job.name),
-            Err(_) => progress.failed(&job.name),
+        if result.is_ok() {
+            let bytes = fs::metadata(&output).map_or(0, |meta| meta.len());
+            println!(
+                "{} ({bytes} bytes, {:.1}s)",
+                job.name,
+                start.elapsed().as_secs_f32()
+            );
         }
         result
     }

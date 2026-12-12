@@ -341,7 +341,7 @@ fn shaders_are_compiled_into_a_readable_pack() {
         "--no-line-directives",
     ]);
     assert!(run.status.success(), "{run:?}");
-    assert!(String::from_utf8_lossy(&run.stdout).contains("1 shaders ->"));
+    assert!(String::from_utf8_lossy(&run.stdout).contains("shaders.spnga"));
 
     let pack =
         yeschef_format::shaderpack::read(&fs::read(out.join("shaders.spnga")).unwrap()).unwrap();

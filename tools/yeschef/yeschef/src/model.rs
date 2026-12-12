@@ -354,7 +354,7 @@ fn cluster_stats(baked: &[Baked]) -> String {
 }
 
 /// The bytes of the baked model and a line on its clusters.
-fn bake(model: &Model) -> Result<(Vec<u8>, String)> {
+fn bake(model: &Model) -> Result<Vec<u8>> {
     let baked: Vec<Baked> = model.meshes.par_iter().map(prepare).collect();
     let textures = encode_textures(model)?;
 
@@ -385,7 +385,7 @@ fn bake(model: &Model) -> Result<(Vec<u8>, String)> {
         .collect();
     let files: Vec<&[u8]> = textures.files.iter().map(Vec::as_slice).collect();
     let bytes = container::write(&meshes, &files).map_err(anyhow::Error::msg)?;
-    Ok((bytes, cluster_stats(&baked)))
+    Ok(bytes)
 }
 
 pub fn convert(from: &Path, to: &Path) -> Result<()> {
@@ -393,17 +393,8 @@ pub fn convert(from: &Path, to: &Path) -> Result<()> {
     if model.meshes.is_empty() {
         bail!("no meshes imported from {}", from.display());
     }
-    let (bytes, stats) = bake(&model)?;
+    let bytes = bake(&model)?;
     std::fs::write(to, &bytes).with_context(|| format!("unable to write {}", to.display()))?;
-    let name = crate::progress::display;
-    crate::progress::say!("{}: {stats}", name(from));
-    crate::progress::say!(
-        "{} -> {} ({} meshes, {} bytes)",
-        name(from),
-        name(to),
-        model.meshes.len(),
-        bytes.len()
-    );
     Ok(())
 }
 
@@ -568,7 +559,7 @@ mod tests {
             meshes: vec![grid(40)],
             ..Model::default()
         };
-        let (bytes, _) = bake(&model).unwrap();
+        let bytes = bake(&model).unwrap();
         let entry = entry(&bytes, 0);
         let clusters = clusters(&bytes, &entry);
 
@@ -613,7 +604,7 @@ mod tests {
             meshes: vec![mesh],
             ..Model::default()
         };
-        let (bytes, _) = bake(&model).unwrap();
+        let bytes = bake(&model).unwrap();
         let entry = entry(&bytes, 0);
         let clusters = clusters(&bytes, &entry);
         assert_eq!(clusters.len(), 1);
@@ -643,7 +634,7 @@ mod tests {
             images: vec![image("albedo"), image("normal")],
             meshes: vec![first, second],
         };
-        let (bytes, _) = bake(&model).unwrap();
+        let bytes = bake(&model).unwrap();
 
         let header: AssetHeader = read(&bytes[..size_of::<AssetHeader>()]);
         assert_eq!((header.mesh_count, header.texture_count), (2, 2));
