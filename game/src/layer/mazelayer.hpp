@@ -9,6 +9,7 @@
 #include "input/inputsnapshot.hpp"
 #include "layer/gpupass.hpp"
 #include "layer/layer.hpp"
+#include "layer/mazeprepass.hpp"
 #include "layer/mazereflections.hpp"
 #include "layer/mazeshadows.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
@@ -16,11 +17,8 @@
 #include "platform/opengl/renderer/shader.hpp"
 #include "platform/opengl/scene/bloom.hpp"
 #include "platform/opengl/scene/clusteredlights.hpp"
-#include "platform/opengl/scene/cube.hpp"
-#include "platform/opengl/scene/depthprepass.hpp"
 #include "platform/opengl/scene/fxaa.hpp"
 #include "platform/opengl/scene/model.hpp"
-#include "platform/opengl/scene/occlusionculler.hpp"
 #include "platform/opengl/scene/pointshadowmap.hpp"
 #include "platform/opengl/scene/scenetarget.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
@@ -257,31 +255,19 @@ private:
     // Union of objectMeshWorldBounds, for fitting the shadow frustum to the
     // scene. Same one-time computation as above, same reason.
     sponge::scene::AABB sceneBounds;
-    // Hardware occlusion queries against the depth prepass, gating the
-    // camera-view passes (depth prepass, opaque). One frame of latency; see
-    // occlusionculler.hpp.
-    std::unique_ptr<sponge::platform::opengl::scene::OcclusionCuller>
-        occlusionCuller;
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
         clusteredLights;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassMaskedShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassCubeShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        refractionShader;
-    std::unique_ptr<sponge::platform::opengl::scene::DepthPrepass> depthPrepass;
-    std::unique_ptr<sponge::platform::opengl::scene::Cube>         cube;
-    std::unique_ptr<sponge::platform::opengl::scene::FXAA>         fxaa;
-    std::unique_ptr<sponge::platform::opengl::scene::TAA>          taa;
-    std::unique_ptr<sponge::platform::opengl::scene::Bloom>        bloom;
-    std::unique_ptr<sponge::platform::opengl::scene::Ssao>         ssao;
-    std::unique_ptr<sponge::platform::opengl::scene::Ssr>          ssr;
-    std::unique_ptr<sponge::platform::opengl::scene::SceneTarget>  sceneTarget;
-    std::unique_ptr<MazeShadows>                                   shadows;
-    std::unique_ptr<MazeReflections>                               reflections;
+                                                            refractionShader;
+    std::unique_ptr<MazePrepass>                            prepass;
+    std::unique_ptr<sponge::platform::opengl::scene::FXAA>  fxaa;
+    std::unique_ptr<sponge::platform::opengl::scene::TAA>   taa;
+    std::unique_ptr<sponge::platform::opengl::scene::Bloom> bloom;
+    std::unique_ptr<sponge::platform::opengl::scene::Ssao>  ssao;
+    std::unique_ptr<sponge::platform::opengl::scene::Ssr>   ssr;
+    std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
+    std::unique_ptr<MazeShadows>                                  shadows;
+    std::unique_ptr<MazeReflections>                              reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
@@ -403,11 +389,6 @@ private:
     bool onWindowResize(const sponge::event::WindowResizeEvent& event) const;
 
     // Returns the indices drawn for models, for the stale-cut check.
-    size_t renderDepthPrepass(const thread::MazeRenderFrame& frame) const;
-
-    void renderOcclusionQueries(const thread::MazeRenderFrame& frame) const;
-
-    // Returns the indices drawn for models, for the stale-cut check.
     size_t renderGameObjects(const thread::MazeRenderFrame& frame) const;
 
     // glTF BLEND meshes, sorted back to front across every model, over the
@@ -423,8 +404,6 @@ private:
 
     void renderRefractiveObjects(const thread::MazeRenderFrame& frame,
                                  uint32_t sceneCopy) const;
-
-    void renderLightCubes(const thread::MazeRenderFrame& frame) const;
 #ifndef NDEBUG
     void recordCapture(bool fxaaActive, bool taaActive, uint32_t bloomTexId);
 #endif

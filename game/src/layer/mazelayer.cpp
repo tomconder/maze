@@ -94,13 +94,10 @@ using sponge::platform::opengl::renderer::Shader;
 using sponge::platform::opengl::scene::AlphaPass;
 using sponge::platform::opengl::scene::Bloom;
 using sponge::platform::opengl::scene::ClusteredLights;
-using sponge::platform::opengl::scene::Cube;
-using sponge::platform::opengl::scene::DepthPrepass;
 using sponge::platform::opengl::scene::FXAA;
 using sponge::platform::opengl::scene::Mesh;
 using sponge::platform::opengl::scene::Model;
 using sponge::platform::opengl::scene::ModelCreateInfo;
-using sponge::platform::opengl::scene::OcclusionCuller;
 using sponge::platform::opengl::scene::PlanarReflection;
 using sponge::platform::opengl::scene::PointShadowMap;
 using sponge::platform::opengl::scene::ReflectionProbe;
@@ -276,9 +273,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     shader->setFloat3("directionalLight.color", directional.color);
     shader->setFloat("evsmBleedThreshold", 0.2F);
 
-    shadows         = std::make_unique<MazeShadows>(directional.shadowMapRes);
-    cube            = std::make_unique<Cube>();
-    occlusionCuller = std::make_unique<OcclusionCuller>(objectModels.size());
+    shadows = std::make_unique<MazeShadows>(directional.shadowMapRes);
 
     fxaa = std::make_unique<FXAA>(width, height);
 
@@ -304,34 +299,14 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     clusteredLights =
         std::make_unique<ClusteredLights>(camera->getNear(), camera->getFar());
 
-    depthPrepassShader = AssetManager::createShader({
-        .name           = "depthprepass",
-        .vertexShader   = "depthprepass.vert",
-        .fragmentShader = "depthprepass.frag",
-    });
-    // Alpha-tested meshes: the discard stays out of the opaque program, which
-    // keeps early-Z.
-    depthPrepassMaskedShader = AssetManager::createShader({
-        .name           = "depthprepass_masked",
-        .vertexShader   = "depthprepass.vert",
-        .fragmentShader = "depthprepass_masked.frag",
-    });
-    // Own vertex stage (instanced) and own program: the cube VAO enables only
-    // position, the mesh VAOs enable four attributes, and NVIDIA recompiles
-    // the vertex shader whenever one program sees both (API PERFORMANCE
-    // 131218).
-    depthPrepassCubeShader = AssetManager::createShader({
-        .name           = "depthprepass_cube",
-        .vertexShader   = "depthprepass_cube.vert",
-        .fragmentShader = "depthprepass.frag",
-    });
-    refractionShader       = AssetManager::createShader({
+    refractionShader = AssetManager::createShader({
         .name           = "refraction",
         .vertexShader   = "refraction.vert",
         .fragmentShader = "refraction.frag",
     });
-    depthPrepass = std::make_unique<DepthPrepass>(static_cast<uint32_t>(w),
-                                                  static_cast<uint32_t>(h));
+    prepass          = std::make_unique<MazePrepass>(static_cast<uint32_t>(w),
+                                                     static_cast<uint32_t>(h),
+                                                     objectModels.size());
 
     shader->setFloat("clusterNear", ClusteredLights::clusterNear);
     shader->setFloat("farPlane", camera->getFar());
@@ -389,7 +364,7 @@ bool MazeLayer::coversScreen() const {
 }
 
 void MazeLayer::onDetach() {
-    depthPrepass.reset();
+    prepass.reset();
 }
 
 void MazeLayer::onEvent(Event& event) {
@@ -748,7 +723,7 @@ void MazeLayer::applyPendingChanges() {
         sceneTarget->resize(w, h);
         screenWidth  = static_cast<int32_t>(w);
         screenHeight = static_cast<int32_t>(h);
-        depthPrepass->resize(w, h);
+        prepass->resize(w, h);
 
         const auto shader = Mesh::getShader();
         shader->setFloat2("screenSize", glm::vec2(static_cast<float>(w),
@@ -791,8 +766,8 @@ void MazeLayer::resolveToDisplay(const thread::MazeRenderFrame& frame,
         SPONGE_PROFILE_SECTION("aa");
         gpuBegin("aa");
         taa->end();
-        taa->apply(depthPrepass->getDepthTexture(),
-                   depthPrepass->getVelocityTexture(), frame.invCameraMVP,
+        taa->apply(prepass->target().getDepthTexture(),
+                   prepass->target().getVelocityTexture(), frame.invCameraMVP,
                    frame.prevCameraViewProj);
         gpuEnd();
     }
@@ -828,17 +803,16 @@ void MazeLayer::onRender() {
 
     // Pick up whichever occlusion queries resolved since last frame, before
     // any pass decides what's visible.
-    if (occlusionCuller) {
+    {
         SPONGE_PROFILE_SECTION("occlusion poll");
-        occlusionCuller->pollResults();
+        prepass->pollOcclusion();
     }
 
     // Decided once, after occlusion results are in: the mirrored render and
     // the composite that draws it must agree, or the composite can draw a
     // stale or cleared reflection texture.
-    const bool planarDrawn =
-        frame.planarActive && reflections->hasPlanar() &&
-        !(occlusionCuller && !occlusionCuller->isVisible(frame.planarIndex));
+    const bool planarDrawn = frame.planarActive && reflections->hasPlanar() &&
+                             prepass->visible(frame.planarIndex);
 
     shadows->render(frame, gpuTimer);
 
@@ -855,13 +829,14 @@ void MazeLayer::onRender() {
 
     // Phase 2: depth prepass
     gpuBegin("prepass");
-    [[maybe_unused]] const size_t prepassIndices = renderDepthPrepass(frame);
+    [[maybe_unused]] const size_t prepassIndices =
+        prepass->draw(frame, sceneDesc.lighting.point.debugCubeScale);
     gpuEnd();
 
     // Phase 2.5: occlusion queries against the depth just rasterized —
     // results feed next frame's occlusion skip, not this one's.
     gpuBegin("occlusion");
-    renderOcclusionQueries(frame);
+    prepass->queryOcclusion(frame, objectWorldBounds);
     gpuEnd();
     // Start the GPU on the prepass while the CPU records the opaque pass.
     RendererAPI::flush();
@@ -891,10 +866,10 @@ void MazeLayer::onRender() {
     if (frame.settings.ssaoEnabled && ssao) {
         SPONGE_PROFILE_SECTION("ssao");
         gpuBegin("ssao");
-        ssao->process(depthPrepass->getDepthTexture(),
-                      depthPrepass->getNormalTexture(), frame.cameraProjection,
-                      glm::inverse(frame.cameraProjection),
-                      frame.settings.ssaoRadius);
+        ssao->process(
+            prepass->target().getDepthTexture(),
+            prepass->target().getNormalTexture(), frame.cameraProjection,
+            glm::inverse(frame.cameraProjection), frame.settings.ssaoRadius);
         gpuEnd();
     }
 
@@ -911,7 +886,7 @@ void MazeLayer::onRender() {
 
         // Blit prepass depth in so the opaque pass can use GL_LEQUAL (zero
         // overdraw). Both FBOs use GL_DEPTH_COMPONENT24.
-        depthPrepass->blitDepthToBound();
+        prepass->target().blitDepthToBound();
         RendererAPI::clearColor();
         RendererAPI::setDepth(DepthFunc::LessEqual, false);
     }
@@ -930,7 +905,7 @@ void MazeLayer::onRender() {
     // The cubes are in the prepass too, so their depth is already in the
     // buffer — GL_LESS would reject every one of their fragments. They stay
     // on the opaque pass's GL_LEQUAL / depth-write-off state.
-    renderLightCubes(frame);
+    prepass->drawLightCubes(frame, sceneDesc.lighting.point.debugCubeScale);
 
     if (planarDrawn) {
         reflections->compositePlanar(frame, screenWidth.load(),
@@ -953,8 +928,9 @@ void MazeLayer::onRender() {
             usesSsr)) {
         SPONGE_PROFILE_SECTION("ssr");
         gpuBegin("ssr");
-        ssr->apply(sceneTarget->copyColor(), depthPrepass->getDepthTexture(),
-                   depthPrepass->getNormalTexture(), frame.cameraProjection,
+        ssr->apply(sceneTarget->copyColor(),
+                   prepass->target().getDepthTexture(),
+                   prepass->target().getNormalTexture(), frame.cameraProjection,
                    glm::inverse(frame.cameraProjection));
         gpuEnd();
     }
@@ -968,13 +944,13 @@ void MazeLayer::onRender() {
         const auto sceneCopy = sceneTarget->copyColor();
         RendererAPI::setAlphaBlend(false);
         RendererAPI::setDepth(DepthFunc::Less, true);
-        if (sceneTarget->beginGlass(depthPrepass->getVelocityTexture(),
+        if (sceneTarget->beginGlass(prepass->target().getVelocityTexture(),
                                     taaActive)) {
             renderRefractiveObjects(frame, sceneCopy);
             // The shader sampled the prepass depth. The test wrote the
             // renderbuffer. TAA reads the prepass texture, so copy the
             // glass depth back onto it.
-            sceneTarget->blitDepthTo(depthPrepass->getFramebuffer(),
+            sceneTarget->blitDepthTo(prepass->target().getFramebuffer(),
                                      frame.screenWidth, frame.screenHeight);
         }
         sceneTarget->endGlass();
@@ -1331,7 +1307,7 @@ size_t
         if (frame.objectRefraction[i].refractive) {
             continue;
         }
-        if (occlusionCuller && !occlusionCuller->isVisible(i)) {
+        if (!prepass->visible(i)) {
             continue;
         }
         occlusionVisible++;
@@ -1372,8 +1348,7 @@ void MazeLayer::renderBlendedObjects(
     for (size_t i = 0; i < frame.objectModels.size(); i++) {
         const auto& model = frame.objectModels[i];
         if (!model || !model->hasBlendedMeshes() ||
-            frame.objectRefraction[i].refractive ||
-            (occlusionCuller && !occlusionCuller->isVisible(i))) {
+            frame.objectRefraction[i].refractive || !prepass->visible(i)) {
             continue;
         }
         const auto& visible = frame.objectMeshVisible[i];
@@ -1459,7 +1434,7 @@ void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
     shadows->bind(*shader, frame);
 
     RendererAPI::bindTexture(11, sceneCopy);
-    RendererAPI::bindTexture(12, depthPrepass->getDepthTexture());
+    RendererAPI::bindTexture(12, prepass->target().getDepthTexture());
 
     const bool useProbe =
         frame.settings.probeEnabled && reflections->probeReady();
@@ -1478,7 +1453,7 @@ void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
         if (!frame.objectRefraction[i].refractive) {
             continue;
         }
-        if (occlusionCuller && !occlusionCuller->isVisible(i)) {
+        if (!prepass->visible(i)) {
             continue;
         }
 
@@ -1500,122 +1475,6 @@ void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
                                       AlphaPass::All, frame.cameraCut.meshes[i],
                                       frame.cameraCut.ranges);
     }
-
-    shader->unbind();
-}
-
-size_t
-    MazeLayer::renderDepthPrepass(const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderDepthPrepass");
-    // Only TAA reads the velocity target, so the other modes mask the writes
-    // off. They still carry the plumbing: the RG16F attachment stays
-    // allocated and the prepass shader still computes both clip-space
-    // varyings. Cheap, but not free — measure before assuming parity with the
-    // old depth-only pass.
-    const bool writeVelocity = frame.settings.antiAliasing == AntiAliasing::Taa;
-
-    depthPrepass->begin(writeVelocity);
-
-    size_t     drawn       = 0;
-    const auto drawObjects = [&](const auto& shader, const AlphaPass pass) {
-        shader->bind();
-        for (size_t i = 0; i < frame.objectModels.size(); ++i) {
-            if (frame.objectRefraction[i].refractive) {
-                continue;
-            }
-            if (pass == AlphaPass::Masked &&
-                !frame.objectModels[i]->hasMaskedMeshes()) {
-                continue;
-            }
-            if (occlusionCuller && !occlusionCuller->isVisible(i)) {
-                continue;
-            }
-
-            // Rasterization uses the jittered matrix so prepass depth lines up
-            // with the scene pass; motion is measured unjittered, or the
-            // jitter itself would read as movement.
-            const auto& modelMatrix = frame.objectModelMatrices[i];
-            shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-            shader->setMat4("normalMatrix",
-                            glm::mat4(glm::transpose(glm::inverse(
-                                glm::mat3(frame.cameraView * modelMatrix)))));
-            shader->setMat4("mvpNoJitter", frame.cameraViewProj * modelMatrix);
-            shader->setMat4("prevMvpNoJitter",
-                            frame.prevCameraViewProj *
-                                frame.prevObjectModelMatrices[i]);
-            // The planar mirror has its own reflection; SSR must skip it.
-            const bool planar = frame.planarActive && i == frame.planarIndex;
-            shader->setFloat("reflectivity",
-                             planar ? 0.F : frame.objectReflectivity[i]);
-            drawn += frame.objectModels[i]->render(
-                shader, frame.objectMeshVisible[i], pass,
-                frame.cameraCut.meshes[i], frame.cameraCut.ranges);
-        }
-        shader->unbind();
-    };
-    drawObjects(depthPrepassShader, AlphaPass::Opaque);
-    drawObjects(depthPrepassMaskedShader, AlphaPass::Masked);
-
-    // Light cubes: one instanced draw. Including them here is what gives them
-    // depth coverage and motion vectors. The instance buffer filled here is
-    // also what renderLightCubes draws.
-    if (frame.settings.numLights > 0) {
-        std::array<Cube::Instance, Cube::maxInstances> instances;
-        const auto                                     count =
-            std::min(frame.settings.numLights, Cube::maxInstances);
-        for (int32_t i = 0; i < count; i++) {
-            instances[i] = { .position =
-                                 glm::vec4(frame.lightPositions[i], 1.F),
-                             .prevPosition =
-                                 glm::vec4(frame.prevLightPositions[i], 1.F),
-                             .color = glm::vec4(frame.lightColors[i], 1.F) };
-        }
-        cube->setInstances({ instances.data(), static_cast<size_t>(count) });
-
-        depthPrepassCubeShader->bind();
-        depthPrepassCubeShader->setFloat("reflectivity", 0.F);
-        depthPrepassCubeShader->setFloat(
-            "cubeScale", sceneDesc.lighting.point.debugCubeScale);
-        depthPrepassCubeShader->setMat4("mvp", frame.cameraMVP);
-        depthPrepassCubeShader->setMat4("mvpNoJitter", frame.cameraViewProj);
-        depthPrepassCubeShader->setMat4("prevMvpNoJitter",
-                                        frame.prevCameraViewProj);
-        cube->renderInstanced(count);
-    }
-
-    depthPrepassCubeShader->unbind();
-
-    depthPrepass->end();
-    return drawn;
-}
-
-void MazeLayer::renderOcclusionQueries(
-    const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderOcclusionQueries");
-    if (!occlusionCuller) {
-        return;
-    }
-
-    // Test every object's AABB against the depth prepass just rasterized.
-    // The query writes no depth, so it can't perturb the buffer the opaque
-    // pass is about to blit and depth-test against.
-    depthPrepass->bind();
-    occlusionCuller->query(objectWorldBounds, frame.cameraMVP, frame.cameraPos);
-    depthPrepass->unbind();
-}
-
-void MazeLayer::renderLightCubes(const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderLightCubes");
-    if (frame.settings.numLights == 0) {
-        return;
-    }
-
-    const auto shader = cube->getShader();
-    shader->bind();
-
-    shader->setFloat("cubeScale", sceneDesc.lighting.point.debugCubeScale);
-    shader->setMat4("mvp", frame.cameraMVP);
-    cube->renderInstanced(frame.settings.numLights);
 
     shader->unbind();
 }
