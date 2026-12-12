@@ -10,7 +10,7 @@ A game engine featuring a nice walk through a maze.
 * Physically based rendering with glTF 2.0 materials, clear coat and diffuse transmission
 * Point and directional lights with clustered light culling
 * Exponential variance shadow maps
-* Bloom, SSAO, screen-space and planar reflections, reflection probe, refraction
+* Bloom, SSAO, screen-space and planar reflections, reflection probe
 * AgX, ACES, Filmic or Reinhard tone mapping
 * FXAA or temporal anti-aliasing
 * Frustum and occlusion culling

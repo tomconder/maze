@@ -1,7 +1,5 @@
 #pragma once
 
-#include "scene/refraction.hpp"
-
 #include <glm/glm.hpp>
 
 #include <cstdint>
@@ -22,9 +20,8 @@ struct SceneObject {
         float     angle{ 0.F };
         glm::vec3 axis{ 0.F, 1.F, 0.F };
     } rotation{};
-    glm::vec3       translation{ 0.F };
-    glm::vec3       emissive{ 0.F };
-    SceneRefraction refraction;
+    glm::vec3 translation{ 0.F };
+    glm::vec3 emissive{ 0.F };
     // Mirror strength: 0 is off, 1 is a full mirror. With SSR, only what is
     // on screen can be reflected. A planar mirror reflects the whole scene.
     float reflective{ 0.F };

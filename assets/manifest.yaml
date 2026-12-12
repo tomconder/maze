@@ -120,8 +120,6 @@ shaders:
     probe_irradiance.frag: shaders/slang/probe_irradiance.slang:fragMain
     probe_prefilter.frag: shaders/slang/probe_prefilter.slang:fragMain
     probe_sky.frag: shaders/slang/probe_sky.slang:fragMain
-    refraction.frag: shaders/slang/refraction.slang:fragMain
-    refraction.vert: shaders/slang/refraction.slang:vertMain
     quad.frag: shaders/slang/rectangle.slang:fragMain
     quad.vert: shaders/slang/rectangle.slang:vertMain
     screenquad.vert: shaders/slang/fxaa.slang:vertMain

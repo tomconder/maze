@@ -87,16 +87,14 @@ private:
     // freed cut's address cannot be reused by a new one.
     std::array<std::shared_ptr<const sponge::scene::ClusterCut>,
                sponge::platform::opengl::scene::ShadowMap::maxCascades>
-         cachedCuts;
-    bool cachedRefraction = true;
+        cachedCuts;
 
     std::array<glm::vec3,
                sponge::platform::opengl::scene::PointShadowMap::maxLights>
         cachedPositions{};
     std::array<bool, sponge::platform::opengl::scene::PointShadowMap::maxLights>
           pointCached{};
-    float cachedRange           = 0.F;
-    bool  pointCachedRefraction = true;
+    float cachedRange = 0.F;
 
     bool cacheOff = false;
     bool pointOff = false;

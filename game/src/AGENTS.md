@@ -130,12 +130,8 @@ primitives, windowing, or platform backends itself — see
   plain to the rest of the game. `assets/scenes/lodtest.yaml` exists only to
   test mesh LOD; load it with `--capture-scene=lodtest`. Release builds do
   not ship it or its models (`debug: true` in `assets/manifest.yaml`).
-* `scene/refraction.hpp` - `SceneRefraction`, a scene object's glass values.
-  It has its own header so the render frame does not include the scene
-  loader.
 * A scene object's `reflective` (0 to 1) turns on screen-space reflection
-  for it. The loader clamps it, and sets it to 0 on a `refractive` object,
-  because glass is not in the depth prepass that carries the mask.
+  for it. The loader clamps it.
 * `planar` (bool, default false) draws the object with a mirrored scene
   render instead of SSR. It needs `reflective > 0`. The plane is the
   object's top face (local y = 1). Only the first planar object in a scene
@@ -174,7 +170,7 @@ primitives, windowing, or platform backends itself — see
   payload and consumed in `onRender()` on the GL thread; don't apply it inline
   where it's requested.
 * Every key in `assets/scenes/maze.yaml` is optional and falls back to the
-  defaults in `scene/scenefile.hpp` and `scene/refraction.hpp`, so a partial
+  defaults in `scene/scenefile.hpp`, so a partial
   file still yields a complete scene. A missing or malformed file logs and
   leaves the defaults standing; it must never take startup down.
 * Shadow quality is `ShadowQuality` (Low, Medium, High), saved as
@@ -207,11 +203,6 @@ primitives, windowing, or platform backends itself — see
   (`shadowCached`). A camera that only turns changes no matrix, so nothing
   redraws. This holds only while shadow casters are static. An object that
   moves must also invalidate the cache, or its shadow freezes.
-* A refractive object is left out of the shadow map and the depth prepass.
-  The glass pass runs after the opaque color and the light cubes, and before
-  bloom, still in linear radiance. It samples a copy of the scene color.
-  Moving it back into the prepass deletes the image behind the glass.
-
 * The Display tab has three sections, General, Quality and Advanced. Each
   starts with a heading row (`isHeading()` in `optionmenu.cpp`), which takes a
   scroll slot but is never selected, hovered or clicked.
@@ -248,11 +239,6 @@ primitives, windowing, or platform backends itself — see
   while the cap is off. It is drawn dim, and `isSelectable()` makes it a label,
   until the cap is on. Keys and arrow clicks move it 5 frames a second; the
   track and a drag move it 1.
-* Refraction has no option and is off (`MazeLayer::refractionEnabled`, false).
-  `captureRenderFrame()` blanks `objectRefraction`, so glass takes the opaque
-  path (prepass, shadows, opaque color) and the glass pass is skipped. The
-  shadow cache is cleared if the flag changes, because glass then joins or
-  leaves the casters.
 
 * Menu scale follows the window width. `ui::menuFontSizeForWidth()` returns the
   baked font size nearest to `21 * width / 1920`, and the option rows, tab
