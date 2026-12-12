@@ -171,14 +171,9 @@ public:
         return drawnRangeCount.load(std::memory_order_relaxed);
     }
 
-    // Wall-clock cost of the cull test itself (update thread) and of the
-    // per-object CPU submission loop it feeds (render thread) — what the
-    // culling spends vs. what it's saving on the meshes it drops.
+    // Wall-clock cost of the cull test itself, on the update thread.
     uint32_t getCullMicros() const {
         return cullMicros.load(std::memory_order_relaxed);
-    }
-    uint32_t getSubmitMicros() const {
-        return submitMicros.load(std::memory_order_relaxed);
     }
 
     // This frame's occlusion-culling stats, for the debug UI. Written from
@@ -381,7 +376,6 @@ private:
     bool lodOff = false;
     // Set from renderGameObjects(), which is const (render-thread methods
     // are const throughout this class).
-    mutable std::atomic<uint32_t> submitMicros{ 0 };
     mutable std::atomic<uint32_t> occlusionVisibleCount{ 0 };
     mutable std::atomic<uint32_t> occlusionTotalCount{ 0 };
     float                         ambientStrength     = .25F;
