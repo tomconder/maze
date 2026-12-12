@@ -135,7 +135,7 @@ than calling GLFW/OpenGL/OS APIs directly.
   planar mirror (if any), then opaque scene to a linear HDR `SceneTarget`,
   then the light cubes, then the planar composite draws the mirror over them
   from its mirrored render, then the full-screen `Ssr` pass blends
-  reflections into that target, then blended meshes into it, then bloom extracts and blurs in linear ->
+  reflections into that target, then bloom extracts and blurs in linear ->
   `SceneTarget::resolve()` composites bloom, tone maps, gamma encodes. `Ssr`
   runs only when SSR is on and at least one object other than the active
   planar mirror has `reflective > 0`. SSR takes the mirror over when the
@@ -193,21 +193,12 @@ than calling GLFW/OpenGL/OS APIs directly.
   albedo so the share of texels passing the cutoff matches level 0; the
   cutoff is part of the baked pixels, so changing a material's cutoff needs a
   rebake.
-* glTF `alphaMode` BLEND draws after the opaque pass, in
-  `MazeLayer::renderBlendedObjects`: premultiplied alpha
-  (`GL_ONE, GL_ONE_MINUS_SRC_ALPHA`), depth tested and not written, meshes
-  sorted far to near by the world-space centre of their bounds, across every
-  model, with a stable sort. `pbr.slang` fades the diffuse light by alpha and
-  leaves specular and emission whole. A blended mesh is not in the depth
-  prepass, shadow pass, mirror or probe capture (`AlphaPass::Solid` leaves it
-  out), so it casts no shadow, gets no SSAO and no SSR, and TAA has no
-  velocity for it. Triangles inside one mesh are not sorted.
+* glTF `alphaMode` BLEND is not drawn. A BLEND mesh is `AlphaPass::Blended`,
+  which `AlphaPass::Solid` leaves out of every pass.
 * glTF `doubleSided` is baked per mesh. Face culling is on by default; `Model`
   turns it off for a double-sided mesh and back on after, and the PBR and
   depth prepass fragment programs flip the normal when `SV_IsFrontFace` is
-  false. A double-sided blended mesh is one draw with culling off, so a closed
-  object can layer wrongly. The
-  shadow pass also goes through `Model::render`, so a double-sided mesh casts
+  false. The shadow pass also goes through `Model::render`, so a double-sided mesh casts
   shadow from both faces.
 * Clear coat (`KHR_materials_clearcoat`) carries the two factors only; the
   three coat textures are not read. The coat uses

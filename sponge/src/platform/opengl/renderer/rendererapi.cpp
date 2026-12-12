@@ -68,11 +68,6 @@ void RendererAPI::setAlphaBlend(const bool enabled) {
     }
 }
 
-void RendererAPI::setPremultipliedAlphaBlend() {
-    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_BLEND);
-}
-
 void RendererAPI::setScissor(const int32_t x, const int32_t y,
                              const int32_t width, const int32_t height) {
     glEnable(GL_SCISSOR_TEST);

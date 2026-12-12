@@ -27,11 +27,6 @@ public:
     // On: blend with the global default, source alpha over the destination.
     static void setAlphaBlend(bool enabled);
 
-    // On: blend a colour that already has its alpha multiplied in, source
-    // plus the destination faded by source alpha. setAlphaBlend() restores the
-    // global default.
-    static void setPremultipliedAlphaBlend();
-
     // Limits drawing to a pixel rectangle until disableScissor(). The origin is
     // the bottom left corner of the framebuffer, as in GL.
     static void setScissor(int32_t x, int32_t y, int32_t width, int32_t height);
