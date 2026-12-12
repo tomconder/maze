@@ -271,7 +271,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     shadows = std::make_unique<passes::MazeShadows>(directional.shadowMapRes);
 
-    post = std::make_unique<passes::MazePost>(width, height);
+    post = std::make_unique<passes::MazePostpass>(width, height);
 
     reflections = std::make_unique<passes::MazeReflections>(
         planarObject.has_value(), width, height, sceneDesc.probe);

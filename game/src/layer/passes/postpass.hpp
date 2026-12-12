@@ -19,9 +19,9 @@ namespace game::layer::passes {
 // Screen-space ambient occlusion and reflections, bloom, and the resolve to the
 // back buffer with FXAA or TAA. Each pass reads a frame snapshot and runs on
 // the render thread only.
-class MazePost {
+class MazePostpass {
 public:
-    MazePost(uint32_t width, uint32_t height);
+    MazePostpass(uint32_t width, uint32_t height);
 
     void resize(uint32_t width, uint32_t height);
 
