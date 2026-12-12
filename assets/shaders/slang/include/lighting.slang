@@ -143,8 +143,7 @@ float geometrySmith(float NdotV, float NdotL, float rough) {
 // Generic PBR evaluation, resolved at compile time per light type.
 // ---------------------------------------------------------------------------
 
-// Specular lobe only. Glass adds this to a refracted background, so the
-// diffuse term in evaluatePBR would light the surface a second time.
+// Specular lobe only, which evaluatePBR adds to the diffuse term.
 float3 evaluateSpecular<L : ILight>(
     L      light,
     float3 worldPos,

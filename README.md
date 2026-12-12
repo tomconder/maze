@@ -28,7 +28,7 @@ The project covers a real-time 3D renderer and the systems a walkable game needs
 * Physically based materials from glTF 2.0, with clear coat and diffuse transmission
 * Point and directional lights with clustered light culling
 * Exponential variance shadow maps
-* Bloom, SSAO, screen-space and planar reflections, a reflection probe and refraction
+* Bloom, SSAO, screen-space and planar reflections, and a reflection probe
 * AgX, ACES, Filmic and Reinhard tone mapping
 * FXAA and temporal anti-aliasing
 * Frustum and occlusion culling

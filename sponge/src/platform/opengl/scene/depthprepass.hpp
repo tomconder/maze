@@ -5,8 +5,7 @@
 namespace sponge::platform::opengl::scene {
 
 // The depth prepass target: depth, screen-space motion and view-space normal
-// in one FBO. The prepass writes all three; SSAO, SSR, TAA and the glass pass
-// read them.
+// in one FBO. The prepass writes all three; SSAO, SSR and TAA read them.
 class DepthPrepass {
 public:
     DepthPrepass() = delete;
@@ -33,10 +32,6 @@ public:
     void blitDepthToBound() const;
 
     void resize(uint32_t newWidth, uint32_t newHeight);
-
-    uint32_t getFramebuffer() const {
-        return fbo;
-    }
 
     uint32_t getDepthTexture() const {
         return depthTexture;

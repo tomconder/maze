@@ -73,9 +73,6 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
     const auto drawObjects = [&](const auto& shader, const AlphaPass pass) {
         shader->bind();
         for (size_t i = 0; i < frame.objectModels.size(); ++i) {
-            if (frame.objectRefraction[i].refractive) {
-                continue;
-            }
             if (pass == AlphaPass::Masked &&
                 !frame.objectModels[i]->hasMaskedMeshes()) {
                 continue;

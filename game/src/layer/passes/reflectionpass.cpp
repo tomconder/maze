@@ -66,8 +66,7 @@ void Reflectionpass::renderPlanar(const thread::MazeRenderFrame& frame,
     shadows.bind(*shader, frame);
 
     for (size_t i = 0; i < frame.objectModels.size(); i++) {
-        if (i == frame.planarIndex || frame.objectRefraction[i].refractive ||
-            frame.planarObjectVisible[i] == 0) {
+        if (i == frame.planarIndex || frame.planarObjectVisible[i] == 0) {
             continue;
         }
         const auto& modelMatrix = frame.objectModelMatrices[i];
@@ -111,9 +110,6 @@ void Reflectionpass::captureProbe(const thread::MazeRenderFrame& frame,
         const auto viewProj =
             projection * ReflectionProbe::faceView(desc.position, face);
         for (size_t i = 0; i < frame.objectModels.size(); i++) {
-            if (frame.objectRefraction[i].refractive) {
-                continue;
-            }
             const auto& modelMatrix = frame.objectModelMatrices[i];
             shader->setMat4("mvp", viewProj * modelMatrix);
             shader->setMat4("model", modelMatrix);

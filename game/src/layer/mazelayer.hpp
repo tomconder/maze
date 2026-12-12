@@ -224,8 +224,7 @@ private:
     std::vector<glm::vec3>             objectEmissives;
     std::vector<float>                 objectReflectivity;
     // Index of the one object drawn with planar reflection, if any.
-    std::optional<size_t>               planarObject;
-    std::vector<scene::SceneRefraction> objectRefraction;
+    std::optional<size_t> planarObject;
     std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
         objectModels;
     // World-space per-mesh AABB, index-locked with objectModels/[mesh index].
@@ -252,9 +251,7 @@ private:
     // scene. Same one-time computation as above, same reason.
     sponge::scene::AABB sceneBounds;
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
-        clusteredLights;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-                                      refractionShader;
+                                      clusteredLights;
     std::unique_ptr<passes::Prepass>  prepass;
     std::unique_ptr<passes::Postpass> post;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
@@ -346,7 +343,6 @@ private:
     float                         ambientStrength     = .25F;
     float                         ao                  = .25F;
     bool                          translucencyEnabled = false;
-    bool                          refractionEnabled   = false;
     bool                          mouseButtonPressed  = false;
     bool                          isImguiOpen         = true;
 
@@ -381,7 +377,7 @@ private:
     size_t renderGameObjects(const thread::MazeRenderFrame& frame) const;
 
     // glTF BLEND meshes, sorted back to front across every model, over the
-    // finished opaque and glass passes. Depth is tested, not written.
+    // finished opaque pass. Depth is tested, not written.
     void renderBlendedObjects(const thread::MazeRenderFrame& frame) const;
 
     // What a draw with the lit (PBR) program reads that is the same for the
@@ -390,9 +386,6 @@ private:
     void bindLitShader(const std::shared_ptr<
                            sponge::platform::opengl::renderer::Shader>& shader,
                        const thread::MazeRenderFrame& frame) const;
-
-    void renderRefractiveObjects(const thread::MazeRenderFrame& frame,
-                                 uint32_t sceneCopy) const;
 #ifndef NDEBUG
     void recordCapture(bool fxaaActive, bool taaActive, uint32_t bloomTexId);
 #endif
