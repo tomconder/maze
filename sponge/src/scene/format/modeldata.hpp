@@ -34,9 +34,9 @@ struct ParsedImage {
     std::vector<uint8_t> ktx2;
 };
 
-// glTF alphaMode. Mask discards below ParsedMesh::alphaCutoff. Blend is
-// carried but not drawn yet, so it renders as Opaque.
-enum class AlphaMode : uint32_t { Opaque, Mask, Blend };
+// glTF alphaMode. Mask discards below ParsedMesh::alphaCutoff. glTF BLEND
+// is baked as Opaque.
+enum class AlphaMode : uint32_t { Opaque, Mask };
 
 // A sphere and the simplification error inside it, in model units. The
 // error is how far the simplified surface can be from LOD0.

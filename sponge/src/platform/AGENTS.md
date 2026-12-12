@@ -92,11 +92,9 @@ than calling GLFW/OpenGL/OS APIs directly.
   `shadows.slang`) compares it with a bias that grows with distance, a
   normal offset and four taps. The slot of a light is its index, so
   `PointLightGPU` and the light buffer do not change; lights past `maxLights`
-  are not shadowed, and so are the point light transmission term and the
-  glass pass. The cubes are on unit 13 of `pbr.slang`, which the glass
-  pass also uses for its probe, so `bindLitShader()` binds them again for
-  every lit pass. A cube is drawn again only when its light moves, the range
-  changes or refraction toggles, and it draws every mesh at LOD0, so it does
+  are not shadowed, and so is the point light transmission term. The cubes
+  are on unit 13 of `pbr.slang`. A cube is drawn again only when its light
+  moves or the range changes, and it draws every mesh at LOD0, so it does
   not depend on the camera. That holds only while shadow casters are static.
   The faces use `ReflectionProbe::faceView()`, and the draw runs with
   `GL_BLEND` off and clears with `glClearNamedFramebufferfv`, like the
@@ -137,26 +135,18 @@ than calling GLFW/OpenGL/OS APIs directly.
   planar mirror (if any), then opaque scene to a linear HDR `SceneTarget`,
   then the light cubes, then the planar composite draws the mirror over them
   from its mirrored render, then the full-screen `Ssr` pass blends
-  reflections into that target, then refractive objects into that same
-  target, then blended meshes into it, then bloom extracts and blurs in linear ->
+  reflections into that target, then bloom extracts and blurs in linear ->
   `SceneTarget::resolve()` composites bloom, tone maps, gamma encodes. `Ssr`
   runs only when SSR is on and at least one object other than the active
   planar mirror has `reflective > 0`. SSR takes the mirror over when the
   planar path is inactive: the Planar toggle is off, the mirror is culled,
   or the camera is on or behind its plane. The probe is bound on unit 12 and
   feeds the PBR ambient specular term; the mirrored render and the capture
-  itself run with it off. Unit 12 holds the probe cube map (PBR) and the
-  depth prepass 2D texture (refraction); never call
-  `glBindTextureUnit(12, 0)` between the two passes. Nothing upstream of
-  resolve() may tone map, or the bloom threshold stops being a radiance
-  value. Refractive objects stay out of the depth prepass, so the color
-  behind them exists to sample. The glass pass depth-tests against the
-  scene depth renderbuffer (the blitted
-  opaque depth) and blits
-  that depth back to the prepass texture. Do not sample the prepass depth
-  while it is the bound depth attachment: that feedback is undefined.
-  `Ssr` and the glass pass each sample `SceneTarget::copyColor()`, never the
-  color attachment they draw into. The prepass normal alpha is the SSR
+  itself run with it off. Nothing upstream of resolve() may tone map, or the
+  bloom threshold stops being a radiance value. Do not sample the prepass
+  depth while it is the bound depth attachment: that feedback is undefined.
+  `Ssr` samples `SceneTarget::copyColor()`, never the color attachment it
+  draws into. The prepass normal alpha is the SSR
   strength mask.
 * Diffuse indirect light comes from the probe's irradiance cube
   (`ReflectionProbe::getIrradiance()`, a 32 px cosine convolution of the same
@@ -203,22 +193,11 @@ than calling GLFW/OpenGL/OS APIs directly.
   albedo so the share of texels passing the cutoff matches level 0; the
   cutoff is part of the baked pixels, so changing a material's cutoff needs a
   rebake.
-* glTF `alphaMode` BLEND draws after the glass pass, in
-  `MazeLayer::renderBlendedObjects`: premultiplied alpha
-  (`GL_ONE, GL_ONE_MINUS_SRC_ALPHA`), depth tested and not written, meshes
-  sorted far to near by the world-space centre of their bounds, across every
-  model, with a stable sort. `pbr.slang` fades the diffuse light by alpha and
-  leaves specular and emission whole. A blended mesh is not in the depth
-  prepass, shadow pass, mirror or probe capture (`AlphaPass::Solid` leaves it
-  out), so it casts no shadow, gets no SSAO and no SSR, and TAA has no
-  velocity for it. Glass does not refract it. Triangles inside one mesh are
-  not sorted.
+* glTF `alphaMode` BLEND is baked as opaque: there is no blended pass.
 * glTF `doubleSided` is baked per mesh. Face culling is on by default; `Model`
   turns it off for a double-sided mesh and back on after, and the PBR and
   depth prepass fragment programs flip the normal when `SV_IsFrontFace` is
-  false. A double-sided blended mesh is one draw with culling off, so a closed
-  object can layer wrongly. The glass program does not flip normals. The
-  shadow pass also goes through `Model::render`, so a double-sided mesh casts
+  false. The shadow pass also goes through `Model::render`, so a double-sided mesh casts
   shadow from both faces.
 * Clear coat (`KHR_materials_clearcoat`) carries the two factors only; the
   three coat textures are not read. The coat uses

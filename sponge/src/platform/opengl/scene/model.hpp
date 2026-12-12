@@ -76,19 +76,6 @@ public:
     bool hasMaskedMeshes() const {
         return maskedMeshes;
     }
-    bool hasBlendedMeshes() const {
-        return blendedMeshes;
-    }
-
-    // Draws one mesh, for a caller that orders meshes across models. Binds
-    // the model's VAO, so the caller sets the model's uniforms first.
-    void renderMesh(const std::shared_ptr<renderer::Shader>& shader,
-                    size_t                                   index) const;
-
-    bool isMeshBlended(const size_t index) const {
-        return meshes[index]->alphaPass() == AlphaPass::Blended;
-    }
-
     size_t getNumIndices() const {
         return numIndices;
     }
@@ -127,10 +114,9 @@ private:
     std::unique_ptr<renderer::IndexBuffer>  ebo;
     std::unique_ptr<renderer::VertexArray>  vao;
 
-    size_t numIndices    = 0;
-    size_t numVertices   = 0;
-    bool   maskedMeshes  = false;
-    bool   blendedMeshes = false;
+    size_t numIndices   = 0;
+    size_t numVertices  = 0;
+    bool   maskedMeshes = false;
 };
 
 }  // namespace sponge::platform::opengl::scene

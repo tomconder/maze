@@ -122,7 +122,7 @@ struct MeshEntry {
   float roughnessFactor;
   float clearcoatFactor;
   float clearcoatRoughnessFactor;
-  /// 0 opaque, 1 mask, 2 blend.
+  /// 0 opaque, 1 mask.
   uint32_t alphaMode;
   /// glTF MASK cutoff, else 0.
   float alphaCutoff;

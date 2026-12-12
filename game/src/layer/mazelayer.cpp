@@ -162,7 +162,6 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
                         object.rotation.angle, object.rotation.axis),
             object.scale));
         objectEmissives.push_back(object.emissive);
-        objectRefraction.push_back(object.refraction);
         objectReflectivity.push_back(object.reflective);
         if (object.planar) {
             if (planarObject) {
@@ -287,11 +286,6 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     clusteredLights =
         std::make_unique<ClusteredLights>(camera->getNear(), camera->getFar());
 
-    refractionShader = AssetManager::createShader({
-        .name           = "refraction",
-        .vertexShader   = "refraction.vert",
-        .fragmentShader = "refraction.frag",
-    });
     prepass = std::make_unique<passes::Prepass>(static_cast<uint32_t>(w),
                                                 static_cast<uint32_t>(h),
                                                 objectModels.size());
@@ -312,7 +306,6 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
         frame.objectModelMatrices     = objectModelMatrices;
         frame.prevObjectModelMatrices = objectModelMatrices;
         frame.objectEmissives         = objectEmissives;
-        frame.objectRefraction        = objectRefraction;
         frame.objectReflectivity      = objectReflectivity;
         frame.objectModels            = objectModels;
 
@@ -620,13 +613,6 @@ void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
         frame.lightColors[i]        = pointLights.at(i).color;
         prevLightPositions.at(i)    = pointLights.at(i).position;
     }
-
-    frame.refractionEnabled = refractionEnabled;
-    if (refractionEnabled) {
-        frame.objectRefraction = objectRefraction;
-    } else {
-        frame.objectRefraction.assign(objectRefraction.size(), {});
-    }
 }
 
 void MazeLayer::captureRenderFrame(const uint32_t slotIndex) {
@@ -838,44 +824,7 @@ void MazeLayer::onRender() {
     // Same for the opaque pass, while the CPU records bloom and the resolve.
     RendererAPI::flush();
 
-    // Before glass, so glass refracts the reflections. The copy is a
-    // different texture from the scene color attachment; the glass pass makes
-    // its own copy after this one.
     post->renderSsr(frame, *sceneTarget, prepass->target(), gpuTimer);
-
-    if (std::ranges::any_of(frame.objectRefraction,
-                            &scene::SceneRefraction::refractive)) {
-        SPONGE_PROFILE_SECTION("glass");
-        gpuBegin("glass");
-        // The copy is a different texture from the scene color attachment.
-        // Sampling that attachment while drawing it is undefined.
-        const auto sceneCopy = sceneTarget->copyColor();
-        RendererAPI::setAlphaBlend(false);
-        RendererAPI::setDepth(DepthFunc::Less, true);
-        if (sceneTarget->beginGlass(prepass->target().getVelocityTexture(),
-                                    taaActive)) {
-            renderRefractiveObjects(frame, sceneCopy);
-            // The shader sampled the prepass depth. The test wrote the
-            // renderbuffer. TAA reads the prepass texture, so copy the
-            // glass depth back onto it.
-            sceneTarget->blitDepthTo(prepass->target().getFramebuffer(),
-                                     frame.screenWidth, frame.screenHeight);
-        }
-        sceneTarget->endGlass();
-        RendererAPI::setAlphaBlend(true);
-        gpuEnd();
-    }
-
-    if (std::ranges::any_of(frame.objectModels, [](const auto& model) {
-            return model && model->hasBlendedMeshes();
-        })) {
-        SPONGE_PROFILE_SECTION("blend");
-        gpuBegin("blend");
-        // The glass pass leaves the default framebuffer bound.
-        sceneTarget->begin();
-        renderBlendedObjects(frame);
-        gpuEnd();
-    }
 
     RendererAPI::setDepth(DepthFunc::Less, true);
     {
@@ -1170,14 +1119,10 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
     shader->setInteger("attenuationIndex", frame.settings.attenuationIndex);
 
     shadows->bind(*shader, frame);
-    // Unit 13 is also the glass pass's probe, so the cubes are bound again
-    // here for every lit pass that follows it.
     shadows->bindPoint(*shader, frame);
 
     RendererAPI::bindTexture(10, post->ssaoTexture());
 
-    // Unit 12 is also the glass pass's depth texture, so the probe is bound
-    // again here for every pass that follows it.
     const bool useProbe =
         frame.settings.probeEnabled && reflections->probeReady();
     shader->setBoolean("probeEnabled", useProbe);
@@ -1198,9 +1143,6 @@ size_t
     uint32_t occlusionVisible = 0;
     size_t   drawn            = 0;
     for (size_t i = 0; i < frame.objectModels.size(); i++) {
-        if (frame.objectRefraction[i].refractive) {
-            continue;
-        }
         if (!prepass->visible(i)) {
             continue;
         }
@@ -1216,7 +1158,7 @@ size_t
         shader->setFloat3("emissive", frame.objectEmissives[i]);
 
         drawn += frame.objectModels[i]->render(
-            shader, frame.objectMeshVisible[i], AlphaPass::Solid,
+            shader, frame.objectMeshVisible[i], AlphaPass::All,
             frame.cameraCut.meshes[i], frame.cameraCut.ranges);
     }
     occlusionVisibleCount.store(occlusionVisible, std::memory_order_relaxed);
@@ -1225,152 +1167,6 @@ size_t
 
     shader->unbind();
     return drawn;
-}
-
-void MazeLayer::renderBlendedObjects(
-    const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderBlendedObjects");
-
-    // One entry per blended mesh that can be seen. The order is by mesh, not by
-    // model, because one model can hold meshes on both sides of another.
-    struct Blended {
-        float  distance;
-        size_t object;
-        size_t mesh;
-    };
-    std::vector<Blended> blended;
-    for (size_t i = 0; i < frame.objectModels.size(); i++) {
-        const auto& model = frame.objectModels[i];
-        if (!model || !model->hasBlendedMeshes() ||
-            frame.objectRefraction[i].refractive || !prepass->visible(i)) {
-            continue;
-        }
-        const auto& visible = frame.objectMeshVisible[i];
-        for (size_t m = 0; m < model->getMeshCount(); m++) {
-            if (!model->isMeshBlended(m) ||
-                (!visible.empty() && visible[m] == 0)) {
-                continue;
-            }
-            const auto& bounds = model->getMeshBounds(m);
-            const auto  centre =
-                frame.objectModelMatrices[i] *
-                glm::vec4((bounds.min + bounds.max) * 0.5F, 1.F);
-            blended.push_back(
-                { glm::distance(glm::vec3(centre), frame.cameraPos), i, m });
-        }
-    }
-    if (blended.empty()) {
-        return;
-    }
-    // Far to near. Stable, so meshes at the same distance keep their order
-    // and do not flicker from frame to frame.
-    std::ranges::stable_sort(blended, std::ranges::greater{},
-                             &Blended::distance);
-
-    const auto shader = Mesh::getShader();
-    shader->bind();
-    bindLitShader(shader, frame);
-    // Behind opaque surfaces and glass, in front of what is behind. Not
-    // written, or a nearer blended mesh would hide a farther one.
-    RendererAPI::setDepth(DepthFunc::Less, false);
-    RendererAPI::setPremultipliedAlphaBlend();
-
-    size_t current = frame.objectModels.size();
-    for (const auto& [distance, object, mesh] : blended) {
-        if (object != current) {
-            current                 = object;
-            const auto& modelMatrix = frame.objectModelMatrices[object];
-            shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-            shader->setMat4("model", modelMatrix);
-            shader->setMat4("normalMatrix",
-                            glm::mat4(glm::transpose(
-                                glm::inverse(glm::mat3(modelMatrix)))));
-            shader->setFloat3("emissive", frame.objectEmissives[object]);
-        }
-        frame.objectModels[object]->renderMesh(shader, mesh);
-    }
-
-    shader->unbind();
-    RendererAPI::setAlphaBlend(true);
-}
-
-void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
-                                        const uint32_t sceneCopy) const {
-    SPONGE_PROFILE_SECTION("renderRefractiveObjects");
-    const auto shader = refractionShader;
-    shader->bind();
-    if (clusteredLights) {
-        clusteredLights->bindSSBOs();
-    }
-
-    shader->setMat4("cameraMVP", frame.cameraMVP);
-    shader->setFloat3("viewPos", frame.cameraPos);
-    shader->setFloat3("viewForward",
-                      -glm::vec3(frame.cameraView[0][2], frame.cameraView[1][2],
-                                 frame.cameraView[2][2]));
-    shader->setFloat2("screenSize",
-                      glm::vec2(static_cast<float>(frame.screenWidth),
-                                static_cast<float>(frame.screenHeight)));
-    shader->setFloat("clusterNear", ClusteredLights::clusterNear);
-    shader->setFloat("farPlane", frame.farPlane);
-    shader->setInteger("numLights", frame.settings.numLights);
-    shader->setInteger("attenuationIndex", frame.settings.attenuationIndex);
-    shader->setFloat("evsmBleedThreshold", 0.2F);
-    shader->setBoolean("directionalLight.enabled",
-                       frame.settings.directional.enabled);
-    shader->setBoolean("directionalLight.castShadow",
-                       frame.settings.directional.castShadow);
-    shader->setFloat3("directionalLight.direction",
-                      frame.settings.directional.direction);
-    shader->setFloat3("directionalLight.color",
-                      frame.settings.directional.color);
-
-    shadows->bind(*shader, frame);
-
-    RendererAPI::bindTexture(11, sceneCopy);
-    RendererAPI::bindTexture(12, prepass->target().getDepthTexture());
-
-    const bool useProbe =
-        frame.settings.probeEnabled && reflections->probeReady();
-    shader->setBoolean("probeEnabled", useProbe);
-    if (useProbe) {
-        const auto& desc = *sceneDesc.probe;
-        shader->setFloat3("probePosition", desc.position);
-        shader->setFloat3("probeBoxMin", desc.boxMin);
-        shader->setFloat3("probeBoxMax", desc.boxMax);
-        shader->setFloat("probeMaxMip",
-                         static_cast<float>(ReflectionProbe::mipLevels - 1));
-        reflections->bindProbe(13);
-    }
-
-    for (size_t i = 0; i < frame.objectModels.size(); i++) {
-        if (!frame.objectRefraction[i].refractive) {
-            continue;
-        }
-        if (!prepass->visible(i)) {
-            continue;
-        }
-
-        const auto& modelMatrix = frame.objectModelMatrices[i];
-        const auto& glass       = frame.objectRefraction[i];
-        shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-        shader->setMat4("model", modelMatrix);
-        shader->setMat4(
-            "normalMatrix",
-            glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix)))));
-        shader->setMat4("mvpNoJitter", frame.cameraViewProj * modelMatrix);
-        shader->setMat4("prevMvpNoJitter",
-                        frame.prevCameraViewProj *
-                            frame.prevObjectModelMatrices[i]);
-        shader->setFloat("ior", glass.ior);
-        shader->setFloat("thickness", glass.thickness);
-        shader->setFloat3("tint", glass.tint);
-        frame.objectModels[i]->render(shader, frame.objectMeshVisible[i],
-                                      AlphaPass::All, frame.cameraCut.meshes[i],
-                                      frame.cameraCut.ranges);
-    }
-
-    shader->unbind();
 }
 
 void MazeLayer::updateCamera(const InputSnapshot& snap,

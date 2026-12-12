@@ -108,7 +108,6 @@ void Mesh::initShader() {
             defaultShader->findUniform("clearcoatRoughnessFactor"),
         .baseColorFactor = defaultShader->findUniform("baseColorFactor"),
         .alphaCutoff     = defaultShader->findUniform("alphaCutoff"),
-        .alphaBlend      = defaultShader->findUniform("alphaBlend"),
         .diffuseTransmission =
             defaultShader->findUniform("diffuseTransmission"),
         .hasDiffuseTransmissionMap =
@@ -185,8 +184,6 @@ size_t
         shader->setFloat(u.clearcoatRoughnessFactor, clearcoatRoughnessFactor);
         shader->setFloat4(u.baseColorFactor, baseColorFactor);
         shader->setFloat(u.alphaCutoff, alphaCutoff);
-        shader->setBoolean(u.alphaBlend,
-                           alphaMode == sponge::scene::AlphaMode::Blend);
         shader->setFloat4(u.diffuseTransmission, diffuseTransmission);
         if (diffuseTransmissionTexture) {
             shader->setBoolean(u.hasDiffuseTransmissionMap, true);

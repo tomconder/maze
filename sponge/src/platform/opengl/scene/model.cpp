@@ -75,8 +75,6 @@ void Model::packMeshes() {
     indices.reserve(numIndices);
     for (const auto& mesh : meshes) {
         maskedMeshes = maskedMeshes || mesh->alphaPass() == AlphaPass::Masked;
-        blendedMeshes =
-            blendedMeshes || mesh->alphaPass() == AlphaPass::Blended;
         mesh->setDrawRange(static_cast<int32_t>(vertices.size()),
                            static_cast<uint32_t>(indices.size()));
         const auto meshVertices = mesh->getVertices();
@@ -218,17 +216,5 @@ size_t Model::render(
     }
     setCulling(culling, true);
     return drawn;
-}
-
-void Model::renderMesh(const std::shared_ptr<renderer::Shader>& shader,
-                       const size_t                             index) const {
-    if (!vao) {
-        return;
-    }
-    vao->bind();
-    bool culling = true;
-    setCulling(culling, !meshes[index]->isDoubleSided());
-    meshes[index]->draw(shader);
-    setCulling(culling, true);
 }
 }  // namespace sponge::platform::opengl::scene

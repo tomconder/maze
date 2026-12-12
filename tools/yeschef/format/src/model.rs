@@ -214,7 +214,7 @@ pub fn read(bytes: &[u8]) -> Result<Parsed<'_>, String> {
             lod0_end += if lod0 { cluster.index_count } else { 0 };
             past_lod0 |= !lod0;
         }
-        if entry.alpha_mode > 2 || entry.double_sided > 1 {
+        if entry.alpha_mode > 1 || entry.double_sided > 1 {
             return Err(format!("mesh {i} has a bad material"));
         }
         if entry

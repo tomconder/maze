@@ -5,7 +5,6 @@
 #include "platform/opengl/scene/scenetarget.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
 #include "scene/clustercut.hpp"
-#include "scene/refraction.hpp"
 #include "thread/livesettings.hpp"
 
 #include <glm/glm.hpp>
@@ -84,11 +83,6 @@ struct MazeRenderFrame {
     // reflection; the depth prepass writes it into the normal alpha.
     std::vector<float> objectReflectivity;
 
-    // Index-locked with objectModels. A non-refractive object stays in the
-    // opaque passes. Filled from the scene each frame, and left blank (all
-    // non-refractive) while refraction is off, so glass takes the opaque path.
-    std::vector<scene::SceneRefraction> objectRefraction;
-    bool                                refractionEnabled{ false };
     std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
         objectModels;
 

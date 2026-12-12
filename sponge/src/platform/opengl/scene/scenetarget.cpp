@@ -41,17 +41,14 @@ void SceneTarget::createFramebuffer() {
     // requires identical depth formats.
     depthRbo = renderer::createDepthRenderbuffer(width, height);
     fbo      = renderer::createFramebuffer("Scene", colorTexture, depthRbo);
-
-    glCreateFramebuffers(1, &glassFbo);
 }
 
 void SceneTarget::destroyFramebuffer() {
     glDeleteFramebuffers(1, &fbo);
     glDeleteTextures(1, &colorTexture);
     glDeleteTextures(1, &colorCopy);
-    glDeleteFramebuffers(1, &glassFbo);
     glDeleteRenderbuffers(1, &depthRbo);
-    fbo = colorTexture = colorCopy = glassFbo = depthRbo = 0;
+    fbo = colorTexture = colorCopy = depthRbo = 0;
 }
 
 void SceneTarget::begin() const {
@@ -67,40 +64,6 @@ uint32_t SceneTarget::copyColor() const {
                        GL_TEXTURE_2D, 0, 0, 0, 0, static_cast<GLsizei>(width),
                        static_cast<GLsizei>(height), 1);
     return colorCopy;
-}
-
-bool SceneTarget::beginGlass(const uint32_t velocityTex,
-                             const bool     writeVelocity) const {
-    glNamedFramebufferTexture(glassFbo, GL_COLOR_ATTACHMENT0, colorTexture, 0);
-    glNamedFramebufferTexture(glassFbo, GL_COLOR_ATTACHMENT1, velocityTex, 0);
-    glNamedFramebufferRenderbuffer(glassFbo, GL_DEPTH_ATTACHMENT,
-                                   GL_RENDERBUFFER, depthRbo);
-    constexpr std::array<GLenum, 2> drawBuffers = { GL_COLOR_ATTACHMENT0,
-                                                    GL_COLOR_ATTACHMENT1 };
-    glNamedFramebufferDrawBuffers(glassFbo, 2, drawBuffers.data());
-    glBindFramebuffer(GL_FRAMEBUFFER, glassFbo);
-    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glColorMaski(1, writeVelocity ? GL_TRUE : GL_FALSE,
-                 writeVelocity ? GL_TRUE : GL_FALSE, GL_FALSE, GL_FALSE);
-    if (glCheckNamedFramebufferStatus(glassFbo, GL_FRAMEBUFFER) !=
-        GL_FRAMEBUFFER_COMPLETE) {
-        SPONGE_GL_CRITICAL("Glass framebuffer is not complete!");
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        return false;
-    }
-    return true;
-}
-
-void SceneTarget::endGlass() const {
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void SceneTarget::blitDepthTo(const uint32_t destFbo, const int w,
-                              const int h) const {
-    glBlitNamedFramebuffer(glassFbo, destFbo, 0, 0, w, h, 0, 0, w, h,
-                           GL_DEPTH_BUFFER_BIT, GL_NEAREST);
 }
 
 void SceneTarget::resolve(const uint32_t bloomTexId, const float bloomIntensity,

@@ -63,11 +63,6 @@ void Shadowpass::drawCascades(const thread::MazeRenderFrame& frame,
         !frame.settings.directional.castShadow) {
         return;
     }
-    if (frame.refractionEnabled != cachedRefraction) {
-        // every cascade, including ones not drawn this frame
-        cached.fill(false);
-        cachedRefraction = frame.refractionEnabled;
-    }
     for (uint32_t c = 0; c < frame.cascadeCount; c++) {
         if (cacheOff || !cached[c] ||
             frame.lightSpaceMatrices[c] != cachedMatrices[c] ||
@@ -87,12 +82,9 @@ void Shadowpass::drawCubes(const thread::MazeRenderFrame& frame,
     // One attenuation index for every light, so one range for every cube.
     const auto range =
         scene::Light::getAttenuationDistance(frame.settings.attenuationIndex);
-    if (range != cachedRange ||
-        frame.refractionEnabled != pointCachedRefraction) {
-        // glass casts a shadow only while refraction is off
+    if (range != cachedRange) {
         pointCached.fill(false);
-        cachedRange           = range;
-        pointCachedRefraction = frame.refractionEnabled;
+        cachedRange = range;
     }
     for (uint32_t l = 0; l < pointCount(frame); l++) {
         if (cacheOff || !pointCached[l] ||
@@ -116,9 +108,8 @@ void Shadowpass::drawCascade(const thread::MazeRenderFrame& frame,
         shader->bind();
         shader->setMat4("lightSpaceMatrix", frame.lightSpaceMatrices[cascade]);
         for (size_t i = 0; i < frame.objectModels.size(); i++) {
-            if (frame.objectRefraction[i].refractive ||
-                (pass == AlphaPass::Masked &&
-                 !frame.objectModels[i]->hasMaskedMeshes())) {
+            if (pass == AlphaPass::Masked &&
+                !frame.objectModels[i]->hasMaskedMeshes()) {
                 continue;
             }
             shader->setMat4("model", frame.objectModelMatrices[i]);
@@ -158,9 +149,8 @@ void Shadowpass::drawCube(const thread::MazeRenderFrame& frame,
             shader->setFloat3("lightPos", position);
             shader->setFloat("lightRange", range);
             for (size_t i = 0; i < frame.objectModels.size(); i++) {
-                if (frame.objectRefraction[i].refractive ||
-                    (pass == AlphaPass::Masked &&
-                     !frame.objectModels[i]->hasMaskedMeshes())) {
+                if (pass == AlphaPass::Masked &&
+                    !frame.objectModels[i]->hasMaskedMeshes()) {
                     continue;
                 }
                 shader->setMat4("model", frame.objectModelMatrices[i]);

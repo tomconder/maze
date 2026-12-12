@@ -117,9 +117,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
         float2 occlusionUV = applyUVTransform(input.texCoords, params.occlusionUVTransform);
         aoTex *= occlusionMap.Sample(occlusionUV).r;
     }
-    // SSAO is built from the prepass, which has no blended surface in it, so
-    // for one it would read the occlusion of whatever is behind.
-    if (params.ssaoEnabled && !params.alphaBlend) {
+    if (params.ssaoEnabled) {
         aoTex *= ssaoTexture.Sample(fragCoord.xy / params.screenSize).r;
     }
     float ao = params.ao * aoTex;
@@ -264,11 +262,5 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
 
     // Linear HDR out. Tone mapping, gamma and dither happen once in
     // tonemap.slang, after bloom has extracted from this unbounded radiance.
-    if (params.alphaBlend) {
-        // Premultiplied alpha, blended with (ONE, ONE_MINUS_SRC_ALPHA): the
-        // diffuse light fades with alpha, a specular reflection does not get
-        // fainter as the surface gets clearer, and emission is added as it is.
-        return float4(((ambientDiffuse + Ld) * alpha + (ambientSpecular + Ls) + emission) * tint, alpha);
-    }
     return float4(((ambientDiffuse + Ld) + (ambientSpecular + Ls) + emission) * tint, 1.0);
 };

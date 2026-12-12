@@ -173,31 +173,9 @@ void readObjects(const node&                            root,
         object.scale       = readVec3(entry, "scale", object.scale);
         object.translation = readVec3(entry, "translation", object.translation);
         object.emissive    = readVec3(entry, "emissive", object.emissive);
-        auto& glass        = object.refraction;
-        glass.refractive   = readBool(entry, "refractive", glass.refractive);
-        glass.ior          = readFloat(entry, "ior", glass.ior);
-        glass.thickness    = readFloat(entry, "thickness", glass.thickness);
-        glass.tint         = readVec3(entry, "tint", glass.tint);
-        // Air is outside and front faces are the only ones drawn, so an ior
-        // below 1 would invert the ray. Negative thickness steps backwards.
-        // Negative tint would put negative radiance into bloom.
-        if (glass.ior < 1.F) {
-            SPONGE_WARN("Scene object '{}' ior {} clamped to 1", object.name,
-                        glass.ior);
-            glass.ior = 1.F;
-        }
-        if (glass.thickness < 0.F) {
-            SPONGE_WARN("Scene object '{}' thickness {} clamped to 0",
-                        object.name, glass.thickness);
-            glass.thickness = 0.F;
-        }
-        if (glass.tint.x < 0.F || glass.tint.y < 0.F || glass.tint.z < 0.F) {
-            SPONGE_WARN("Scene object '{}' tint clamped to 0", object.name);
-            glass.tint = glm::max(glass.tint, glm::vec3(0.F));
-        }
 
-        // readFloat() falls back silently on a wrong type, and the sibling
-        // key refractive is a boolean, so "reflective: true" is an easy slip.
+        // readFloat() falls back silently on a wrong type, so
+        // "reflective: true" is an easy slip.
         if (const auto* value = find(entry, "reflective");
             value != nullptr && !value->is_float_number() &&
             !value->is_integer()) {
@@ -210,14 +188,6 @@ void readObjects(const node&                            root,
                         object.name, object.reflective);
             object.reflective = glm::clamp(object.reflective, 0.F, 1.F);
         }
-        // Glass is not drawn in the depth prepass, so its reflection mask
-        // would never be written.
-        if (glass.refractive && object.reflective > 0.F) {
-            SPONGE_WARN("Scene object '{}' is refractive, reflective ignored",
-                        object.name);
-            object.reflective = 0.F;
-        }
-
         if (const auto* value = find(entry, "planar");
             value != nullptr && !value->is_boolean()) {
             SPONGE_WARN("Scene object '{}' planar is not a boolean, ignored",

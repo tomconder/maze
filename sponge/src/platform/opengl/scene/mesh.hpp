@@ -21,12 +21,10 @@ namespace sponge::platform::opengl::scene {
 using sponge::scene::MeshUVTransforms;
 using sponge::scene::UVTransform;
 
-// Which meshes a pass draws. A mesh belongs to Opaque, Masked or Blended; the
-// other values select a group. Solid is Opaque and Masked together: what the
-// opaque colour pass draws. The depth-only passes draw Opaque and Masked with
-// different programs, so a discard does not turn off early-Z for the opaque
-// meshes. Blended meshes are drawn last, sorted, and cast no shadow.
-enum class AlphaPass : uint8_t { All, Opaque, Masked, Solid, Blended };
+// Which meshes a pass draws. A mesh is Opaque or Masked; All selects both. The
+// depth-only passes draw Opaque and Masked with different programs, so a
+// discard does not turn off early-Z for the opaque meshes.
+enum class AlphaPass : uint8_t { All, Opaque, Masked };
 
 class Mesh {
 public:
@@ -71,11 +69,8 @@ public:
         return doubleSided;
     }
 
-    // Opaque, Masked (glTF MASK with a cutoff) or Blended.
+    // Opaque, or Masked (glTF MASK with a cutoff).
     AlphaPass alphaPass() const {
-        if (alphaMode == sponge::scene::AlphaMode::Blend) {
-            return AlphaPass::Blended;
-        }
         return alphaMode == sponge::scene::AlphaMode::Mask &&
                        alphaCutoff > 0.F ?
                    AlphaPass::Masked :
@@ -88,8 +83,6 @@ public:
         switch (selected) {
             case AlphaPass::All:
                 return true;
-            case AlphaPass::Solid:
-                return own != AlphaPass::Blended;
             default:
                 return own == selected;
         }
@@ -182,7 +175,6 @@ private:
         Handle clearcoatRoughnessFactor;
         Handle baseColorFactor;
         Handle alphaCutoff;
-        Handle alphaBlend;
         Handle diffuseTransmission;
         Handle hasDiffuseTransmissionMap;
         Handle diffuseTransmissionUV;
