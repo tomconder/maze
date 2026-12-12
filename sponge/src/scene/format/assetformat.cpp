@@ -186,7 +186,6 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
                 AlphaMode::Opaque;
         mesh.alphaCutoff = entry.alphaCutoff;
         mesh.doubleSided = entry.doubleSided != 0;
-        mesh.doubleSided = entry.doubleSided != 0;
         copyBytes(mesh.diffuseTransmission, entry.diffuseTransmission);
         copyBytes(mesh.uvTransforms, entry.uvTransforms);
     }
