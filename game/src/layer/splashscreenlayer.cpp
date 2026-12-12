@@ -70,7 +70,7 @@ void SplashScreenLayer::onEvent(Event& event) {
                 return false;
             }
             setActive(false);
-            Maze::get().getIntroLayer()->setActive(true);
+            Maze::get().getIntroMenu()->setActive(true);
             return true;
         });
     dispatcher.dispatch<WindowResizeEvent>(
@@ -92,7 +92,7 @@ bool SplashScreenLayer::onUpdate(const double elapsedTime) {
         mgr.consumeActive(GameAction::MenuConfirm);
         mgr.consumeActive(GameAction::MenuBack);
         setActive(false);
-        Maze::get().getIntroLayer()->setActive(true);
+        Maze::get().getIntroMenu()->setActive(true);
         return true;
     }
 
@@ -100,7 +100,7 @@ bool SplashScreenLayer::onUpdate(const double elapsedTime) {
     elapsedTimeAccumulator += elapsedTime;
     if (elapsedTimeAccumulator >= timeoutSeconds && !isFadingFlag) {
         isFadingFlag = true;
-        Maze::get().getIntroLayer()->beginFadeIn(fadeDuration);
+        Maze::get().getIntroMenu()->beginFadeIn(fadeDuration);
     }
 
     if (isFadingFlag) {

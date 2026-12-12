@@ -8,7 +8,7 @@
 #include "platform/opengl/scene/ssao.hpp"
 #include "platform/opengl/scene/ssr.hpp"
 #include "platform/opengl/scene/taa.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -19,9 +19,9 @@ namespace game::layer::passes {
 // Screen-space ambient occlusion and reflections, bloom, and the resolve to the
 // back buffer with FXAA or TAA. Each pass reads a frame snapshot and runs on
 // the render thread only.
-class MazePostpass {
+class Postpass {
 public:
-    MazePostpass(uint32_t width, uint32_t height);
+    Postpass(uint32_t width, uint32_t height);
 
     void resize(uint32_t width, uint32_t height);
 

@@ -1,4 +1,4 @@
-#include "layer/passes/shadows.hpp"
+#include "layer/passes/shadowpass.hpp"
 
 #include "debug/profiler.hpp"
 #include "layer/passes/gpupass.hpp"
@@ -15,22 +15,22 @@ using sponge::platform::opengl::scene::AlphaPass;
 using sponge::platform::opengl::scene::PointShadowMap;
 using sponge::platform::opengl::scene::ShadowMap;
 
-MazeShadows::MazeShadows(const uint32_t resolution) :
+Shadowpass::Shadowpass(const uint32_t resolution) :
     map(std::make_unique<ShadowMap>(resolution)) {}
 
-void MazeShadows::rebuild(const uint32_t resolution) {
+void Shadowpass::rebuild(const uint32_t resolution) {
     map = std::make_unique<ShadowMap>(resolution);
     cached.fill(false);
 }
 
-void MazeShadows::render(const thread::MazeRenderFrame& frame,
-                         std::optional<GpuTimer>&       timer) {
+void Shadowpass::render(const thread::MazeRenderFrame& frame,
+                        std::optional<GpuTimer>&       timer) {
     drawCascades(frame, timer);
     drawCubes(frame, timer);
 }
 
-void MazeShadows::bind(const Shader&                  shader,
-                       const thread::MazeRenderFrame& frame) const {
+void Shadowpass::bind(const Shader&                  shader,
+                      const thread::MazeRenderFrame& frame) const {
     shader.setMat4Array(
         "lightSpaceMatrices",
         std::span(frame.lightSpaceMatrices).first(frame.cascadeCount));
@@ -41,13 +41,13 @@ void MazeShadows::bind(const Shader&                  shader,
     }
 }
 
-void MazeShadows::bindPoint(const Shader&                  shader,
-                            const thread::MazeRenderFrame& frame) const {
+void Shadowpass::bindPoint(const Shader&                  shader,
+                           const thread::MazeRenderFrame& frame) const {
     shader.setInteger("pointShadowCount", static_cast<int>(pointCount(frame)));
     pointMap->bindTexture(13);
 }
 
-uint32_t MazeShadows::pointCount(const thread::MazeRenderFrame& frame) const {
+uint32_t Shadowpass::pointCount(const thread::MazeRenderFrame& frame) const {
     if (pointOff) {
         return 0;
     }
@@ -57,8 +57,8 @@ uint32_t MazeShadows::pointCount(const thread::MazeRenderFrame& frame) const {
 
 // Each cascade is drawn again only when its own matrix changed, so a camera
 // that only turns redraws nothing.
-void MazeShadows::drawCascades(const thread::MazeRenderFrame& frame,
-                               std::optional<GpuTimer>&       timer) {
+void Shadowpass::drawCascades(const thread::MazeRenderFrame& frame,
+                              std::optional<GpuTimer>&       timer) {
     if (!frame.settings.directional.enabled ||
         !frame.settings.directional.castShadow) {
         return;
@@ -82,8 +82,8 @@ void MazeShadows::drawCascades(const thread::MazeRenderFrame& frame,
     }
 }
 
-void MazeShadows::drawCubes(const thread::MazeRenderFrame& frame,
-                            std::optional<GpuTimer>&       timer) {
+void Shadowpass::drawCubes(const thread::MazeRenderFrame& frame,
+                           std::optional<GpuTimer>&       timer) {
     // One attenuation index for every light, so one range for every cube.
     const auto range =
         scene::Light::getAttenuationDistance(frame.settings.attenuationIndex);
@@ -106,9 +106,9 @@ void MazeShadows::drawCubes(const thread::MazeRenderFrame& frame,
     }
 }
 
-void MazeShadows::drawCascade(const thread::MazeRenderFrame& frame,
-                              const uint32_t                 cascade,
-                              std::optional<GpuTimer>&       timer) const {
+void Shadowpass::drawCascade(const thread::MazeRenderFrame& frame,
+                             const uint32_t                 cascade,
+                             std::optional<GpuTimer>&       timer) const {
     SPONGE_PROFILE_SECTION("renderSceneToDepthMap");
     map->bind(cascade);
 
@@ -141,8 +141,8 @@ void MazeShadows::drawCascade(const thread::MazeRenderFrame& frame,
     map->unbind(cascade);
 }
 
-void MazeShadows::drawCube(const thread::MazeRenderFrame& frame,
-                           const uint32_t light, const float range) const {
+void Shadowpass::drawCube(const thread::MazeRenderFrame& frame,
+                          const uint32_t light, const float range) const {
     SPONGE_PROFILE_SECTION("renderPointLightToCube");
     const auto& position = frame.lightPositions[light];
 

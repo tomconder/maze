@@ -1,11 +1,11 @@
 #pragma once
 
-#include "layer/passes/shadows.hpp"
+#include "layer/passes/shadowpass.hpp"
 #include "platform/opengl/renderer/shader.hpp"
 #include "platform/opengl/scene/planarreflection.hpp"
 #include "platform/opengl/scene/reflectionprobe.hpp"
 #include "scene/scenefile.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -15,12 +15,12 @@ namespace game::layer::passes {
 
 // The planar mirror's reflection image and the reflection probe's cubemap,
 // both drawn from a frame snapshot. Render thread only.
-class MazeReflections {
+class Reflectionpass {
 public:
     // `planar` makes the mirror image at this size. A `probe` makes the
     // cubemap, which captureProbe() fills.
-    MazeReflections(bool planar, uint32_t width, uint32_t height,
-                    const std::optional<scene::SceneProbe>& probe);
+    Reflectionpass(bool planar, uint32_t width, uint32_t height,
+                   const std::optional<scene::SceneProbe>& probe);
 
     bool hasPlanar() const {
         return planarReflection != nullptr;
@@ -42,11 +42,11 @@ public:
     // Draws the scene from the probe position into the cubemap, once. The
     // lit program is left with the probe's box set.
     void captureProbe(const thread::MazeRenderFrame& frame,
-                      const MazeShadows&             shadows);
+                      const Shadowpass&              shadows);
 
     // Draws the scene as seen in the mirror.
     void renderPlanar(const thread::MazeRenderFrame& frame,
-                      const MazeShadows&             shadows) const;
+                      const Shadowpass&              shadows) const;
 
     // Draws the mirror object with that image on it.
     void compositePlanar(const thread::MazeRenderFrame& frame,

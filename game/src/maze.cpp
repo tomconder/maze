@@ -10,10 +10,10 @@
 #include "entrypoint.hpp"
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
-#include "layer/introlayer.hpp"
 #include "layer/menu/audiomenu.hpp"
 #include "layer/menu/confirmmenu.hpp"
 #include "layer/menu/exitmenu.hpp"
+#include "layer/menu/intromenu.hpp"
 #include "layer/menu/keymapmenu.hpp"
 #include "layer/menu/optionmenu.hpp"
 #include "layer/menu/optionrows.hpp"
@@ -86,10 +86,10 @@ bool Maze::onUserCreate() {
 
     pushLayer(mazeLayer);
     pushLayer(loadingLayer);
-    pushLayer(introLayer);
+    pushLayer(introMenu);
 
     exitMenu->setActive(false);
-    introLayer->setActive(false);
+    introMenu->setActive(false);
     loadingLayer->setActive(false);
     mazeLayer->setActive(false);
     keyMapMenu->setActive(false);
@@ -154,7 +154,7 @@ void Maze::setUpCapture() {
         } else if (capture.menu == "exit") {
             exitMenu->setActive(true);
         } else {
-            introLayer->setActive(true);
+            introMenu->setActive(true);
         }
     }
     if (capture.frames > 0) {

@@ -15,9 +15,9 @@ primitives, windowing, or platform backends itself — see
   the update/render split.
 * `layer/passes/shadows`, `layer/passes/reflections` and
   `layer/passes/prepass` (`.hpp` / `.cpp`) - passes taken out of `MazeLayer`.
-  `MazeShadows` draws the cascades and the point light cubes.
-  `MazeReflections` owns the planar mirror image and the reflection probe.
-  `MazePrepass` owns the depth prepass, the occlusion queries and the light
+  `Shadowpass` draws the cascades and the point light cubes.
+  `Reflectionpass` owns the planar mirror image and the reflection probe.
+  `Prepass` owns the depth prepass, the occlusion queries and the light
   cubes. Each reads a `MazeRenderFrame` and runs on the render
   thread only; `MazeLayer` passes the shadows, screen size and GPU timer in
   per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.
@@ -30,7 +30,7 @@ primitives, windowing, or platform backends itself — see
 * `capture/menucapturelayer.hpp` / `.cpp` - the `--capture-menu` debug capture.
   `Maze::onUserCreate()` pushes it after every other layer, so it reads a
   frame all menus have drawn, and shows the named screen through
-  `introLayer` or `ui::showOptionTab()`. It writes a PNG with libspng, which
+  `introMenu` or `ui::showOptionTab()`. It writes a PNG with libspng, which
   only debug builds link (`game/CMakeLists.txt`).
 * `layer/menu/buttonmenu.hpp` / `.cpp` - the base of the intro and exit menus:
   a column of buttons with keyboard, gamepad and mouse selection. A subclass
@@ -51,7 +51,7 @@ primitives, windowing, or platform backends itself — see
   hops over it. A style can name one clickable key hint (`actionHint`, handled
   in `onActionHint()`) and the row selected on open (`firstRow`). All three
   option tabs use it.
-* `layer/introlayer.hpp`, `layer/menu/optionmenu.hpp`, `layer/menu/keymapmenu.hpp`,
+* `layer/menu/intromenu.hpp`, `layer/menu/optionmenu.hpp`, `layer/menu/keymapmenu.hpp`,
   `layer/menu/audiomenu.hpp`, `layer/menu/exitmenu.hpp`, `layer/splashscreenlayer.hpp`
   - other screens in the layer stack. The options screen is one layer per tab:
   `OptionMenu` is Display, `KeyMapMenu` is Keyboard, `AudioMenu` is Audio.

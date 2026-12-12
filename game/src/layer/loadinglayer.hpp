@@ -18,7 +18,7 @@
 
 namespace game::layer {
 
-// Shown between IntroLayer and MazeLayer while the maze's models load.
+// Shown between IntroMenu and MazeLayer while the maze's models load.
 // Kicks a background thread to parse models (CPU-only: file I/O, glTF
 // parsing, image decode — see Model::parse()), then uploads them to the GPU
 // on the render thread (Model::buildMesh()), as many meshes per frame as a

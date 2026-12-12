@@ -23,7 +23,7 @@
 #include "input/gameaction.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 #include "ui/button.hpp"
 #include "ui/checkbox.hpp"
 #include "ui/keyhints.hpp"

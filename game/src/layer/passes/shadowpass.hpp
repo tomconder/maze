@@ -5,7 +5,7 @@
 #include "platform/opengl/scene/pointshadowmap.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
 #include "scene/clustercut.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 
 #include <glm/glm.hpp>
 
@@ -23,9 +23,9 @@ namespace game::layer::passes {
 // changes, or the map is rebuilt. This assumes the shadow casters never move,
 // which holds while the object matrices are static after load; animated
 // casters must invalidate the caches too.
-class MazeShadows {
+class Shadowpass {
 public:
-    explicit MazeShadows(uint32_t resolution);
+    explicit Shadowpass(uint32_t resolution);
 
     // Replaces the cascade map and draws every cascade again.
     void rebuild(uint32_t resolution);

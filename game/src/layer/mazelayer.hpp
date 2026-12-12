@@ -11,8 +11,8 @@
 #include "layer/passes/gpupass.hpp"
 #include "layer/passes/postpass.hpp"
 #include "layer/passes/prepass.hpp"
-#include "layer/passes/reflections.hpp"
-#include "layer/passes/shadows.hpp"
+#include "layer/passes/reflectionpass.hpp"
+#include "layer/passes/shadowpass.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
 #include "platform/opengl/renderer/shader.hpp"
@@ -25,7 +25,7 @@
 #include "scene/frustum.hpp"
 #include "scene/gamecamera.hpp"
 #include "scene/scenefile.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 
 #include <glm/glm.hpp>
 
@@ -254,12 +254,12 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
         clusteredLights;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-                                          refractionShader;
-    std::unique_ptr<passes::MazePrepass>  prepass;
-    std::unique_ptr<passes::MazePostpass> post;
+                                      refractionShader;
+    std::unique_ptr<passes::Prepass>  prepass;
+    std::unique_ptr<passes::Postpass> post;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
-    std::unique_ptr<passes::MazeShadows>                          shadows;
-    std::unique_ptr<passes::MazeReflections>                      reflections;
+    std::unique_ptr<passes::Shadowpass>                           shadows;
+    std::unique_ptr<passes::Reflectionpass>                       reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;

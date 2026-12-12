@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 enum class IntroMenuItem : uint8_t { NewGame = 0, Options, Quit, Count };
 
@@ -28,9 +28,9 @@ inline constexpr std::array<ui::KeyHint, 2> introKeyHints = {
     ui::KeyHint{ "keyboard_enter", "xbox_button_a", "Select" },
 };
 
-class IntroLayer final : public menu::ButtonMenu {
+class IntroMenu final : public menu::ButtonMenu {
 public:
-    IntroLayer();
+    IntroMenu();
 
     bool onUpdate(double elapsedTime) override;
 
@@ -46,4 +46,4 @@ protected:
 
     bool takesInput() const override;
 };
-}  // namespace game::layer
+}  // namespace game::layer::menu
