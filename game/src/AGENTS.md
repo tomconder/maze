@@ -13,8 +13,8 @@ primitives, windowing, or platform backends itself — see
 * `layer/mazelayer.hpp` / `.cpp` - the core gameplay layer: camera, lighting,
   shadow map, SSAO, occlusion culling, bloom/FXAA/TAA post-processing, and
   the update/render split.
-* `layer/mazeshadows.hpp` / `.cpp`, `layer/mazereflections.hpp` / `.cpp` and
-  `layer/mazeprepass.hpp` / `.cpp` - passes taken out of `MazeLayer`.
+* `layer/passes/shadows`, `layer/passes/reflections` and
+  `layer/passes/prepass` (`.hpp` / `.cpp`) - passes taken out of `MazeLayer`.
   `MazeShadows` draws the cascades and the point light cubes.
   `MazeReflections` owns the planar mirror image and the reflection probe.
   `MazePrepass` owns the depth prepass, the occlusion queries and the light

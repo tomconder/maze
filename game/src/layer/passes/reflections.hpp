@@ -1,6 +1,6 @@
 #pragma once
 
-#include "layer/mazeshadows.hpp"
+#include "layer/passes/shadows.hpp"
 #include "platform/opengl/renderer/shader.hpp"
 #include "platform/opengl/scene/planarreflection.hpp"
 #include "platform/opengl/scene/reflectionprobe.hpp"
