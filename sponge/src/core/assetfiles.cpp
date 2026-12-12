@@ -22,8 +22,7 @@ namespace archive = sponge::scene::archive;
 
 struct Mount {
     std::string folder;
-    bool        packed{ false };
-    // Only for a pack. A pack that fails to mount has error set.
+    // A pack that fails to mount has error set.
     archive::Index index;
     std::string    error;
 };
@@ -69,14 +68,6 @@ Mount mount() {
     Mount      result{ .folder = sponge::core::File::getResourceDir() };
     const auto path = result.folder + "/" + std::string{ archive::indexName };
 
-    // Loose files only when the index is certainly absent.
-    std::error_code failure;
-    const bool      found = std::filesystem::exists(path, failure);
-    if (!found && !failure) {
-        return result;
-    }
-    result.packed = true;
-
     const auto bytes = sponge::scene::readBytes(path);
     if (bytes.empty()) {
         result.error = fmt::format("Unable to read asset index: {}", path);
@@ -107,7 +98,6 @@ namespace sponge::core::assets {
 
 std::vector<uint8_t> read(const std::string_view name, std::string& error,
                           const std::size_t maxBytes) {
-    // Loose files and the pack take the same names.
     const auto assetName = archive::normalizeName(name);
     if (assetName.empty()) {
         error = fmt::format("Invalid asset name: {}", name);
@@ -115,15 +105,6 @@ std::vector<uint8_t> read(const std::string_view name, std::string& error,
     }
 
     const auto& source = mounted();
-    if (!source.packed) {
-        const auto path  = source.folder + "/" + assetName;
-        auto       bytes = scene::readBytes(path, maxBytes);
-        if (bytes.empty()) {
-            error = fmt::format("Unable to read asset: {}", path);
-        }
-        return bytes;
-    }
-
     if (!source.error.empty()) {
         error = source.error;
         return {};
