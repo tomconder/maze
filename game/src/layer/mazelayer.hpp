@@ -9,22 +9,18 @@
 #include "input/inputsnapshot.hpp"
 #include "layer/layer.hpp"
 #include "layer/passes/gpupass.hpp"
+#include "layer/passes/post.hpp"
 #include "layer/passes/prepass.hpp"
 #include "layer/passes/reflections.hpp"
 #include "layer/passes/shadows.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/bloom.hpp"
 #include "platform/opengl/scene/clusteredlights.hpp"
-#include "platform/opengl/scene/fxaa.hpp"
 #include "platform/opengl/scene/model.hpp"
 #include "platform/opengl/scene/pointshadowmap.hpp"
 #include "platform/opengl/scene/scenetarget.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
-#include "platform/opengl/scene/ssao.hpp"
-#include "platform/opengl/scene/ssr.hpp"
-#include "platform/opengl/scene/taa.hpp"
 #include "scene/clustercut.hpp"
 #include "scene/frustum.hpp"
 #include "scene/gamecamera.hpp"
@@ -258,13 +254,9 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
         clusteredLights;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-                                                            refractionShader;
-    std::unique_ptr<MazePrepass>                            prepass;
-    std::unique_ptr<sponge::platform::opengl::scene::FXAA>  fxaa;
-    std::unique_ptr<sponge::platform::opengl::scene::TAA>   taa;
-    std::unique_ptr<sponge::platform::opengl::scene::Bloom> bloom;
-    std::unique_ptr<sponge::platform::opengl::scene::Ssao>  ssao;
-    std::unique_ptr<sponge::platform::opengl::scene::Ssr>   ssr;
+                                 refractionShader;
+    std::unique_ptr<MazePrepass> prepass;
+    std::unique_ptr<MazePost>    post;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
     std::unique_ptr<MazeShadows>                                  shadows;
     std::unique_ptr<MazeReflections>                              reflections;
@@ -303,9 +295,6 @@ private:
 
     // Render thread: the pieces of onRender().
     void applyPendingChanges();
-    void resolveToDisplay(const thread::MazeRenderFrame& frame, bool fxaaActive,
-                          bool taaActive, uint32_t bloomTexId,
-                          float bloomWeight);
 
     // Update-thread only: the previous snapshot's unjittered view-projection,
     // published into the next frame so TAA's camera history and object history

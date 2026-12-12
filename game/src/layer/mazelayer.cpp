@@ -92,9 +92,7 @@ using sponge::platform::opengl::renderer::readTexture;
 using sponge::platform::opengl::renderer::RendererAPI;
 using sponge::platform::opengl::renderer::Shader;
 using sponge::platform::opengl::scene::AlphaPass;
-using sponge::platform::opengl::scene::Bloom;
 using sponge::platform::opengl::scene::ClusteredLights;
-using sponge::platform::opengl::scene::FXAA;
 using sponge::platform::opengl::scene::Mesh;
 using sponge::platform::opengl::scene::Model;
 using sponge::platform::opengl::scene::ModelCreateInfo;
@@ -103,8 +101,6 @@ using sponge::platform::opengl::scene::PointShadowMap;
 using sponge::platform::opengl::scene::ReflectionProbe;
 using sponge::platform::opengl::scene::SceneTarget;
 using sponge::platform::opengl::scene::ShadowMap;
-using sponge::platform::opengl::scene::Ssao;
-using sponge::platform::opengl::scene::Ssr;
 using sponge::platform::opengl::scene::TAA;
 using sponge::platform::opengl::scene::ToneMapper;
 using thread::AntiAliasing;
@@ -275,15 +271,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     shadows = std::make_unique<MazeShadows>(directional.shadowMapRes);
 
-    fxaa = std::make_unique<FXAA>(width, height);
-
-    taa = std::make_unique<TAA>(width, height);
-
-    bloom = std::make_unique<Bloom>(width, height);
-
-    ssao = std::make_unique<Ssao>(width, height);
-
-    ssr = std::make_unique<Ssr>();
+    post = std::make_unique<MazePost>(width, height);
 
     reflections = std::make_unique<MazeReflections>(
         planarObject.has_value(), width, height, sceneDesc.probe);
@@ -707,18 +695,7 @@ void MazeLayer::applyPendingChanges() {
         const auto h = static_cast<uint32_t>(dims & 0xFFFFFFFFU);
         RendererAPI::setViewport(0, 0, static_cast<int32_t>(w),
                                  static_cast<int32_t>(h));
-        if (fxaa) {
-            fxaa->resize(w, h);
-        }
-        if (taa) {
-            taa->resize(w, h);
-        }
-        if (bloom) {
-            bloom->resize(w, h);
-        }
-        if (ssao) {
-            ssao->resize(w, h);
-        }
+        post->resize(w, h);
         reflections->resize(w, h);
         sceneTarget->resize(w, h);
         screenWidth  = static_cast<int32_t>(w);
@@ -729,47 +706,6 @@ void MazeLayer::applyPendingChanges() {
         shader->setFloat2("screenSize", glm::vec2(static_cast<float>(w),
                                                   static_cast<float>(h)));
         pendingResize.store(false, std::memory_order_relaxed);
-    }
-}
-
-void MazeLayer::resolveToDisplay(const thread::MazeRenderFrame& frame,
-                                 const bool fxaaActive, const bool taaActive,
-                                 const uint32_t bloomTexId,
-                                 const float    bloomWeight) {
-    // Phase 6: resolve to display. Anti-aliasing, when on, consumes the
-    // resolved image and does its own dithered write to the back buffer.
-    {
-        SPONGE_PROFILE_SECTION("resolve");
-        gpuBegin("resolve");
-        if (fxaaActive) {
-            fxaa->begin();
-        } else if (taaActive) {
-            taa->begin();
-        }
-
-        sceneTarget->resolve(bloomTexId, bloomWeight, !fxaaActive && !taaActive,
-                             frame.settings.toneMapper);
-        gpuEnd();
-    }
-
-    if (fxaaActive) {
-        SPONGE_PROFILE_SECTION("aa");
-        gpuBegin("aa");
-        fxaa->end();
-        fxaa->apply();
-        gpuEnd();
-    } else if (taaActive) {
-        // Simplification: TAA accumulates the tone-mapped image, which is where
-        // it already ran. Accumulating in linear with a reversible weighting
-        // curve resolves highlight edges better, but that change belongs inside
-        // TAA, not in this pass order.
-        SPONGE_PROFILE_SECTION("aa");
-        gpuBegin("aa");
-        taa->end();
-        taa->apply(prepass->target().getDepthTexture(),
-                   prepass->target().getVelocityTexture(), frame.invCameraMVP,
-                   frame.prevCameraViewProj);
-        gpuEnd();
     }
 }
 
@@ -860,24 +796,11 @@ void MazeLayer::onRender() {
     }
 
     // Phase 3.5: SSAO, against the depth prepass's depth + view-space normal.
-    // Skipped when disabled: renderGameObjects() also gates the shader's read
-    // of the texture on frame.settings.ssaoEnabled, so a stale/unrun texture is
-    // never sampled.
-    if (frame.settings.ssaoEnabled && ssao) {
-        SPONGE_PROFILE_SECTION("ssao");
-        gpuBegin("ssao");
-        ssao->process(
-            prepass->target().getDepthTexture(),
-            prepass->target().getNormalTexture(), frame.cameraProjection,
-            glm::inverse(frame.cameraProjection), frame.settings.ssaoRadius);
-        gpuEnd();
-    }
+    post->renderSsao(frame, prepass->target(), gpuTimer);
 
     // Phase 4: opaque pass, into the linear HDR scene target.
-    const bool fxaaActive =
-        frame.settings.antiAliasing == AntiAliasing::Fxaa && fxaa;
-    const bool taaActive =
-        frame.settings.antiAliasing == AntiAliasing::Taa && taa;
+    const bool fxaaActive = frame.settings.antiAliasing == AntiAliasing::Fxaa;
+    const bool taaActive  = frame.settings.antiAliasing == AntiAliasing::Taa;
 
     gpuBegin("opaque");
     {
@@ -918,22 +841,7 @@ void MazeLayer::onRender() {
     // Before glass, so glass refracts the reflections. The copy is a
     // different texture from the scene color attachment; the glass pass makes
     // its own copy after this one.
-    const auto usesSsr = [&frame](const size_t i) {
-        return frame.objectReflectivity[i] > 0.F &&
-               !(frame.planarActive && i == frame.planarIndex);
-    };
-    if (frame.settings.ssrEnabled && ssr &&
-        std::ranges::any_of(
-            std::views::iota(size_t{ 0 }, frame.objectReflectivity.size()),
-            usesSsr)) {
-        SPONGE_PROFILE_SECTION("ssr");
-        gpuBegin("ssr");
-        ssr->apply(sceneTarget->copyColor(),
-                   prepass->target().getDepthTexture(),
-                   prepass->target().getNormalTexture(), frame.cameraProjection,
-                   glm::inverse(frame.cameraProjection));
-        gpuEnd();
-    }
+    post->renderSsr(frame, *sceneTarget, prepass->target(), gpuTimer);
 
     if (std::ranges::any_of(frame.objectRefraction,
                             &scene::SceneRefraction::refractive)) {
@@ -975,24 +883,12 @@ void MazeLayer::onRender() {
         sceneTarget->end();
     }
 
-    // Phase 5: bloom, extracted from linear radiance rather than from an
-    // already tone-mapped image.
-    // Named apart from the bloomIntensity member on purpose: that one is the
-    // ImGui-mutated setting behind settingsMutex, and the render thread must
-    // only ever see it through the snapshot.
-    uint32_t bloomTexId  = 0;
-    float    bloomWeight = 0.F;
-    if (frame.settings.bloomEnabled && bloom) {
-        SPONGE_PROFILE_SECTION("bloom");
-        gpuBegin("bloom");
-        bloom->process(sceneTarget->getTexture(),
-                       frame.settings.bloomThreshold);
-        gpuEnd();
-        bloomTexId  = bloom->getBloomTexture();
-        bloomWeight = frame.settings.bloomIntensity;
-    }
+    // Phase 5: bloom.
+    const auto bloom = post->renderBloom(frame, *sceneTarget, gpuTimer);
 
-    resolveToDisplay(frame, fxaaActive, taaActive, bloomTexId, bloomWeight);
+    // Phase 6: resolve to display.
+    post->resolve(frame, *sceneTarget, prepass->target(), bloom, fxaaActive,
+                  taaActive, gpuTimer);
 
     if (gpuTimer) {
         SPONGE_PROFILE_SECTION("gpu timer end");
@@ -1003,7 +899,7 @@ void MazeLayer::onRender() {
     // Before the first populated frame the scene is the untouched defaults.
     if (frameCapture && frame.populated) {
         SPONGE_PROFILE_SECTION("recordCapture");
-        recordCapture(fxaaActive, taaActive, bloomTexId);
+        recordCapture(fxaaActive, taaActive, bloom.texture);
     }
 #endif
 
@@ -1094,11 +990,11 @@ void MazeLayer::recordCapture(const bool fxaaActive, const bool taaActive,
         }
         if (fxaaActive) {
             frameCapture->record("tonemap",
-                                 readTexture(fxaa->getInputTexture()), false);
+                                 readTexture(post->fxaaInputTexture()), false);
         } else if (taaActive) {
-            frameCapture->record("tonemap", readTexture(taa->getInputTexture()),
-                                 false);
-            frameCapture->record("taa", readTexture(taa->getResolvedTexture()),
+            frameCapture->record("tonemap",
+                                 readTexture(post->taaInputTexture()), false);
+            frameCapture->record("taa", readTexture(post->taaResolvedTexture()),
                                  false);
         }
         // What a screen capture sees: 8 bits, dithered.
@@ -1278,9 +1174,7 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
     // here for every lit pass that follows it.
     shadows->bindPoint(*shader, frame);
 
-    if (ssao) {
-        RendererAPI::bindTexture(10, ssao->getTexture());
-    }
+    RendererAPI::bindTexture(10, post->ssaoTexture());
 
     // Unit 12 is also the glass pass's depth texture, so the probe is bound
     // again here for every pass that follows it.
@@ -1509,9 +1403,8 @@ void MazeLayer::updateCamera(const InputSnapshot& snap,
 
 void MazeLayer::setAntiAliasing(const AntiAliasing val) {
     edit([val](auto& s) { s.antiAliasing = val; });
-    if (taa) {
-        // The accumulated history belongs to whatever was on screen before.
-        taa->invalidateHistory();
+    if (post) {
+        post->invalidateTaaHistory();
     }
 }
 
