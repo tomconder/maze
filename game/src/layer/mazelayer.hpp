@@ -376,10 +376,6 @@ private:
     // Returns the indices drawn for models, for the stale-cut check.
     size_t renderGameObjects(const thread::MazeRenderFrame& frame) const;
 
-    // glTF BLEND meshes, sorted back to front across every model, over the
-    // finished opaque pass. Depth is tested, not written.
-    void renderBlendedObjects(const thread::MazeRenderFrame& frame) const;
-
     // What a draw with the lit (PBR) program reads that is the same for the
     // whole frame: light grid, camera, shadow map, SSAO and probe. The program
     // must be bound.

@@ -826,17 +826,6 @@ void MazeLayer::onRender() {
 
     post->renderSsr(frame, *sceneTarget, prepass->target(), gpuTimer);
 
-    if (std::ranges::any_of(frame.objectModels, [](const auto& model) {
-            return model && model->hasBlendedMeshes();
-        })) {
-        SPONGE_PROFILE_SECTION("blend");
-        gpuBegin("blend");
-        // Draw into the scene target again.
-        sceneTarget->begin();
-        renderBlendedObjects(frame);
-        gpuEnd();
-    }
-
     RendererAPI::setDepth(DepthFunc::Less, true);
     {
         SPONGE_PROFILE_SECTION("scene end");
@@ -1178,72 +1167,6 @@ size_t
 
     shader->unbind();
     return drawn;
-}
-
-void MazeLayer::renderBlendedObjects(
-    const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderBlendedObjects");
-
-    // One entry per blended mesh that can be seen. The order is by mesh, not by
-    // model, because one model can hold meshes on both sides of another.
-    struct Blended {
-        float  distance;
-        size_t object;
-        size_t mesh;
-    };
-    std::vector<Blended> blended;
-    for (size_t i = 0; i < frame.objectModels.size(); i++) {
-        const auto& model = frame.objectModels[i];
-        if (!model || !model->hasBlendedMeshes() || !prepass->visible(i)) {
-            continue;
-        }
-        const auto& visible = frame.objectMeshVisible[i];
-        for (size_t m = 0; m < model->getMeshCount(); m++) {
-            if (!model->isMeshBlended(m) ||
-                (!visible.empty() && visible[m] == 0)) {
-                continue;
-            }
-            const auto& bounds = model->getMeshBounds(m);
-            const auto  centre =
-                frame.objectModelMatrices[i] *
-                glm::vec4((bounds.min + bounds.max) * 0.5F, 1.F);
-            blended.push_back(
-                { glm::distance(glm::vec3(centre), frame.cameraPos), i, m });
-        }
-    }
-    if (blended.empty()) {
-        return;
-    }
-    // Far to near. Stable, so meshes at the same distance keep their order
-    // and do not flicker from frame to frame.
-    std::ranges::stable_sort(blended, std::ranges::greater{},
-                             &Blended::distance);
-
-    const auto shader = Mesh::getShader();
-    shader->bind();
-    bindLitShader(shader, frame);
-    // Behind opaque surfaces, in front of what is behind. Not
-    // written, or a nearer blended mesh would hide a farther one.
-    RendererAPI::setDepth(DepthFunc::Less, false);
-    RendererAPI::setPremultipliedAlphaBlend();
-
-    size_t current = frame.objectModels.size();
-    for (const auto& [distance, object, mesh] : blended) {
-        if (object != current) {
-            current                 = object;
-            const auto& modelMatrix = frame.objectModelMatrices[object];
-            shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-            shader->setMat4("model", modelMatrix);
-            shader->setMat4("normalMatrix",
-                            glm::mat4(glm::transpose(
-                                glm::inverse(glm::mat3(modelMatrix)))));
-            shader->setFloat3("emissive", frame.objectEmissives[object]);
-        }
-        frame.objectModels[object]->renderMesh(shader, mesh);
-    }
-
-    shader->unbind();
-    RendererAPI::setAlphaBlend(true);
 }
 
 void MazeLayer::updateCamera(const InputSnapshot& snap,

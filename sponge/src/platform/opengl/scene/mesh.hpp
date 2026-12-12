@@ -25,7 +25,7 @@ using sponge::scene::UVTransform;
 // other values select a group. Solid is Opaque and Masked together: what the
 // opaque colour pass draws. The depth-only passes draw Opaque and Masked with
 // different programs, so a discard does not turn off early-Z for the opaque
-// meshes. Blended meshes are drawn last, sorted, and cast no shadow.
+// meshes. No pass draws Blended meshes.
 enum class AlphaPass : uint8_t { All, Opaque, Masked, Solid, Blended };
 
 class Mesh {
