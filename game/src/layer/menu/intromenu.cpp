@@ -1,4 +1,4 @@
-#include "layer/introlayer.hpp"
+#include "layer/menu/intromenu.hpp"
 
 #include "maze.hpp"
 #include "ui/keyhints.hpp"
@@ -9,9 +9,9 @@ namespace {
 game::layer::menu::ButtonMenuStyle introStyle() {
     return {
         .name            = "intro",
-        .labels          = game::layer::introMenuLabels,
-        .keyHints        = game::layer::introKeyHints,
-        .layout          = game::layer::introMenuLayout,
+        .labels          = game::layer::menu::introMenuLabels,
+        .keyHints        = game::layer::menu::introKeyHints,
+        .layout          = game::layer::menu::introMenuLayout,
         .buttonColor     = { 0.F, 0.F, 0.F, 0.F },
         .selectedColor   = { 0.84F, 0.04F, 0.04F, 0.07F },
         .backgroundColor = glm::vec4{ 0.12F, 0.19F, 0.29F, 1.F },
@@ -19,22 +19,22 @@ game::layer::menu::ButtonMenuStyle introStyle() {
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
-IntroLayer::IntroLayer() : ButtonMenu(introStyle()) {}
+IntroMenu::IntroMenu() : ButtonMenu(introStyle()) {}
 
-void IntroLayer::beginFadeIn(const double duration) {
+void IntroMenu::beginFadeIn(const double duration) {
     isFadingIn        = true;
     fadeInDuration    = duration;
     fadeInAccumulator = 0.0;
     setActive(true);
 }
 
-bool IntroLayer::takesInput() const {
+bool IntroMenu::takesInput() const {
     return !isFadingIn && ButtonMenu::takesInput();
 }
 
-bool IntroLayer::onUpdate(const double elapsedTime) {
+bool IntroMenu::onUpdate(const double elapsedTime) {
     const bool running = ButtonMenu::onUpdate(elapsedTime);
 
     if (isFadingIn && !Maze::get().isOptionsOpen()) {
@@ -46,7 +46,7 @@ bool IntroLayer::onUpdate(const double elapsedTime) {
     return running;
 }
 
-void IntroLayer::onSelect(const size_t item) {
+void IntroMenu::onSelect(const size_t item) {
     switch (static_cast<IntroMenuItem>(item)) {
         case IntroMenuItem::NewGame:
             clearHoveredItems();
@@ -68,4 +68,4 @@ void IntroLayer::onSelect(const size_t item) {
             break;
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

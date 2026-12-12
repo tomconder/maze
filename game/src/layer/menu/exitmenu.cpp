@@ -45,7 +45,7 @@ void ExitMenu::onSelect(const size_t item) {
             break;
         case ExitMenuItem::ReturnToMenu:
             clearHoveredItems();
-            Maze::get().getIntroLayer()->setActive(true);
+            Maze::get().getIntroMenu()->setActive(true);
             Maze::get().getMazeLayer()->setActive(false);
             setActive(false);
             break;

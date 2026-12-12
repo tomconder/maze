@@ -3,12 +3,12 @@
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "layer/fpslayer.hpp"
-#include "layer/introlayer.hpp"
 #include "layer/loadinglayer.hpp"
 #include "layer/mazelayer.hpp"
 #include "layer/menu/audiomenu.hpp"
 #include "layer/menu/confirmmenu.hpp"
 #include "layer/menu/exitmenu.hpp"
+#include "layer/menu/intromenu.hpp"
 #include "layer/menu/keymapmenu.hpp"
 #include "layer/splashscreenlayer.hpp"
 #include "platform/glfw/core/application.hpp"
@@ -84,8 +84,8 @@ public:
         return imguiLayer;
     }
 
-    std::shared_ptr<layer::IntroLayer> getIntroLayer() const {
-        return introLayer;
+    std::shared_ptr<layer::menu::IntroMenu> getIntroMenu() const {
+        return introMenu;
     }
 
     std::shared_ptr<layer::menu::KeyMapMenu> getKeyMapMenu() const {
@@ -152,8 +152,8 @@ private:
         std::make_shared<layer::FpsLayer>();
     std::shared_ptr<layer::imgui::ImGuiLayer> imguiLayer =
         std::make_shared<layer::imgui::ImGuiLayer>();
-    std::shared_ptr<layer::IntroLayer> introLayer =
-        std::make_shared<layer::IntroLayer>();
+    std::shared_ptr<layer::menu::IntroMenu> introMenu =
+        std::make_shared<layer::menu::IntroMenu>();
     std::shared_ptr<layer::menu::KeyMapMenu> keyMapMenu =
         std::make_shared<layer::menu::KeyMapMenu>();
     std::shared_ptr<layer::LoadingLayer> loadingLayer =

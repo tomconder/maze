@@ -17,8 +17,8 @@ using sponge::platform::opengl::scene::DepthPrepass;
 using sponge::platform::opengl::scene::OcclusionCuller;
 using thread::AntiAliasing;
 
-MazePrepass::MazePrepass(const uint32_t width, const uint32_t height,
-                         const size_t objectCount) :
+Prepass::Prepass(const uint32_t width, const uint32_t height,
+                 const size_t objectCount) :
     cube(std::make_unique<Cube>()),
     occlusionCuller(std::make_unique<OcclusionCuller>(objectCount)),
     depth(std::make_unique<DepthPrepass>(width, height)) {
@@ -45,20 +45,20 @@ MazePrepass::MazePrepass(const uint32_t width, const uint32_t height,
     });
 }
 
-void MazePrepass::resize(const uint32_t width, const uint32_t height) {
+void Prepass::resize(const uint32_t width, const uint32_t height) {
     depth->resize(width, height);
 }
 
-void MazePrepass::pollOcclusion() {
+void Prepass::pollOcclusion() {
     occlusionCuller->pollResults();
 }
 
-bool MazePrepass::visible(const size_t object) const {
+bool Prepass::visible(const size_t object) const {
     return occlusionCuller->isVisible(object);
 }
 
-size_t MazePrepass::draw(const thread::MazeRenderFrame& frame,
-                         const float                    cubeScale) const {
+size_t Prepass::draw(const thread::MazeRenderFrame& frame,
+                     const float                    cubeScale) const {
     SPONGE_PROFILE_SECTION("renderDepthPrepass");
     // Only TAA reads the velocity target, so the other modes mask the writes
     // off. They still carry the plumbing: the RG16F attachment stays
@@ -141,7 +141,7 @@ size_t MazePrepass::draw(const thread::MazeRenderFrame& frame,
     return drawn;
 }
 
-void MazePrepass::queryOcclusion(
+void Prepass::queryOcclusion(
     const thread::MazeRenderFrame&          frame,
     const std::vector<sponge::scene::AABB>& bounds) const {
     SPONGE_PROFILE_SECTION("renderOcclusionQueries");
@@ -153,8 +153,8 @@ void MazePrepass::queryOcclusion(
     depth->unbind();
 }
 
-void MazePrepass::drawLightCubes(const thread::MazeRenderFrame& frame,
-                                 const float cubeScale) const {
+void Prepass::drawLightCubes(const thread::MazeRenderFrame& frame,
+                             const float                    cubeScale) const {
     SPONGE_PROFILE_SECTION("renderLightCubes");
     if (frame.settings.numLights == 0) {
         return;

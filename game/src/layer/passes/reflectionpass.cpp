@@ -1,4 +1,4 @@
-#include "layer/passes/reflections.hpp"
+#include "layer/passes/reflectionpass.hpp"
 
 #include "debug/profiler.hpp"
 #include "logging/log.hpp"
@@ -18,9 +18,9 @@ using sponge::platform::opengl::scene::Mesh;
 using sponge::platform::opengl::scene::PlanarReflection;
 using sponge::platform::opengl::scene::ReflectionProbe;
 
-MazeReflections::MazeReflections(const bool planar, const uint32_t width,
-                                 const uint32_t                          height,
-                                 const std::optional<scene::SceneProbe>& desc) {
+Reflectionpass::Reflectionpass(const bool planar, const uint32_t width,
+                               const uint32_t                          height,
+                               const std::optional<scene::SceneProbe>& desc) {
     if (planar) {
         planarReflection = std::make_unique<PlanarReflection>(width, height);
         planarShader     = AssetManager::createShader({
@@ -36,22 +36,22 @@ MazeReflections::MazeReflections(const bool planar, const uint32_t width,
     }
 }
 
-void MazeReflections::resize(const uint32_t width, const uint32_t height) {
+void Reflectionpass::resize(const uint32_t width, const uint32_t height) {
     if (planarReflection) {
         planarReflection->resize(width, height);
     }
 }
 
-void MazeReflections::bindProbe(const uint32_t unit) const {
+void Reflectionpass::bindProbe(const uint32_t unit) const {
     RendererAPI::bindTexture(unit, probe->getTexture());
 }
 
-void MazeReflections::bindProbeIrradiance(const uint32_t unit) const {
+void Reflectionpass::bindProbeIrradiance(const uint32_t unit) const {
     RendererAPI::bindTexture(unit, probe->getIrradiance());
 }
 
-void MazeReflections::renderPlanar(const thread::MazeRenderFrame& frame,
-                                   const MazeShadows& shadows) const {
+void Reflectionpass::renderPlanar(const thread::MazeRenderFrame& frame,
+                                  const Shadowpass& shadows) const {
     SPONGE_PROFILE_SECTION("renderPlanarReflection");
     planarReflection->begin();
 
@@ -87,8 +87,8 @@ void MazeReflections::renderPlanar(const thread::MazeRenderFrame& frame,
     planarReflection->end();
 }
 
-void MazeReflections::captureProbe(const thread::MazeRenderFrame& frame,
-                                   const MazeShadows&             shadows) {
+void Reflectionpass::captureProbe(const thread::MazeRenderFrame& frame,
+                                  const Shadowpass&              shadows) {
     const auto  start      = std::chrono::steady_clock::now();
     const auto& desc       = probeDesc;
     const auto  projection = glm::perspective(glm::radians(90.F), 1.F,
@@ -148,9 +148,9 @@ void MazeReflections::captureProbe(const thread::MazeRenderFrame& frame,
     SPONGE_INFO("Reflection probe captured in {:.1f} ms", ms);
 }
 
-void MazeReflections::compositePlanar(const thread::MazeRenderFrame& frame,
-                                      const int32_t screenWidth,
-                                      const int32_t screenHeight) const {
+void Reflectionpass::compositePlanar(const thread::MazeRenderFrame& frame,
+                                     const int32_t                  screenWidth,
+                                     const int32_t screenHeight) const {
     SPONGE_PROFILE_SECTION("renderPlanarComposite");
     const auto i = frame.planarIndex;
     // The global default, set here like Ssr does, so the blend does not

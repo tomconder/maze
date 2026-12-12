@@ -12,10 +12,10 @@
 #include <string>
 #include <string_view>
 
-#include "layer/introlayer.hpp"
 #include "layer/menu/audiorows.hpp"
 #include "layer/menu/confirmmenu.hpp"
 #include "layer/menu/exitmenu.hpp"
+#include "layer/menu/intromenu.hpp"
 #include "layer/menu/keymaprows.hpp"
 #include "layer/menu/optionrows.hpp"
 #include "layer/menu/scrollmenu.hpp"
@@ -74,12 +74,12 @@ std::optional<std::string> dumpMenuYoga(const std::string_view screen,
         return confirmTree(screen == "confirm", w, h, text);
     }
     if (screen == "intro") {
-        return menuTree(layer::introMenuLabels.size(), layer::introMenuLayout,
-                        layer::introKeyHints, false, w, h, text,
-                        [](const auto& layout, const auto& t) {
-                            ui::layoutMenuButtons(layout, t,
-                                                  layer::introMenuLabels);
-                        });
+        return menuTree(
+            layer::menu::introMenuLabels.size(), layer::menu::introMenuLayout,
+            layer::menu::introKeyHints, false, w, h, text,
+            [](const auto& layout, const auto& t) {
+                ui::layoutMenuButtons(layout, t, layer::menu::introMenuLabels);
+            });
     }
     if (screen == "exit") {
         return menuTree(

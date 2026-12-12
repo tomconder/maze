@@ -5,7 +5,7 @@
 #include "platform/opengl/scene/depthprepass.hpp"
 #include "platform/opengl/scene/occlusionculler.hpp"
 #include "scene/frustum.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,9 +16,9 @@ namespace game::layer::passes {
 
 // The camera-view depth prepass, the occlusion queries that test every object
 // against it, and the light cubes it also draws. Render thread only.
-class MazePrepass {
+class Prepass {
 public:
-    MazePrepass(uint32_t width, uint32_t height, size_t objectCount);
+    Prepass(uint32_t width, uint32_t height, size_t objectCount);
 
     // The depth, normal and velocity targets the prepass fills.
     sponge::platform::opengl::scene::DepthPrepass& target() const {
