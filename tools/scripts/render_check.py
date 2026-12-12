@@ -56,7 +56,8 @@ def block_means(width, height, data):
 
 def check(folder, name, flags, update):
     subprocess.run(
-        [str(folder / "maze.exe"), "--capture-frames", "120", *flags],
+        [str(folder / "maze.exe"), "--capture-frames", "120",
+         "--capture-hidden", *flags],
         cwd=folder, check=True, timeout=300, stdout=subprocess.DEVNULL,
     )
     width, height, data = read_pfm(folder / "capture_scene_last.pfm")

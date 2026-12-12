@@ -207,6 +207,7 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
 
     bool     capturing     = false;
     bool     decorated     = true;
+    bool     hidden        = false;
     uint32_t captureWidth  = 1600;
     uint32_t captureHeight = 900;
 #ifndef NDEBUG
@@ -226,7 +227,7 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
     // of any capture run. --dump-yoga: with --capture-menu, write the shown
     // menu's Yoga tree as playground JSX to capture_menu_<name>.jsx and exit,
     // with no window. --capture-scene=name: load assets/scenes/<name>.yaml
-    // instead of maze.yaml.
+    // instead of maze.yaml. --capture-hidden: never show the window.
     constexpr std::string_view          captureFlag = "--capture-frames";
     bool                                dumpYoga    = false;
     const std::vector<std::string_view> args{ argv + 1, argv + argc };
@@ -253,6 +254,8 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
             capture.menu = std::string(args[i].substr(15));
         } else if (args[i].starts_with("--capture-scene=")) {
             capture.scene = std::string(args[i].substr(16));
+        } else if (args[i] == "--capture-hidden") {
+            hidden = true;
         } else if (args[i] == "--dump-yoga") {
             dumpYoga = true;
         } else if (args[i].starts_with("--capture-size=")) {
@@ -312,6 +315,7 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
         .vsync       = !capturing && Settings::getBool("video.vsync", true),
         // An undecorated window can be larger than the screen.
         .decorated            = decorated,
+        .visible              = !hidden,
         .throttleInBackground = !capturing,
         .frameRateCap =
             !capturing && Settings::getBool("video.frameRateCap", true) ?
