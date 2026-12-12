@@ -7,7 +7,9 @@
 #include "event/event.hpp"
 #include "event/mouseevent.hpp"
 #include "input/inputsnapshot.hpp"
+#include "layer/gpupass.hpp"
 #include "layer/layer.hpp"
+#include "layer/mazeshadows.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
 #include "platform/opengl/renderer/shader.hpp"
@@ -218,9 +220,11 @@ public:
     // GPU timer off. A non-zero `walk` moves the camera that many world units
     // per update along +X and keeps its yaw fixed, instead of turning it: a
     // walk shows how often a cascade redraws, which a turn cannot. A non-zero
-    // `cascades` sets the shadow cascade count for the run.
+    // `cascades` sets the shadow cascade count for the run. A `lights` of 0 or
+    // more sets the point light count.
     void enableCapture(uint32_t frames, bool stats, std::string off = {},
-                       float walk = 0.F, uint32_t cascades = 0);
+                       float walk = 0.F, uint32_t cascades = 0,
+                       int32_t lights = -1);
 #endif
 
 private:
@@ -292,45 +296,10 @@ private:
     std::unique_ptr<sponge::platform::opengl::scene::Ssao>         ssao;
     std::unique_ptr<sponge::platform::opengl::scene::Ssr>          ssr;
     std::unique_ptr<sponge::platform::opengl::scene::SceneTarget>  sceneTarget;
-    std::unique_ptr<sponge::platform::opengl::scene::ShadowMap>    shadowMap;
-    std::unique_ptr<sponge::platform::opengl::scene::PointShadowMap>
-        pointShadowMap;
+    std::unique_ptr<MazeShadows>                                   shadows;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
-
-    // Render thread only. A cascade is drawn again only when its matrix
-    // changes, its cluster cut changes (see shadowCachedCuts) or the map is
-    // rebuilt. This assumes the shadow casters never move, which holds
-    // while objectModelMatrices is static after load; animated casters must
-    // invalidate it too.
-    sponge::platform::opengl::scene::ShadowMap::Matrices shadowCachedMatrices{};
-    std::array<bool, sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        shadowCached{};
-    // The cut each cached cascade was drawn with. It also depends on the map
-    // resolution, which the matrix does not show. Held as shared_ptr so a
-    // freed cut's address cannot be reused by a new one.
-    std::array<std::shared_ptr<const sponge::scene::ClusterCut>,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        shadowCachedCuts;
-    // The refraction setting the cached maps were drawn with: glass casts a
-    // shadow only while refraction is off, so a change redraws them all.
-    bool shadowCachedRefraction = true;
-    // Debug capture only: draw the shadow map every frame, to time it.
-    bool shadowCacheOff = false;
-
-    // Point light cubes are drawn again only when their light moves or the
-    // range changes. Like the cascades, this assumes the casters are static.
-    std::array<glm::vec3,
-               sponge::platform::opengl::scene::PointShadowMap::maxLights>
-        pointShadowCachedPositions{};
-    std::array<bool, sponge::platform::opengl::scene::PointShadowMap::maxLights>
-          pointShadowCached{};
-    float pointShadowCachedRange      = 0.F;
-    bool  pointShadowCachedRefraction = true;
-    // Debug capture only: pointshadow turns the point shadows off, and
-    // shadowcache draws them every frame too.
-    bool pointShadowOff = false;
 
     // Double-buffered snapshots: update writes, render reads, no overlap.
     std::array<thread::MazeRenderFrame, 2> renderFrames;
@@ -363,8 +332,6 @@ private:
 
     // Render thread: the pieces of onRender().
     void applyPendingChanges();
-    void renderShadowMaps(const thread::MazeRenderFrame& frame);
-    void renderPointShadows(const thread::MazeRenderFrame& frame);
     void resolveToDisplay(const thread::MazeRenderFrame& frame, bool fxaaActive,
                           bool taaActive, uint32_t bloomTexId,
                           float bloomWeight);
@@ -479,16 +446,10 @@ private:
 #endif
     // Names a pass in the GPU timer and in RenderDoc / Nsight captures.
     void gpuBegin(std::string_view name) const {
-        sponge::platform::opengl::renderer::RendererAPI::pushGroup(name);
-        if (gpuTimer) {
-            gpuTimer->begin(name);
-        }
+        layer::gpuBegin(gpuTimer, name);
     }
     void gpuEnd() const {
-        if (gpuTimer) {
-            gpuTimer->end();
-        }
-        sponge::platform::opengl::renderer::RendererAPI::popGroup();
+        layer::gpuEnd(gpuTimer);
     }
 
     void renderPlanarReflection(const thread::MazeRenderFrame& frame) const;
@@ -496,23 +457,6 @@ private:
     void captureProbe(const thread::MazeRenderFrame& frame) const;
 
     void renderPlanarComposite(const thread::MazeRenderFrame& frame) const;
-
-    // Draws one cascade into the shadow map, then blurs it.
-    void renderSceneToDepthMap(const thread::MazeRenderFrame& frame,
-                               uint32_t                       cascade) const;
-
-    // Draws the six faces of one point light's cube.
-    void renderPointLightToCube(const thread::MazeRenderFrame& frame,
-                                uint32_t light, float range) const;
-
-    // How many point lights have a cube map: the first ones, up to
-    // PointShadowMap::maxLights.
-    uint32_t pointShadowCount(const thread::MazeRenderFrame& frame) const;
-
-    // Sets the cascade matrices and count on a lit shader and binds the
-    // shadow array on unit 1.
-    void bindShadow(const sponge::platform::opengl::renderer::Shader& shader,
-                    const thread::MazeRenderFrame& frame) const;
 
     void updateCamera(const sponge::input::InputSnapshot& snap,
                       double                              elapsedTime) const;

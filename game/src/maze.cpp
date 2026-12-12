@@ -159,7 +159,8 @@ void Maze::setUpCapture() {
     }
     if (capture.frames > 0) {
         mazeLayer->enableCapture(capture.frames, capture.nanStats, capture.off,
-                                 capture.walk, capture.cascades);
+                                 capture.walk, capture.cascades,
+                                 capture.lights);
     }
 }
 
@@ -219,7 +220,8 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
     // leaves the normal start. --capture-off=a,b: turn passes off for the run
     // (see MazeLayer::enableCapture). --capture-walk=D: walk D world units
     // per frame along +X instead of turning. --capture-cascades=N: use N
-    // shadow cascades. --capture-menu=display, keyboard, audio or exit: show
+    // shadow cascades. --capture-lights=N: use N point lights (the scene's
+    // count by default). --capture-menu=display, keyboard, audio or exit: show
     // that menu screen (any other name shows the intro), write
     // capture_menu_<name>.png and exit. --capture-size=WxH: the window size
     // of any capture run. --dump-yoga: with --capture-menu, write the shown
@@ -268,6 +270,10 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
             const auto value = args[i].substr(19);
             std::from_chars(value.data(), value.data() + value.size(),
                             capture.cascades);
+        } else if (args[i].starts_with("--capture-lights=")) {
+            const auto value = args[i].substr(17);
+            std::from_chars(value.data(), value.data() + value.size(),
+                            capture.lights);
         }
     }
     if (dumpYoga && !capture.menu.empty()) {

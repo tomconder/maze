@@ -29,6 +29,9 @@ maze.exe --capture-frames=600 --dump-nan-stats
   `gpu shadow calls` in `capture_timing.txt` is one per cascade redraw. A
   near cascade redraws when the camera has moved `ShadowMap::snapTexels`
   texels of its map.
+* `--capture-lights=N`: use N point lights in place of the scene's count (0 to
+  128). The shipped scene has none, so this is how a capture draws the point
+  light cube shadows.
 * `--capture-cascades=N`: use N shadow cascades (1 to 4, default 2). One is
   the whole-scene map alone, for an A/B against the cascades.
 * `--capture-hidden`: never show the window, so a capture run does not flash a window or take focus. `render_check.py` passes it.
@@ -79,8 +82,9 @@ maze.exe --capture-frames=600 --dump-nan-stats
 python tools/scripts/render_check.py out/build/ci-windows-debug/maze
 ```
 
-Runs `--capture-frames 120` and compares the linear scene image to
-`tests/golden/scene.json`, the mean of each 50x50 block. It fails on a block
+Runs `--capture-frames 120` twice, once as the scene ships and once with
+`--capture-lights=8`, and compares each linear scene image to
+`tests/golden/<case>.json`, the mean of each 50x50 block. It fails on a block
 that moves more than 3%, on NaN or Inf, and on a near-black image. The
 reference depends on the GPU and driver: after a driver change or an intended
 render change, run it again with `--update` and review the picture. Flags after
