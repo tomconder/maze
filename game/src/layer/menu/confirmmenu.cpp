@@ -1,4 +1,4 @@
-#include "layer/menu/confirmlayer.hpp"
+#include "layer/menu/confirmmenu.hpp"
 
 #include "input/inputcontext.hpp"
 #include "platform/glfw/core/application.hpp"
@@ -34,9 +34,9 @@ using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::scene::FontCreateInfo;
 using sponge::platform::opengl::scene::Quad;
 
-ConfirmLayer::ConfirmLayer() : Layer("confirm") {}
+ConfirmMenu::ConfirmMenu() : Layer("confirm") {}
 
-void ConfirmLayer::onAttach() {
+void ConfirmMenu::onAttach() {
     menuFont = AssetManager::createFont(FontCreateInfo{
         .name = std::string(fontName),
         .path = std::string(fontPath),
@@ -48,7 +48,7 @@ void ConfirmLayer::onAttach() {
         menuFont, ui::menuFontSizeForWidth(orthoCamera->getWidth()));
 }
 
-void ConfirmLayer::onEvent(Event& event) {
+void ConfirmMenu::onEvent(Event& event) {
     EventDispatcher dispatcher(event);
 
     dispatcher.dispatch<MouseButtonPressedEvent>(
@@ -67,7 +67,7 @@ void ConfirmLayer::onEvent(Event& event) {
         });
 }
 
-bool ConfirmLayer::onUpdate(const double elapsedTime) {
+bool ConfirmMenu::onUpdate(const double elapsedTime) {
     auto& mgr = Application::get().getInputManager();
     mgr.setActiveContext(sponge::input::InputContext::Menu);
 
@@ -91,17 +91,17 @@ bool ConfirmLayer::onUpdate(const double elapsedTime) {
     return true;
 }
 
-void ConfirmLayer::show(const std::string_view                 title,
-                        const std::string_view                 message,
-                        std::function<void(ui::ConfirmResult)> callback,
-                        const float seconds, const bool defaultAccept) {
+void ConfirmMenu::show(const std::string_view                 title,
+                       const std::string_view                 message,
+                       std::function<void(ui::ConfirmResult)> callback,
+                       const float seconds, const bool defaultAccept) {
     onResult = std::move(callback);
     dialog->open(title, message, seconds, defaultAccept);
     wasActiveLastFrame = false;
     setActive(true);
 }
 
-void ConfirmLayer::finish(const ui::ConfirmResult result) {
+void ConfirmMenu::finish(const ui::ConfirmResult result) {
     if (result == ui::ConfirmResult::Pending) {
         return;
     }
@@ -113,18 +113,18 @@ void ConfirmLayer::finish(const ui::ConfirmResult result) {
     }
 }
 
-bool ConfirmLayer::onMouseButtonPressed(const MouseButtonPressedEvent&) {
+bool ConfirmMenu::onMouseButtonPressed(const MouseButtonPressedEvent&) {
     const auto [x, y] = Application::get().getMousePosition();
     finish(dialog->onMousePressed({ x, y }));
     return true;
 }
 
-bool ConfirmLayer::onMouseMoved(const MouseMovedEvent& event) {
+bool ConfirmMenu::onMouseMoved(const MouseMovedEvent& event) {
     dialog->onMouseMoved({ event.getX(), event.getY() });
     return true;
 }
 
-bool ConfirmLayer::onWindowResize(const WindowResizeEvent& event) {
+bool ConfirmMenu::onWindowResize(const WindowResizeEvent& event) {
     orthoCamera->setWidthAndHeight(event.getWidth(), event.getHeight());
     return false;
 }

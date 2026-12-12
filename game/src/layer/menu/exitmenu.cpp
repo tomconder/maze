@@ -1,4 +1,4 @@
-#include "layer/menu/exitlayer.hpp"
+#include "layer/menu/exitmenu.hpp"
 
 #include "maze.hpp"
 #include "ui/keyhints.hpp"
@@ -26,14 +26,14 @@ game::layer::ButtonMenuStyle exitStyle() {
 
 namespace game::layer {
 
-ExitLayer::ExitLayer() : ButtonMenuLayer(exitStyle()) {}
+ExitMenu::ExitMenu() : ButtonMenu(exitStyle()) {}
 
-bool ExitLayer::onBack() {
+bool ExitMenu::onBack() {
     activate(static_cast<size_t>(ExitMenuItem::Continue));
     return true;
 }
 
-void ExitLayer::onSelect(const size_t item) {
+void ExitMenu::onSelect(const size_t item) {
     switch (static_cast<ExitMenuItem>(item)) {
         case ExitMenuItem::Continue:
             clearHoveredItems();
@@ -41,7 +41,7 @@ void ExitLayer::onSelect(const size_t item) {
             break;
         case ExitMenuItem::Options:
             clearHoveredItems();
-            Maze::get().getOptionLayer()->setActive(true);
+            Maze::get().getOptionMenu()->setActive(true);
             break;
         case ExitMenuItem::ReturnToMenu:
             clearHoveredItems();
@@ -57,7 +57,7 @@ void ExitLayer::onSelect(const size_t item) {
     }
 }
 
-void ExitLayer::resumeGame() {
+void ExitMenu::resumeGame() {
     setActive(false);
     if (Maze::get().getMazeLayer()->isImguiActive()) {
         Maze::get().getImGuiLayer()->setActive(true);

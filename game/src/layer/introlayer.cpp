@@ -21,7 +21,7 @@ game::layer::ButtonMenuStyle introStyle() {
 
 namespace game::layer {
 
-IntroLayer::IntroLayer() : ButtonMenuLayer(introStyle()) {}
+IntroLayer::IntroLayer() : ButtonMenu(introStyle()) {}
 
 void IntroLayer::beginFadeIn(const double duration) {
     isFadingIn        = true;
@@ -31,11 +31,11 @@ void IntroLayer::beginFadeIn(const double duration) {
 }
 
 bool IntroLayer::takesInput() const {
-    return !isFadingIn && ButtonMenuLayer::takesInput();
+    return !isFadingIn && ButtonMenu::takesInput();
 }
 
 bool IntroLayer::onUpdate(const double elapsedTime) {
-    const bool running = ButtonMenuLayer::onUpdate(elapsedTime);
+    const bool running = ButtonMenu::onUpdate(elapsedTime);
 
     if (isFadingIn && !Maze::get().isOptionsOpen()) {
         fadeInAccumulator += elapsedTime;
@@ -59,7 +59,7 @@ void IntroLayer::onSelect(const size_t item) {
             break;
         case IntroMenuItem::Options:
             clearHoveredItems();
-            Maze::get().getOptionLayer()->setActive(true);
+            Maze::get().getOptionMenu()->setActive(true);
             break;
         case IntroMenuItem::Quit:
             Maze::get().exit();

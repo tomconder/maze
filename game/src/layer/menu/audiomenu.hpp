@@ -1,7 +1,7 @@
 #pragma once
 
 #include "layer/menu/audiorows.hpp"
-#include "layer/menu/scrollmenulayer.hpp"
+#include "layer/menu/scrollmenu.hpp"
 #include "ui/slider.hpp"
 
 #include <array>
@@ -11,9 +11,9 @@
 
 namespace game::layer {
 
-class AudioLayer final : public ScrollMenuLayer {
+class AudioMenu final : public ScrollMenu {
 public:
-    AudioLayer();
+    AudioMenu();
 
     void onAttach() override;
 

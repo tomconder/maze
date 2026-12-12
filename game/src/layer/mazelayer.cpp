@@ -404,7 +404,7 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
 
     auto&      inputManager = Application::get().getInputManager();
     const bool overlayActive =
-        Maze::get().getExitLayer()->isActive() || Maze::get().isOptionsOpen();
+        Maze::get().getExitMenu()->isActive() || Maze::get().isOptionsOpen();
     if (!overlayActive) {
         inputManager.setActiveContext(sponge::input::InputContext::Gameplay);
     }
@@ -414,7 +414,7 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
         mouseButtonPressed = false;
     } else {
         if (!overlayActive && snap.isActive(GameAction::Pause)) {
-            Maze::get().getExitLayer()->setActive(true);
+            Maze::get().getExitMenu()->setActive(true);
             Application::get().requestMouseVisible(true);
             inputManager.setMouseLookActive(false);
             mouseButtonPressed = false;

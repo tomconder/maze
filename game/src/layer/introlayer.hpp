@@ -1,6 +1,6 @@
 #pragma once
 
-#include "layer/menu/buttonmenulayer.hpp"
+#include "layer/menu/buttonmenu.hpp"
 #include "ui/menulayout.hpp"
 
 #include <array>
@@ -28,7 +28,7 @@ inline constexpr std::array<ui::KeyHint, 2> introKeyHints = {
     ui::KeyHint{ "keyboard_enter", "xbox_button_a", "Select" },
 };
 
-class IntroLayer final : public ButtonMenuLayer {
+class IntroLayer final : public ButtonMenu {
 public:
     IntroLayer();
 

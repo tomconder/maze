@@ -22,10 +22,10 @@ inline constexpr std::string_view resetBindingsMessage =
 
 // A yes or no prompt, on top of every other layer. It is modal: while it is
 // active it takes the mouse events first, and the layers under it skip their
-// keys (see Maze::getConfirmLayer()).
-class ConfirmLayer final : public sponge::layer::Layer {
+// keys (see Maze::getConfirmMenu()).
+class ConfirmMenu final : public sponge::layer::Layer {
 public:
-    ConfirmLayer();
+    ConfirmMenu();
 
     void onAttach() override;
 
