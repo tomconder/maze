@@ -290,18 +290,8 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     ssr = std::make_unique<Ssr>();
 
-    if (planarObject) {
-        planarReflection = std::make_unique<PlanarReflection>(width, height);
-        planarShader     = AssetManager::createShader({
-            .name           = "planar",
-            .vertexShader   = "planar.vert",
-            .fragmentShader = "planar.frag",
-        });
-    }
-
-    if (sceneDesc.probe) {
-        probe = std::make_unique<ReflectionProbe>(sceneDesc.probe->environment);
-    }
+    reflections = std::make_unique<MazeReflections>(
+        planarObject.has_value(), width, height, sceneDesc.probe);
 
     sceneTarget = std::make_unique<SceneTarget>(width, height);
 
@@ -605,7 +595,7 @@ void MazeLayer::capturePlanar(thread::MazeRenderFrame&    frame,
 void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
                                 const thread::LiveSettings& s) {
     frame.settings              = s;
-    frame.settings.probeEnabled = s.probeEnabled && probe != nullptr;
+    frame.settings.probeEnabled = s.probeEnabled && reflections->hasProbe();
 
     const auto& directional = s.directional;
     if (directional.enabled && directional.castShadow) {
@@ -754,9 +744,7 @@ void MazeLayer::applyPendingChanges() {
         if (ssao) {
             ssao->resize(w, h);
         }
-        if (planarReflection) {
-            planarReflection->resize(w, h);
-        }
+        reflections->resize(w, h);
         sceneTarget->resize(w, h);
         screenWidth  = static_cast<int32_t>(w);
         screenHeight = static_cast<int32_t>(h);
@@ -849,7 +837,7 @@ void MazeLayer::onRender() {
     // the composite that draws it must agree, or the composite can draw a
     // stale or cleared reflection texture.
     const bool planarDrawn =
-        frame.planarActive && planarReflection &&
+        frame.planarActive && reflections->hasPlanar() &&
         !(occlusionCuller && !occlusionCuller->isVisible(frame.planarIndex));
 
     shadows->render(frame, gpuTimer);
@@ -860,8 +848,9 @@ void MazeLayer::onRender() {
     // captureRenderFrame() runs, so checking objectModels alone would
     // capture from the slot's untouched defaults instead — shadow pass
     // skipped, lightSpaceMatrix never written, numLights 0, ssaoEnabled true.
-    if (probe && !probeCaptured && frame.populated) {
-        captureProbe(frame);
+    if (reflections->hasProbe() && !reflections->probeReady() &&
+        frame.populated) {
+        reflections->captureProbe(frame, *shadows);
     }
 
     // Phase 2: depth prepass
@@ -880,7 +869,7 @@ void MazeLayer::onRender() {
     // Phase 2.6: the scene seen in the planar mirror.
     if (planarDrawn) {
         gpuBegin("planar");
-        renderPlanarReflection(frame);
+        reflections->renderPlanar(frame, *shadows);
         gpuEnd();
     }
 
@@ -944,7 +933,8 @@ void MazeLayer::onRender() {
     renderLightCubes(frame);
 
     if (planarDrawn) {
-        renderPlanarComposite(frame);
+        reflections->compositePlanar(frame, screenWidth.load(),
+                                     screenHeight.load());
     }
     gpuEnd();
     // Same for the opaque pass, while the CPU records bloom and the resolve.
@@ -1318,12 +1308,13 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
 
     // Unit 12 is also the glass pass's depth texture, so the probe is bound
     // again here for every pass that follows it.
-    const bool useProbe = frame.settings.probeEnabled && probeCaptured;
+    const bool useProbe =
+        frame.settings.probeEnabled && reflections->probeReady();
     shader->setBoolean("probeEnabled", useProbe);
     shader->setBoolean("giEnabled", frame.settings.giEnabled);
     if (useProbe) {
-        RendererAPI::bindTexture(12, probe->getTexture());
-        RendererAPI::bindTexture(15, probe->getIrradiance());
+        reflections->bindProbe(12);
+        reflections->bindProbeIrradiance(15);
     }
 }
 
@@ -1470,7 +1461,8 @@ void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
     RendererAPI::bindTexture(11, sceneCopy);
     RendererAPI::bindTexture(12, depthPrepass->getDepthTexture());
 
-    const bool useProbe = frame.settings.probeEnabled && probeCaptured;
+    const bool useProbe =
+        frame.settings.probeEnabled && reflections->probeReady();
     shader->setBoolean("probeEnabled", useProbe);
     if (useProbe) {
         const auto& desc = *sceneDesc.probe;
@@ -1479,7 +1471,7 @@ void MazeLayer::renderRefractiveObjects(const thread::MazeRenderFrame& frame,
         shader->setFloat3("probeBoxMax", desc.boxMax);
         shader->setFloat("probeMaxMip",
                          static_cast<float>(ReflectionProbe::mipLevels - 1));
-        RendererAPI::bindTexture(13, probe->getTexture());
+        reflections->bindProbe(13);
     }
 
     for (size_t i = 0; i < frame.objectModels.size(); i++) {
@@ -1626,131 +1618,6 @@ void MazeLayer::renderLightCubes(const thread::MazeRenderFrame& frame) const {
     cube->renderInstanced(frame.settings.numLights);
 
     shader->unbind();
-}
-
-void MazeLayer::renderPlanarReflection(
-    const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderPlanarReflection");
-    planarReflection->begin();
-
-    const auto shader = Mesh::getShader();
-    shader->bind();
-    // The clustered light grid and the SSAO texture are built for the game
-    // camera, so the mirrored view uses neither.
-    shader->setInteger("numLights", 0);
-    shader->setBoolean("ssaoEnabled", false);
-    shader->setBoolean("probeEnabled", false);
-    shader->setFloat3("viewPos", frame.planarViewPos);
-    shadows->bind(*shader, frame);
-
-    for (size_t i = 0; i < frame.objectModels.size(); i++) {
-        if (i == frame.planarIndex || frame.objectRefraction[i].refractive ||
-            frame.planarObjectVisible[i] == 0) {
-            continue;
-        }
-        const auto& modelMatrix = frame.objectModelMatrices[i];
-        shader->setMat4("mvp", frame.planarViewProj * modelMatrix);
-        shader->setMat4("model", modelMatrix);
-        shader->setMat4(
-            "normalMatrix",
-            glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix)))));
-        shader->setFloat3("emissive", frame.objectEmissives[i]);
-        frame.objectModels[i]->render(shader, AlphaPass::Solid);
-    }
-
-    shader->setInteger("numLights", frame.settings.numLights);
-    shader->setBoolean("ssaoEnabled", frame.settings.ssaoEnabled);
-    shader->unbind();
-
-    planarReflection->end();
-}
-
-void MazeLayer::captureProbe(const thread::MazeRenderFrame& frame) const {
-    const auto  start      = std::chrono::steady_clock::now();
-    const auto& desc       = *sceneDesc.probe;
-    const auto  projection = glm::perspective(glm::radians(90.F), 1.F,
-                                              frame.nearPlane, frame.farPlane);
-
-    const auto shader = Mesh::getShader();
-    // Like the mirrored render: the light grid and SSAO belong to the game
-    // camera. The probe must not sample itself while it is being drawn.
-    shader->setInteger("numLights", 0);
-    shader->setBoolean("ssaoEnabled", false);
-    shader->setBoolean("probeEnabled", false);
-    shader->setFloat3("viewPos", desc.position);
-    shadows->bind(*shader, frame);
-
-    for (int face = 0; face < 6; face++) {
-        // beginFace() clears the face. On NVIDIA, a clear with this program
-        // bound recompiles its vertex shader, so bind after the clear.
-        probe->beginFace(face);
-        shader->bind();
-        const auto viewProj =
-            projection * ReflectionProbe::faceView(desc.position, face);
-        for (size_t i = 0; i < frame.objectModels.size(); i++) {
-            if (frame.objectRefraction[i].refractive) {
-                continue;
-            }
-            const auto& modelMatrix = frame.objectModelMatrices[i];
-            shader->setMat4("mvp", viewProj * modelMatrix);
-            shader->setMat4("model", modelMatrix);
-            shader->setMat4("normalMatrix",
-                            glm::mat4(glm::transpose(
-                                glm::inverse(glm::mat3(modelMatrix)))));
-            shader->setFloat3("emissive", frame.objectEmissives[i]);
-            frame.objectModels[i]->render(shader, AlphaPass::Solid);
-        }
-        shader->unbind();
-        probe->end();
-    }
-
-    shader->setInteger("numLights", frame.settings.numLights);
-    shader->setBoolean("ssaoEnabled", frame.settings.ssaoEnabled);
-
-    probe->prefilter();
-
-    shader->setFloat3("probePosition", desc.position);
-    shader->setFloat3("probeBoxMin", desc.boxMin);
-    shader->setFloat3("probeBoxMax", desc.boxMax);
-    shader->setFloat("probeMaxMip",
-                     static_cast<float>(ReflectionProbe::mipLevels - 1));
-
-    probeCaptured = true;
-
-    // Unused when the log level compiles SPONGE_INFO out (release).
-    [[maybe_unused]] const auto ms =
-        std::chrono::duration<double, std::milli>(
-            std::chrono::steady_clock::now() - start)
-            .count();
-    SPONGE_INFO("Reflection probe captured in {:.1f} ms", ms);
-}
-
-void MazeLayer::renderPlanarComposite(
-    const thread::MazeRenderFrame& frame) const {
-    SPONGE_PROFILE_SECTION("renderPlanarComposite");
-    const auto i = frame.planarIndex;
-    // The global default, set here like Ssr does, so the blend does not
-    // depend on the passes before it.
-    RendererAPI::setAlphaBlend(true);
-
-    const auto& modelMatrix = frame.objectModelMatrices[i];
-    planarShader->bind();
-    planarShader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-    planarShader->setMat4(
-        "normalMatrix",
-        glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix)))));
-    planarShader->setFloat3("planeNormal", frame.planarNormal);
-    // The render thread's size, not the frame's: on a resize frame the
-    // reflection image already has the new size.
-    planarShader->setFloat2("screenSize",
-                            glm::vec2(static_cast<float>(screenWidth.load()),
-                                      static_cast<float>(screenHeight.load())));
-    planarShader->setFloat("strength", frame.objectReflectivity[i]);
-    RendererAPI::bindTexture(11, planarReflection->getTexture());
-    frame.objectModels[i]->render(planarShader, frame.objectMeshVisible[i],
-                                  AlphaPass::All, frame.cameraCut.meshes[i],
-                                  frame.cameraCut.ranges);
-    planarShader->unbind();
 }
 
 void MazeLayer::updateCamera(const InputSnapshot& snap,
