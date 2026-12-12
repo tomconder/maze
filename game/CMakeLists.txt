@@ -6,14 +6,14 @@ file(
         GLOB HEADER_FILES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        src/*.hpp src/capture/*.hpp src/layer/*.hpp src/layer/imgui/*.hpp src/scene/*.hpp
+        src/*.hpp src/capture/*.hpp src/layer/*.hpp src/layer/imgui/*.hpp src/layer/passes/*.hpp src/scene/*.hpp
         src/thread/*.hpp src/ui/*.hpp)
 
 file(
         GLOB SOURCE_FILES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        src/*.cpp src/layer/*.cpp src/scene/*.cpp src/ui/*.cpp)
+        src/*.cpp src/layer/*.cpp src/layer/passes/*.cpp src/scene/*.cpp src/ui/*.cpp)
 
 file(
         GLOB CAPTURE_SOURCES

@@ -1,4 +1,4 @@
-#include "layer/mazeshadows.hpp"
+#include "layer/passes/shadows.hpp"
 
 #include "debug/profiler.hpp"
 #include "layer/gpupass.hpp"

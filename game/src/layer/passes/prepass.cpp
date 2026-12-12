@@ -1,4 +1,4 @@
-#include "layer/mazeprepass.hpp"
+#include "layer/passes/prepass.hpp"
 
 #include "debug/profiler.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"

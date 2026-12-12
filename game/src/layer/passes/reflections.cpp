@@ -1,4 +1,4 @@
-#include "layer/mazereflections.hpp"
+#include "layer/passes/reflections.hpp"
 
 #include "debug/profiler.hpp"
 #include "logging/log.hpp"
