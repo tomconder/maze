@@ -4,8 +4,10 @@
 Usage: python tools/scripts/render_check.py <build>/maze [--update]
                                             [-- extra maze.exe flags]
 
-Runs `maze --capture-frames 120` from the build's maze folder and reads the
-linear scene image. The reference (tests/golden/scene.json) holds the mean of
+Runs `maze --capture-frames 120` from the build's maze folder, once per case,
+and reads the linear scene image. A case is a set of extra maze flags: the
+scene as it ships, and the scene with 8 point lights, which draws the point
+light cube shadows. The reference (tests/golden/<case>.json) holds the mean of
 each 50x50 pixel block, so it is a few KB and needs no image library. The check
 fails when a block moves more than 3% (plus 0.01 for dark blocks), when the
 image has a NaN or Inf, or when the image is nearly black.
@@ -18,7 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-GOLDEN = Path(__file__).resolve().parents[2] / "tests" / "golden" / "scene.json"
+GOLDEN_DIR = Path(__file__).resolve().parents[2] / "tests" / "golden"
+CASES = {"scene": [], "lights": ["--capture-lights=8"]}
 BLOCK = 50
 RELATIVE = 0.03
 ABSOLUTE = 0.01
@@ -51,42 +54,51 @@ def block_means(width, height, data):
     return [s / (BLOCK * BLOCK) for s in sums]
 
 
-def main():
-    args = sys.argv[1:]
-    extra = args[args.index("--") + 1 :] if "--" in args else []
-    args = args[: args.index("--")] if "--" in args else args
-    update = "--update" in args
-    folder = Path([a for a in args if not a.startswith("--")][0])
-
+def check(folder, name, flags, update):
     subprocess.run(
         [str(folder / "maze.exe"), "--capture-frames", "120",
-         "--capture-hidden", *extra],
+         "--capture-hidden", *flags],
         cwd=folder, check=True, timeout=300, stdout=subprocess.DEVNULL,
     )
     width, height, data = read_pfm(folder / "capture_scene_last.pfm")
     means = block_means(width, height, data)
 
     if any(v != v or abs(v) == float("inf") for v in means):
-        sys.exit("FAIL: the image has NaN or Inf")
+        sys.exit(f"FAIL {name}: the image has NaN or Inf")
     if sum(means) / len(means) < MIN_MEAN:
-        sys.exit("FAIL: the image is nearly black")
+        sys.exit(f"FAIL {name}: the image is nearly black")
+    golden = GOLDEN_DIR / f"{name}.json"
     if update:
-        with open(GOLDEN, "w", encoding="utf-8", newline="\n") as f:
+        with open(golden, "w", encoding="utf-8", newline="\n") as f:
             json.dump({"width": width, "height": height, "block": BLOCK,
                        "means": means}, f)
             f.write("\n")
-        print(f"wrote {GOLDEN}")
-        return
-    want = json.loads(GOLDEN.read_text())
+        print(f"wrote {golden}")
+        return True
+    want = json.loads(golden.read_text())
     if (want["width"], want["height"], want["block"]) != (width, height, BLOCK):
-        sys.exit("FAIL: image size differs from the reference")
+        print(f"FAIL {name}: image size differs from the reference")
+        return False
     bad = [i for i, (a, b) in enumerate(zip(means, want["means"]))
            if abs(a - b) > ABSOLUTE + RELATIVE * abs(b)]
     if bad:
         worst = max(bad, key=lambda i: abs(means[i] - want["means"][i]))
-        sys.exit(f"FAIL: {len(bad)} of {len(means)} values differ; worst "
-                 f"{means[worst]:.4f} vs {want['means'][worst]:.4f}")
-    print(f"ok: {len(means)} values match")
+        print(f"FAIL {name}: {len(bad)} of {len(means)} values differ; worst "
+              f"{means[worst]:.4f} vs {want['means'][worst]:.4f}")
+        return False
+    print(f"ok {name}: {len(means)} values match")
+    return True
+
+
+def main():
+    args = sys.argv[1:]
+    extra = args[args.index("--") + 1 :] if "--" in args else []
+    args = args[: args.index("--")] if "--" in args else args
+    update = "--update" in args
+    folder = Path([a for a in args if not a.startswith("--")][0])
+    results = [check(folder, name, [*flags, *extra], update)
+               for name, flags in CASES.items()]
+    sys.exit(0 if all(results) else 1)
 
 
 main()

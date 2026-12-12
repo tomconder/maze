@@ -1,17 +1,17 @@
 #pragma once
 
-#include "layer/keymaprows.hpp"
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/keymaprows.hpp"
+#include "layer/menu/scrollmenu.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 
-namespace game::layer {
+namespace game::layer::menu {
 
-class KeyMapLayer final : public ScrollMenuLayer {
+class KeyMapMenu final : public ScrollMenu {
 public:
-    KeyMapLayer();
+    KeyMapMenu();
 
     void onAttach() override;
 
@@ -45,4 +45,4 @@ protected:
     bool onRowPressed(size_t row, const glm::vec2& mouse) override;
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "layer/optionrows.hpp"
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/optionrows.hpp"
+#include "layer/menu/scrollmenu.hpp"
 #include "ui/checkbox.hpp"
 #include "ui/confirmdialog.hpp"
 #include "ui/selectlist.hpp"
@@ -13,11 +13,11 @@
 #include <optional>
 #include <string_view>
 
-namespace game::layer {
+namespace game::layer::menu {
 
-class OptionLayer final : public ScrollMenuLayer {
+class OptionMenu final : public ScrollMenu {
 public:
-    OptionLayer();
+    OptionMenu();
 
     void onAttach() override;
 
@@ -111,4 +111,4 @@ protected:
     void onResized(uint32_t width, uint32_t height) override;
 };
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

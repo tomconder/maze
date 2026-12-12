@@ -1,4 +1,4 @@
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/scrollmenu.hpp"
 
 #include "input/gameaction.hpp"
 #include "input/inputcontext.hpp"
@@ -35,7 +35,7 @@ bool contains(const float x, const float y, const float w, const float h,
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
@@ -48,12 +48,12 @@ using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::scene::FontCreateInfo;
 using sponge::platform::opengl::scene::Quad;
 
-ScrollMenuLayer::ScrollMenuLayer(ScrollMenuStyle style) :
+ScrollMenu::ScrollMenu(ScrollMenuStyle style) :
     Layer(style.name),
     menuStyle(std::move(style)),
     selected(menuStyle.firstRow) {}
 
-void ScrollMenuLayer::onAttach() {
+void ScrollMenu::onAttach() {
     font     = AssetManager::createFont(FontCreateInfo{
         .name = std::string(fontName),
         .path = std::string(fontPath),
@@ -71,11 +71,11 @@ void ScrollMenuLayer::onAttach() {
     recalculateLayout();
 }
 
-void ScrollMenuLayer::onDetach() {
+void ScrollMenu::onDetach() {
     layout.reset();
 }
 
-void ScrollMenuLayer::onEvent(Event& event) {
+void ScrollMenu::onEvent(Event& event) {
     EventDispatcher dispatcher(event);
 
     dispatcher.dispatch<MouseButtonPressedEvent>(
@@ -100,7 +100,7 @@ void ScrollMenuLayer::onEvent(Event& event) {
         });
 }
 
-void ScrollMenuLayer::handleInput() {
+void ScrollMenu::handleInput() {
     using sponge::input::GameAction;
     auto& mgr = Application::get().getInputManager();
     mgr.setActiveContext(sponge::input::InputContext::Menu);
@@ -151,7 +151,7 @@ void ScrollMenuLayer::handleInput() {
     confirmGate.end(takes);
 }
 
-bool ScrollMenuLayer::onUpdate(const double elapsedTime) {
+bool ScrollMenu::onUpdate(const double elapsedTime) {
     handleInput();
 
     for (const auto& shader : { font->getShader(), Quad::getShader() }) {
@@ -193,9 +193,9 @@ bool ScrollMenuLayer::onUpdate(const double elapsedTime) {
     return true;
 }
 
-void ScrollMenuLayer::renderRowBackground(const size_t row, const float x,
-                                          const float y, const float w,
-                                          const float h) const {
+void ScrollMenu::renderRowBackground(const size_t row, const float x,
+                                     const float y, const float w,
+                                     const float h) const {
     const bool isSelected = selected == row;
     const bool isHovered  = hovered == row;
     quad->render({ x, y }, { x + w, y + h },
@@ -207,33 +207,33 @@ void ScrollMenuLayer::renderRowBackground(const size_t row, const float x,
 }
 
 std::tuple<float, float, float, float>
-    ScrollMenuLayer::rowRect(const size_t row) const {
+    ScrollMenu::rowRect(const size_t row) const {
     const auto [x, y, w, h] = layout->rowRect(row);
     return { x, y - scroll.pixelOffset(), w, h };
 }
 
-std::optional<size_t> ScrollMenuLayer::hintAt(const glm::vec2& pos) const {
+std::optional<size_t> ScrollMenu::hintAt(const glm::vec2& pos) const {
     return ui::hitTestKeyHints(layout->keyHintRects(), pos);
 }
 
-YGNodeRef ScrollMenuLayer::rowNode(const size_t row) const {
+YGNodeRef ScrollMenu::rowNode(const size_t row) const {
     return layout->rowNode(row);
 }
 
-void ScrollMenuLayer::close() {
+void ScrollMenu::close() {
     clearHoveredItems();
     selected = menuStyle.firstRow;
     onClosed();
     setActive(false);
 }
 
-void ScrollMenuLayer::clearHoveredItems() {
+void ScrollMenu::clearHoveredItems() {
     scroll.release();
     hoveredHint = std::nullopt;
     hovered     = std::nullopt;
 }
 
-void ScrollMenuLayer::recalculateLayout() {
+void ScrollMenu::recalculateLayout() {
     const auto width   = static_cast<float>(camera->getWidth());
     const auto measure = ui::fontMeasure(font);
     layoutRows(*layout, { measure, fontSize });
@@ -243,7 +243,7 @@ void ScrollMenuLayer::recalculateLayout() {
     scroll.layout(*layout, width, static_cast<float>(camera->getHeight()));
 }
 
-void ScrollMenuLayer::followSelection() {
+void ScrollMenu::followSelection() {
     // keep the label above a section's first row in view too
     if (selected > 0 && !isSelectable(selected - 1)) {
         scroll.ensureVisible(selected - 1);
@@ -251,7 +251,7 @@ void ScrollMenuLayer::followSelection() {
     scroll.ensureVisible(selected);
 }
 
-bool ScrollMenuLayer::onMouseScrolled(const MouseScrolledEvent& event) {
+bool ScrollMenu::onMouseScrolled(const MouseScrolledEvent& event) {
     if (dragging || !takesInput()) {
         return true;
     }
@@ -262,8 +262,7 @@ bool ScrollMenuLayer::onMouseScrolled(const MouseScrolledEvent& event) {
     return true;
 }
 
-bool ScrollMenuLayer::onMouseButtonPressed(
-    const MouseButtonPressedEvent& event) {
+bool ScrollMenu::onMouseButtonPressed(const MouseButtonPressedEvent& event) {
     if (event.getMouseButton() != sponge::input::MouseButton::Button0 ||
         !takesInput()) {
         return false;
@@ -306,7 +305,7 @@ bool ScrollMenuLayer::onMouseButtonPressed(
     return true;
 }
 
-bool ScrollMenuLayer::onMouseMoved(const MouseMovedEvent& event) {
+bool ScrollMenu::onMouseMoved(const MouseMovedEvent& event) {
     const auto pos = glm::vec2{ event.getX(), event.getY() };
 
     const auto hint = hintAt(pos);
@@ -339,8 +338,7 @@ bool ScrollMenuLayer::onMouseMoved(const MouseMovedEvent& event) {
     return true;
 }
 
-bool ScrollMenuLayer::onMouseButtonReleased(
-    const MouseButtonReleasedEvent& event) {
+bool ScrollMenu::onMouseButtonReleased(const MouseButtonReleasedEvent& event) {
     if (event.getMouseButton() != sponge::input::MouseButton::Button0) {
         return false;
     }
@@ -357,7 +355,7 @@ bool ScrollMenuLayer::onMouseButtonReleased(
     return true;
 }
 
-bool ScrollMenuLayer::onWindowResize(const WindowResizeEvent& event) {
+bool ScrollMenu::onWindowResize(const WindowResizeEvent& event) {
     camera->setWidthAndHeight(event.getWidth(), event.getHeight());
 
     // widgets size their nodes to the font, so it changes before the layout
@@ -372,4 +370,4 @@ bool ScrollMenuLayer::onWindowResize(const WindowResizeEvent& event) {
 
     return false;
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

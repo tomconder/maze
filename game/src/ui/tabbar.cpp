@@ -174,8 +174,8 @@ std::optional<OptionTab> tabBarHitTest(const TabBarRects& rects,
 }
 
 void showOptionTab(const OptionTab tab) {
-    Maze::get().getOptionLayer()->setActive(tab == OptionTab::Display);
-    Maze::get().getKeyMapLayer()->setActive(tab == OptionTab::Keyboard);
-    Maze::get().getAudioLayer()->setActive(tab == OptionTab::Audio);
+    Maze::get().getOptionMenu()->setActive(tab == OptionTab::Display);
+    Maze::get().getKeyMapMenu()->setActive(tab == OptionTab::Keyboard);
+    Maze::get().getAudioMenu()->setActive(tab == OptionTab::Audio);
 }
 }  // namespace game::ui

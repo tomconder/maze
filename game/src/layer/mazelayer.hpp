@@ -8,29 +8,24 @@
 #include "event/mouseevent.hpp"
 #include "input/inputsnapshot.hpp"
 #include "layer/layer.hpp"
+#include "layer/passes/gpupass.hpp"
+#include "layer/passes/postpass.hpp"
+#include "layer/passes/prepass.hpp"
+#include "layer/passes/reflectionpass.hpp"
+#include "layer/passes/shadowpass.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/bloom.hpp"
 #include "platform/opengl/scene/clusteredlights.hpp"
-#include "platform/opengl/scene/cube.hpp"
-#include "platform/opengl/scene/depthprepass.hpp"
-#include "platform/opengl/scene/fxaa.hpp"
 #include "platform/opengl/scene/model.hpp"
-#include "platform/opengl/scene/occlusionculler.hpp"
-#include "platform/opengl/scene/planarreflection.hpp"
 #include "platform/opengl/scene/pointshadowmap.hpp"
-#include "platform/opengl/scene/reflectionprobe.hpp"
 #include "platform/opengl/scene/scenetarget.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
-#include "platform/opengl/scene/ssao.hpp"
-#include "platform/opengl/scene/ssr.hpp"
-#include "platform/opengl/scene/taa.hpp"
 #include "scene/clustercut.hpp"
 #include "scene/frustum.hpp"
 #include "scene/gamecamera.hpp"
 #include "scene/scenefile.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 
 #include <glm/glm.hpp>
 
@@ -169,14 +164,9 @@ public:
         return drawnRangeCount.load(std::memory_order_relaxed);
     }
 
-    // Wall-clock cost of the cull test itself (update thread) and of the
-    // per-object CPU submission loop it feeds (render thread) — what the
-    // culling spends vs. what it's saving on the meshes it drops.
+    // Wall-clock cost of the cull test itself, on the update thread.
     uint32_t getCullMicros() const {
         return cullMicros.load(std::memory_order_relaxed);
-    }
-    uint32_t getSubmitMicros() const {
-        return submitMicros.load(std::memory_order_relaxed);
     }
 
     // This frame's occlusion-culling stats, for the debug UI. Written from
@@ -218,9 +208,11 @@ public:
     // GPU timer off. A non-zero `walk` moves the camera that many world units
     // per update along +X and keeps its yaw fixed, instead of turning it: a
     // walk shows how often a cascade redraws, which a turn cannot. A non-zero
-    // `cascades` sets the shadow cascade count for the run.
+    // `cascades` sets the shadow cascade count for the run. A `lights` of 0 or
+    // more sets the point light count.
     void enableCapture(uint32_t frames, bool stats, std::string off = {},
-                       float walk = 0.F, uint32_t cascades = 0);
+                       float walk = 0.F, uint32_t cascades = 0,
+                       int32_t lights = -1);
 #endif
 
 private:
@@ -259,78 +251,18 @@ private:
     // Union of objectMeshWorldBounds, for fitting the shadow frustum to the
     // scene. Same one-time computation as above, same reason.
     sponge::scene::AABB sceneBounds;
-    // Hardware occlusion queries against the depth prepass, gating the
-    // camera-view passes (depth prepass, opaque). One frame of latency; see
-    // occlusionculler.hpp.
-    std::unique_ptr<sponge::platform::opengl::scene::OcclusionCuller>
-        occlusionCuller;
     std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
         clusteredLights;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassMaskedShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassCubeShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        refractionShader;
-    // The scene seen in the planar mirror, and the shader that draws it on
-    // the mirror.
-    std::unique_ptr<sponge::platform::opengl::scene::PlanarReflection>
-        planarReflection;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader> planarShader;
-    // The scene captured once from the scene file's probe position; empty
-    // when the scene has no probe.
-    std::unique_ptr<sponge::platform::opengl::scene::ReflectionProbe> probe;
-    // Render thread only: set after the first capture.
-    mutable bool probeCaptured{ false };
-    std::unique_ptr<sponge::platform::opengl::scene::DepthPrepass> depthPrepass;
-    std::unique_ptr<sponge::platform::opengl::scene::Cube>         cube;
-    std::unique_ptr<sponge::platform::opengl::scene::FXAA>         fxaa;
-    std::unique_ptr<sponge::platform::opengl::scene::TAA>          taa;
-    std::unique_ptr<sponge::platform::opengl::scene::Bloom>        bloom;
-    std::unique_ptr<sponge::platform::opengl::scene::Ssao>         ssao;
-    std::unique_ptr<sponge::platform::opengl::scene::Ssr>          ssr;
-    std::unique_ptr<sponge::platform::opengl::scene::SceneTarget>  sceneTarget;
-    std::unique_ptr<sponge::platform::opengl::scene::ShadowMap>    shadowMap;
-    std::unique_ptr<sponge::platform::opengl::scene::PointShadowMap>
-        pointShadowMap;
+                                      refractionShader;
+    std::unique_ptr<passes::Prepass>  prepass;
+    std::unique_ptr<passes::Postpass> post;
+    std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
+    std::unique_ptr<passes::Shadowpass>                           shadows;
+    std::unique_ptr<passes::Reflectionpass>                       reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
-
-    // Render thread only. A cascade is drawn again only when its matrix
-    // changes, its cluster cut changes (see shadowCachedCuts) or the map is
-    // rebuilt. This assumes the shadow casters never move, which holds
-    // while objectModelMatrices is static after load; animated casters must
-    // invalidate it too.
-    sponge::platform::opengl::scene::ShadowMap::Matrices shadowCachedMatrices{};
-    std::array<bool, sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        shadowCached{};
-    // The cut each cached cascade was drawn with. It also depends on the map
-    // resolution, which the matrix does not show. Held as shared_ptr so a
-    // freed cut's address cannot be reused by a new one.
-    std::array<std::shared_ptr<const sponge::scene::ClusterCut>,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        shadowCachedCuts;
-    // The refraction setting the cached maps were drawn with: glass casts a
-    // shadow only while refraction is off, so a change redraws them all.
-    bool shadowCachedRefraction = true;
-    // Debug capture only: draw the shadow map every frame, to time it.
-    bool shadowCacheOff = false;
-
-    // Point light cubes are drawn again only when their light moves or the
-    // range changes. Like the cascades, this assumes the casters are static.
-    std::array<glm::vec3,
-               sponge::platform::opengl::scene::PointShadowMap::maxLights>
-        pointShadowCachedPositions{};
-    std::array<bool, sponge::platform::opengl::scene::PointShadowMap::maxLights>
-          pointShadowCached{};
-    float pointShadowCachedRange      = 0.F;
-    bool  pointShadowCachedRefraction = true;
-    // Debug capture only: pointshadow turns the point shadows off, and
-    // shadowcache draws them every frame too.
-    bool pointShadowOff = false;
 
     // Double-buffered snapshots: update writes, render reads, no overlap.
     std::array<thread::MazeRenderFrame, 2> renderFrames;
@@ -363,11 +295,6 @@ private:
 
     // Render thread: the pieces of onRender().
     void applyPendingChanges();
-    void renderShadowMaps(const thread::MazeRenderFrame& frame);
-    void renderPointShadows(const thread::MazeRenderFrame& frame);
-    void resolveToDisplay(const thread::MazeRenderFrame& frame, bool fxaaActive,
-                          bool taaActive, uint32_t bloomTexId,
-                          float bloomWeight);
 
     // Update-thread only: the previous snapshot's unjittered view-projection,
     // published into the next frame so TAA's camera history and object history
@@ -414,7 +341,6 @@ private:
     bool lodOff = false;
     // Set from renderGameObjects(), which is const (render-thread methods
     // are const throughout this class).
-    mutable std::atomic<uint32_t> submitMicros{ 0 };
     mutable std::atomic<uint32_t> occlusionVisibleCount{ 0 };
     mutable std::atomic<uint32_t> occlusionTotalCount{ 0 };
     float                         ambientStrength     = .25F;
@@ -452,11 +378,6 @@ private:
     bool onWindowResize(const sponge::event::WindowResizeEvent& event) const;
 
     // Returns the indices drawn for models, for the stale-cut check.
-    size_t renderDepthPrepass(const thread::MazeRenderFrame& frame) const;
-
-    void renderOcclusionQueries(const thread::MazeRenderFrame& frame) const;
-
-    // Returns the indices drawn for models, for the stale-cut check.
     size_t renderGameObjects(const thread::MazeRenderFrame& frame) const;
 
     // glTF BLEND meshes, sorted back to front across every model, over the
@@ -472,47 +393,16 @@ private:
 
     void renderRefractiveObjects(const thread::MazeRenderFrame& frame,
                                  uint32_t sceneCopy) const;
-
-    void renderLightCubes(const thread::MazeRenderFrame& frame) const;
 #ifndef NDEBUG
     void recordCapture(bool fxaaActive, bool taaActive, uint32_t bloomTexId);
 #endif
     // Names a pass in the GPU timer and in RenderDoc / Nsight captures.
     void gpuBegin(std::string_view name) const {
-        sponge::platform::opengl::renderer::RendererAPI::pushGroup(name);
-        if (gpuTimer) {
-            gpuTimer->begin(name);
-        }
+        passes::gpuBegin(gpuTimer, name);
     }
     void gpuEnd() const {
-        if (gpuTimer) {
-            gpuTimer->end();
-        }
-        sponge::platform::opengl::renderer::RendererAPI::popGroup();
+        passes::gpuEnd(gpuTimer);
     }
-
-    void renderPlanarReflection(const thread::MazeRenderFrame& frame) const;
-
-    void captureProbe(const thread::MazeRenderFrame& frame) const;
-
-    void renderPlanarComposite(const thread::MazeRenderFrame& frame) const;
-
-    // Draws one cascade into the shadow map, then blurs it.
-    void renderSceneToDepthMap(const thread::MazeRenderFrame& frame,
-                               uint32_t                       cascade) const;
-
-    // Draws the six faces of one point light's cube.
-    void renderPointLightToCube(const thread::MazeRenderFrame& frame,
-                                uint32_t light, float range) const;
-
-    // How many point lights have a cube map: the first ones, up to
-    // PointShadowMap::maxLights.
-    uint32_t pointShadowCount(const thread::MazeRenderFrame& frame) const;
-
-    // Sets the cascade matrices and count on a lit shader and binds the
-    // shadow array on unit 1.
-    void bindShadow(const sponge::platform::opengl::renderer::Shader& shader,
-                    const thread::MazeRenderFrame& frame) const;
 
     void updateCamera(const sponge::input::InputSnapshot& snap,
                       double                              elapsedTime) const;

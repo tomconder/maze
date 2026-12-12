@@ -8,7 +8,7 @@
 #include "ui/menulayout.hpp"
 #include "ui/rowlayout.hpp"
 
-namespace game::layer {
+namespace game::layer::menu {
 
 enum class AudioMenuItem : uint8_t {
     MasterVolume = 0,
@@ -30,4 +30,4 @@ inline constexpr std::array<std::string_view, audioRowCount> volumeLabels = {
 // Every row of the audio tab is a slider. Needs no window.
 void layoutAudioRows(const ui::MenuLayout& layout, const ui::RowText& text);
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

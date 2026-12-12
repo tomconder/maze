@@ -10,14 +10,14 @@
 #include "entrypoint.hpp"
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
-#include "layer/audiolayer.hpp"
-#include "layer/confirmlayer.hpp"
-#include "layer/exitlayer.hpp"
-#include "layer/introlayer.hpp"
-#include "layer/keymaplayer.hpp"
-#include "layer/optionlayer.hpp"
-#include "layer/optionrows.hpp"
-#include "layer/scrollmenulayer.hpp"
+#include "layer/menu/audiomenu.hpp"
+#include "layer/menu/confirmmenu.hpp"
+#include "layer/menu/exitmenu.hpp"
+#include "layer/menu/intromenu.hpp"
+#include "layer/menu/keymapmenu.hpp"
+#include "layer/menu/optionmenu.hpp"
+#include "layer/menu/optionrows.hpp"
+#include "layer/menu/scrollmenu.hpp"
 #include "ui/confirmlayout.hpp"
 #include "ui/keyhints.hpp"
 #include "ui/menufontsize.hpp"
@@ -64,9 +64,9 @@ bool Maze::onUserCreate() {
     // options screen reads it back from the settings.
     if (sponge::core::Settings::getUInt32("video.maxFrameRate", 0) == 0) {
         const auto refresh = getRefreshRate();
-        const auto rate    = refresh > 0 ?
-                                 (std::min)(layer::defaultFrameRate, refresh) :
-                                 layer::defaultFrameRate;
+        const auto rate =
+            refresh > 0 ? (std::min)(layer::menu::defaultFrameRate, refresh) :
+                          layer::menu::defaultFrameRate;
         sponge::core::Settings::set("video.maxFrameRate", rate);
         if (getFrameRateCap() > 0) {
             setFrameRateCap(rate);
@@ -77,25 +77,25 @@ bool Maze::onUserCreate() {
     imguiLayer->setActive(false);
 
     pushOverlay(splashScreenLayer);
-    pushOverlay(exitLayer);
-    pushOverlay(optionLayer);
-    pushOverlay(keyMapLayer);
-    pushOverlay(audioLayer);
-    pushOverlay(confirmLayer);
+    pushOverlay(exitMenu);
+    pushOverlay(optionMenu);
+    pushOverlay(keyMapMenu);
+    pushOverlay(audioMenu);
+    pushOverlay(confirmMenu);
     pushOverlay(fpsLayer);
 
     pushLayer(mazeLayer);
     pushLayer(loadingLayer);
-    pushLayer(introLayer);
+    pushLayer(introMenu);
 
-    exitLayer->setActive(false);
-    introLayer->setActive(false);
+    exitMenu->setActive(false);
+    introMenu->setActive(false);
     loadingLayer->setActive(false);
     mazeLayer->setActive(false);
-    keyMapLayer->setActive(false);
-    optionLayer->setActive(false);
-    audioLayer->setActive(false);
-    confirmLayer->setActive(false);
+    keyMapMenu->setActive(false);
+    optionMenu->setActive(false);
+    audioMenu->setActive(false);
+    confirmMenu->setActive(false);
 
 #ifndef NDEBUG
     setUpCapture();
@@ -144,22 +144,23 @@ void Maze::setUpCapture() {
             ui::showOptionTab(ui::OptionTab::Audio);
         } else if (capture.menu == "confirm") {
             ui::showOptionTab(ui::OptionTab::Display);
-            confirmLayer->show(layer::displayChangeTitle,
-                               layer::displayChangeMessage, nullptr, 15.F);
+            confirmMenu->show(layer::menu::displayChangeTitle,
+                              layer::menu::displayChangeMessage, nullptr, 15.F);
         } else if (capture.menu == "reset") {
             ui::showOptionTab(ui::OptionTab::Keyboard);
-            confirmLayer->show(layer::resetBindingsTitle,
-                               layer::resetBindingsMessage, nullptr, 0.F,
-                               false);
+            confirmMenu->show(layer::menu::resetBindingsTitle,
+                              layer::menu::resetBindingsMessage, nullptr, 0.F,
+                              false);
         } else if (capture.menu == "exit") {
-            exitLayer->setActive(true);
+            exitMenu->setActive(true);
         } else {
-            introLayer->setActive(true);
+            introMenu->setActive(true);
         }
     }
     if (capture.frames > 0) {
         mazeLayer->enableCapture(capture.frames, capture.nanStats, capture.off,
-                                 capture.walk, capture.cascades);
+                                 capture.walk, capture.cascades,
+                                 capture.lights);
     }
 }
 
@@ -219,7 +220,8 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
     // leaves the normal start. --capture-off=a,b: turn passes off for the run
     // (see MazeLayer::enableCapture). --capture-walk=D: walk D world units
     // per frame along +X instead of turning. --capture-cascades=N: use N
-    // shadow cascades. --capture-menu=display, keyboard, audio or exit: show
+    // shadow cascades. --capture-lights=N: use N point lights (the scene's
+    // count by default). --capture-menu=display, keyboard, audio or exit: show
     // that menu screen (any other name shows the intro), write
     // capture_menu_<name>.png and exit. --capture-size=WxH: the window size
     // of any capture run. --dump-yoga: with --capture-menu, write the shown
@@ -268,6 +270,10 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
             const auto value = args[i].substr(19);
             std::from_chars(value.data(), value.data() + value.size(),
                             capture.cascades);
+        } else if (args[i].starts_with("--capture-lights=")) {
+            const auto value = args[i].substr(17);
+            std::from_chars(value.data(), value.data() + value.size(),
+                            capture.lights);
         }
     }
     if (dumpYoga && !capture.menu.empty()) {
@@ -314,7 +320,7 @@ std::unique_ptr<sponge::platform::glfw::core::Application>
         .frameRateCap =
             !capturing && Settings::getBool("video.frameRateCap", true) ?
                 Settings::getUInt32("video.maxFrameRate",
-                                    game::layer::defaultFrameRate) :
+                                    game::layer::menu::defaultFrameRate) :
                 0,
     };
 

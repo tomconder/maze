@@ -1,9 +1,9 @@
-#include "layer/audiorows.hpp"
+#include "layer/menu/audiorows.hpp"
 
 #include "ui/menulayout.hpp"
 #include "ui/rowlayout.hpp"
 
-namespace game::layer {
+namespace game::layer::menu {
 
 void layoutAudioRows(const ui::MenuLayout& layout, const ui::RowText& text) {
     for (size_t row = 0; row < audioRowCount; row++) {
@@ -11,4 +11,4 @@ void layoutAudioRows(const ui::MenuLayout& layout, const ui::RowText& text) {
     }
 }
 
-}  // namespace game::layer
+}  // namespace game::layer::menu

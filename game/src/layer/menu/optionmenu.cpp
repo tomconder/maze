@@ -1,4 +1,4 @@
-#include "layer/optionlayer.hpp"
+#include "layer/menu/optionmenu.hpp"
 
 #include <algorithm>
 #include <array>
@@ -23,7 +23,7 @@
 #include "input/gameaction.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "thread/mazeframe.hpp"
+#include "thread/mazerenderframe.hpp"
 #include "ui/button.hpp"
 #include "ui/checkbox.hpp"
 #include "ui/keyhints.hpp"
@@ -61,16 +61,16 @@ constexpr glm::vec3 arrowDisabledColor = { 0.4F, 0.4F, 0.4F };
 constexpr glm::vec3 headingColor       = { 0.6F, 0.6F, 0.6F };
 
 // The slider holds 0 to 1; the frame rate is that across the range.
-constexpr float frameRateSpan =
-    static_cast<float>(game::layer::maxFrameRate - game::layer::minFrameRate);
+constexpr float frameRateSpan = static_cast<float>(
+    game::layer::menu::maxFrameRate - game::layer::menu::minFrameRate);
 
 // One key press or arrow click moves the frame rate slider 5 frames a second.
 constexpr float frameRateSliderStep = 5.F / frameRateSpan;
 
 float frameRateToSlider(const uint32_t fps) {
-    const auto clamped =
-        std::clamp(fps, game::layer::minFrameRate, game::layer::maxFrameRate);
-    return static_cast<float>(clamped - game::layer::minFrameRate) /
+    const auto clamped = std::clamp(fps, game::layer::menu::minFrameRate,
+                                    game::layer::menu::maxFrameRate);
+    return static_cast<float>(clamped - game::layer::menu::minFrameRate) /
            frameRateSpan;
 }
 
@@ -128,21 +128,21 @@ size_t findAspectRatioIndex(const uint32_t width, const uint32_t height) {
                0;
 }
 
-static_assert(game::layer::displayModeLabels.size() ==
+static_assert(game::layer::menu::displayModeLabels.size() ==
               static_cast<size_t>(sponge::core::DisplayMode::Count));
 
 // The display mode a change replaced, until the player accepts it.
 std::optional<sponge::core::DisplayMode> previousDisplayMode;
 
-using game::layer::OptionMenuItem;
-using game::layer::optionRows;
+using game::layer::menu::OptionMenuItem;
+using game::layer::menu::optionRows;
 
-constexpr size_t rowCount = game::layer::optionRowCount;
+constexpr size_t rowCount = game::layer::menu::optionRowCount;
 
 // A heading is a label only: it is never selected, hovered or clicked.
 constexpr bool isHeading(const OptionMenuItem item) {
-    return game::layer::optionRows[static_cast<size_t>(item)].kind ==
-           game::layer::OptionRowKind::Heading;
+    return game::layer::menu::optionRows[static_cast<size_t>(item)].kind ==
+           game::layer::menu::OptionRowKind::Heading;
 }
 
 std::optional<size_t> currentDisplayModeIndex;
@@ -155,8 +155,8 @@ constexpr std::array aaModes = {
     game::thread::AntiAliasing::Fxaa,
     game::thread::AntiAliasing::Taa,
 };
-static_assert(aaModes.size() == game::layer::aaModeCount);
-static_assert(game::layer::shadowQualityCount ==
+static_assert(aaModes.size() == game::layer::menu::aaModeCount);
+static_assert(game::layer::menu::shadowQualityCount ==
               static_cast<size_t>(game::layer::ShadowQuality::Count));
 
 // The applied index the dot strip lights for the cycling rows.
@@ -177,23 +177,23 @@ std::optional<size_t> appliedIndexFor(const OptionMenuItem item) {
     }
 }
 
-game::layer::ScrollMenuStyle optionStyle() {
+game::layer::menu::ScrollMenuStyle optionStyle() {
     return {
         .name     = "options",
         .tab      = game::ui::OptionTab::Display,
         .rowCount = rowCount,
-        .keyHints = game::layer::adjustKeyHints,
+        .keyHints = game::layer::menu::adjustKeyHints,
         .firstRow = static_cast<size_t>(OptionMenuItem::DisplayMode),
     };
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
-OptionLayer::OptionLayer() : ScrollMenuLayer(optionStyle()) {}
+OptionMenu::OptionMenu() : ScrollMenu(optionStyle()) {}
 
-void OptionLayer::onAttach() {
-    ScrollMenuLayer::onAttach();
+void OptionMenu::onAttach() {
+    ScrollMenu::onAttach();
 
     availableResolutions =
         sponge::platform::glfw::core::Application::getAvailableResolutions();
@@ -288,29 +288,29 @@ void OptionLayer::onAttach() {
     recalculateLayout();
 }
 
-bool OptionLayer::takesInput() const {
+bool OptionMenu::takesInput() const {
     // the prompt over this screen takes the keys while it is open
-    return !Maze::get().getConfirmLayer()->isActive();
+    return !Maze::get().getConfirmMenu()->isActive();
 }
 
-bool OptionLayer::isSelectable(const size_t row) const {
+bool OptionMenu::isSelectable(const size_t row) const {
     const auto item = static_cast<OptionMenuItem>(row);
     // The slider is a label until the cap is on.
     return !isHeading(item) &&
            (item != OptionMenuItem::MaxFrameRate || pendingFrameRateCap);
 }
 
-void OptionLayer::onOpened() {
+void OptionMenu::onOpened() {
     resetSelectionToCurrentState();
 }
 
-void OptionLayer::onClosed() {
+void OptionMenu::onClosed() {
     resetSelectionToCurrentState();
 }
 
-void OptionLayer::renderRowLabel(const size_t row, const float y,
-                                 const std::string_view label,
-                                 const glm::vec3&       color) const {
+void OptionMenu::renderRowLabel(const size_t row, const float y,
+                                const std::string_view label,
+                                const glm::vec3&       color) const {
     const auto& labelFont = menuFont();
     const auto  rect      = ui::partRect(rowNode(row), ui::labelPart, y);
     labelFont->beginPass(menuFontSize());
@@ -318,7 +318,7 @@ void OptionLayer::renderRowLabel(const size_t row, const float y,
     labelFont->endPass();
 }
 
-void OptionLayer::renderRow(const size_t row, const float y) {
+void OptionMenu::renderRow(const size_t row, const float y) {
     const auto item  = optionRows[row].item;
     const auto label = optionRows[row].label;
     if (isHeading(item)) {
@@ -334,8 +334,8 @@ void OptionLayer::renderRow(const size_t row, const float y) {
     }
 }
 
-void OptionLayer::onRowKeys(const size_t                        row,
-                            const sponge::input::InputSnapshot& input) {
+void OptionMenu::onRowKeys(const size_t                        row,
+                           const sponge::input::InputSnapshot& input) {
     using sponge::input::GameAction;
     const auto item = static_cast<OptionMenuItem>(row);
     if (item == OptionMenuItem::MaxFrameRate) {
@@ -359,12 +359,12 @@ void OptionLayer::onRowKeys(const size_t                        row,
     }
 }
 
-bool OptionLayer::onConfirm(const size_t row) {
+bool OptionMenu::onConfirm(const size_t row) {
     togglePending(static_cast<OptionMenuItem>(row));
     return true;
 }
 
-bool OptionLayer::onRowPressed(const size_t row, const glm::vec2& mouse) {
+bool OptionMenu::onRowPressed(const size_t row, const glm::vec2& mouse) {
     const auto y    = std::get<1>(rowRect(row));
     const auto item = static_cast<OptionMenuItem>(row);
     if (item == OptionMenuItem::MaxFrameRate) {
@@ -393,24 +393,24 @@ bool OptionLayer::onRowPressed(const size_t row, const glm::vec2& mouse) {
     return false;
 }
 
-void OptionLayer::onRowDrag(const size_t /*row*/, const glm::vec2& mouse) {
+void OptionMenu::onRowDrag(const size_t /*row*/, const glm::vec2& mouse) {
     frameRateSlider->setValue(frameRateSlider->valueAtX(mouse.x));
     applyFrameRate(false);
 }
 
-void OptionLayer::onRowReleased(const size_t /*row*/) {
+void OptionMenu::onRowReleased(const size_t /*row*/) {
     applyFrameRate(true);
 }
 
-void OptionLayer::layoutRows(const ui::MenuLayout& menuLayout,
-                             const ui::RowText&    text) {
+void OptionMenu::layoutRows(const ui::MenuLayout& menuLayout,
+                            const ui::RowText&    text) {
     layoutOptionRows(menuLayout, text,
                      { .aspectLabels     = aspectLabels,
                        .resolutionLabels = resolutionLabels,
                        .resolutionDots   = filteredResolutions.size() });
 }
 
-void OptionLayer::onFontSizeChanged() {
+void OptionMenu::onFontSizeChanged() {
     for (size_t row = 0; row < optionRows.size(); row++) {
         if (auto* const list = listFor(optionRows[row].item); list != nullptr) {
             list->setFontSize(menuFontSize());
@@ -419,7 +419,7 @@ void OptionLayer::onFontSizeChanged() {
     frameRateSlider->setFontSize(menuFontSize());
 }
 
-void OptionLayer::onResized(const uint32_t width, const uint32_t height) {
+void OptionMenu::onResized(const uint32_t width, const uint32_t height) {
     // A mode change lands here, so the rows follow the window. The OS can
     // clamp a window to the desktop work area; that size is in no list, and
     // following it would drop the row to the first 4:3 entry.
@@ -436,7 +436,7 @@ void OptionLayer::onResized(const uint32_t width, const uint32_t height) {
     }
 }
 
-ui::SelectList* OptionLayer::listFor(const OptionMenuItem item) const {
+ui::SelectList* OptionMenu::listFor(const OptionMenuItem item) const {
     switch (item) {
         case OptionMenuItem::AspectRatio:
             return aspectRatioList.get();
@@ -453,7 +453,7 @@ ui::SelectList* OptionLayer::listFor(const OptionMenuItem item) const {
     }
 }
 
-ui::Checkbox* OptionLayer::checkboxFor(const OptionMenuItem item) const {
+ui::Checkbox* OptionMenu::checkboxFor(const OptionMenuItem item) const {
     switch (item) {
         case OptionMenuItem::VerticalSync:
             return verticalSyncCheckbox.get();
@@ -470,7 +470,7 @@ ui::Checkbox* OptionLayer::checkboxFor(const OptionMenuItem item) const {
     }
 }
 
-bool* OptionLayer::pendingFor(const OptionMenuItem item) {
+bool* OptionMenu::pendingFor(const OptionMenuItem item) {
     switch (item) {
         case OptionMenuItem::VerticalSync:
             return &pendingVsync;
@@ -488,7 +488,7 @@ bool* OptionLayer::pendingFor(const OptionMenuItem item) {
 }
 
 // delta < 0 steps back, otherwise forward. No-op on non-cycling rows.
-void OptionLayer::cycleList(const OptionMenuItem item, const int delta) {
+void OptionMenu::cycleList(const OptionMenuItem item, const int delta) {
     auto* const list = listFor(item);
     if (list == nullptr ||
         (item == OptionMenuItem::Resolution && filteredResolutions.empty())) {
@@ -541,7 +541,7 @@ void OptionLayer::cycleList(const OptionMenuItem item, const int delta) {
     updateChangeStatus();
 }
 
-void OptionLayer::togglePending(const OptionMenuItem item) {
+void OptionMenu::togglePending(const OptionMenuItem item) {
     auto* const pending = pendingFor(item);
     if (pending == nullptr) {
         return;
@@ -582,12 +582,12 @@ void OptionLayer::togglePending(const OptionMenuItem item) {
     updateChangeStatus();
 }
 
-uint32_t OptionLayer::frameRate() const {
+uint32_t OptionMenu::frameRate() const {
     return minFrameRate + static_cast<uint32_t>(std::lround(
                               frameRateSlider->getValue() * frameRateSpan));
 }
 
-void OptionLayer::applyFrameRate(const bool save) {
+void OptionMenu::applyFrameRate(const bool save) {
     const auto fps = frameRate();
     frameRateSlider->setValueText(std::to_string(fps));
     if (pendingFrameRateCap) {
@@ -599,11 +599,11 @@ void OptionLayer::applyFrameRate(const bool save) {
     }
 }
 
-void OptionLayer::syncResolutionDots() {
+void OptionMenu::syncResolutionDots() {
     recalculateLayout();
 }
 
-void OptionLayer::filterResolutions() {
+void OptionMenu::filterResolutions() {
     if (validAspectRatioFilters.empty()) {
         filteredResolutions.clear();
         resolutionList->setItems({});
@@ -653,12 +653,12 @@ void OptionLayer::filterResolutions() {
     updateChangeStatus();
 }
 
-void OptionLayer::applyDisplayMode() {
+void OptionMenu::applyDisplayMode() {
     previousDisplayMode = Maze::get().getDisplayMode();
     Maze::get().setDisplayMode(
         static_cast<sponge::core::DisplayMode>(pendingDisplayModeIndex));
     clearHoveredItems();
-    Maze::get().getConfirmLayer()->show(
+    Maze::get().getConfirmMenu()->show(
         displayChangeTitle, displayChangeMessage,
         [this](const ui::ConfirmResult result) {
             resolveDisplayChange(result);
@@ -667,7 +667,7 @@ void OptionLayer::applyDisplayMode() {
 }
 
 // A size cannot lock the player out, so it applies and saves with no prompt.
-void OptionLayer::applyResolution() {
+void OptionMenu::applyResolution() {
     const auto& res = filteredResolutions[resolutionList->getSelectedIndex()];
     Maze::get().setResolution(res.width, res.height);
     sponge::core::Settings::set("video.width", res.width);
@@ -675,7 +675,7 @@ void OptionLayer::applyResolution() {
     sponge::core::Settings::save();
 }
 
-void OptionLayer::resolveDisplayChange(const ui::ConfirmResult result) {
+void OptionMenu::resolveDisplayChange(const ui::ConfirmResult result) {
     if (result == ui::ConfirmResult::Pending) {
         return;
     }
@@ -692,7 +692,7 @@ void OptionLayer::resolveDisplayChange(const ui::ConfirmResult result) {
     resetSelectionToCurrentState();
 }
 
-void OptionLayer::syncPendingCheckboxState() {
+void OptionMenu::syncPendingCheckboxState() {
     pendingDisplayModeIndex = static_cast<int>(Maze::get().getDisplayMode());
     if (displayModeList) {
         displayModeList->setSelectedIndex(
@@ -728,7 +728,7 @@ void OptionLayer::syncPendingCheckboxState() {
     }
 }
 
-void OptionLayer::updateChangeStatus() {
+void OptionMenu::updateChangeStatus() {
     currentDisplayModeIndex = static_cast<size_t>(Maze::get().getDisplayMode());
 
     // A borderless window has the desktop size, so the size rows are locked.
@@ -775,7 +775,7 @@ void OptionLayer::updateChangeStatus() {
             std::nullopt;
 }
 
-void OptionLayer::resetSelectionToCurrentState() {
+void OptionMenu::resetSelectionToCurrentState() {
     syncPendingCheckboxState();
 
     const auto window        = Maze::get().getWindow();
@@ -787,4 +787,4 @@ void OptionLayer::resetSelectionToCurrentState() {
 
     filterResolutions();
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

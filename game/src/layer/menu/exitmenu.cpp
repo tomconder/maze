@@ -1,4 +1,4 @@
-#include "layer/exitlayer.hpp"
+#include "layer/menu/exitmenu.hpp"
 
 #include "maze.hpp"
 #include "ui/keyhints.hpp"
@@ -10,12 +10,12 @@
 #include <string_view>
 
 namespace {
-game::layer::ButtonMenuStyle exitStyle() {
+game::layer::menu::ButtonMenuStyle exitStyle() {
     return {
         .name            = "exit",
-        .labels          = game::layer::exitMenuLabels,
-        .keyHints        = game::layer::exitKeyHints,
-        .layout          = game::layer::exitMenuLayout,
+        .labels          = game::layer::menu::exitMenuLabels,
+        .keyHints        = game::layer::menu::exitKeyHints,
+        .layout          = game::layer::menu::exitMenuLayout,
         .buttonColor     = { 0.05F, 0.05F, 0.05F, 1.F },
         .selectedColor   = { 0.84F, 0.04F, 0.04F, 0.07F },
         .backgroundColor = std::nullopt,
@@ -24,16 +24,16 @@ game::layer::ButtonMenuStyle exitStyle() {
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
-ExitLayer::ExitLayer() : ButtonMenuLayer(exitStyle()) {}
+ExitMenu::ExitMenu() : ButtonMenu(exitStyle()) {}
 
-bool ExitLayer::onBack() {
+bool ExitMenu::onBack() {
     activate(static_cast<size_t>(ExitMenuItem::Continue));
     return true;
 }
 
-void ExitLayer::onSelect(const size_t item) {
+void ExitMenu::onSelect(const size_t item) {
     switch (static_cast<ExitMenuItem>(item)) {
         case ExitMenuItem::Continue:
             clearHoveredItems();
@@ -41,11 +41,11 @@ void ExitLayer::onSelect(const size_t item) {
             break;
         case ExitMenuItem::Options:
             clearHoveredItems();
-            Maze::get().getOptionLayer()->setActive(true);
+            Maze::get().getOptionMenu()->setActive(true);
             break;
         case ExitMenuItem::ReturnToMenu:
             clearHoveredItems();
-            Maze::get().getIntroLayer()->setActive(true);
+            Maze::get().getIntroMenu()->setActive(true);
             Maze::get().getMazeLayer()->setActive(false);
             setActive(false);
             break;
@@ -57,10 +57,10 @@ void ExitLayer::onSelect(const size_t item) {
     }
 }
 
-void ExitLayer::resumeGame() {
+void ExitMenu::resumeGame() {
     setActive(false);
     if (Maze::get().getMazeLayer()->isImguiActive()) {
         Maze::get().getImGuiLayer()->setActive(true);
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

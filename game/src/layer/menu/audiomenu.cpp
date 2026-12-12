@@ -1,4 +1,4 @@
-#include "layer/audiolayer.hpp"
+#include "layer/menu/audiomenu.hpp"
 
 #include <array>
 #include <cmath>
@@ -19,9 +19,9 @@ constexpr glm::vec3 arrowDisabledColor = { 0.4F, 0.4F, 0.4F };
 
 constexpr float volumeStep = 0.05F;
 
-using game::layer::AudioMenuItem;
+using game::layer::menu::AudioMenuItem;
 
-constexpr size_t rowCount = game::layer::audioRowCount;
+constexpr size_t rowCount = game::layer::menu::audioRowCount;
 
 constexpr std::array<const char*, rowCount> volumeKeys = {
     "audio.masterVolume",
@@ -29,22 +29,22 @@ constexpr std::array<const char*, rowCount> volumeKeys = {
     "audio.musicVolume",
 };
 
-game::layer::ScrollMenuStyle audioStyle() {
+game::layer::menu::ScrollMenuStyle audioStyle() {
     return {
         .name     = "audio",
         .tab      = game::ui::OptionTab::Audio,
         .rowCount = rowCount,
-        .keyHints = game::layer::adjustKeyHints,
+        .keyHints = game::layer::menu::adjustKeyHints,
     };
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
-AudioLayer::AudioLayer() : ScrollMenuLayer(audioStyle()) {}
+AudioMenu::AudioMenu() : ScrollMenu(audioStyle()) {}
 
-void AudioLayer::onAttach() {
-    ScrollMenuLayer::onAttach();
+void AudioMenu::onAttach() {
+    ScrollMenu::onAttach();
 
     const ui::SliderCreateInfo sliderCreateInfo{
         .font               = menuFont(),
@@ -63,7 +63,7 @@ void AudioLayer::onAttach() {
     recalculateLayout();
 }
 
-void AudioLayer::applyVolume(const AudioMenuItem item, const bool save) const {
+void AudioMenu::applyVolume(const AudioMenuItem item, const bool save) const {
     using sponge::core::Settings;
     using sponge::platform::audio::Audio;
 
@@ -92,12 +92,12 @@ void AudioLayer::applyVolume(const AudioMenuItem item, const bool save) const {
     }
 }
 
-void AudioLayer::renderRow(const size_t row, const float y) {
+void AudioMenu::renderRow(const size_t row, const float y) {
     sliders[row]->onUpdate(y, volumeLabels[row]);
 }
 
-void AudioLayer::onRowKeys(const size_t                        row,
-                           const sponge::input::InputSnapshot& input) {
+void AudioMenu::onRowKeys(const size_t                        row,
+                          const sponge::input::InputSnapshot& input) {
     using sponge::input::GameAction;
     const auto item = static_cast<AudioMenuItem>(row);
 
@@ -115,7 +115,7 @@ void AudioLayer::onRowKeys(const size_t                        row,
     }
 }
 
-bool AudioLayer::onRowPressed(const size_t row, const glm::vec2& mouse) {
+bool AudioMenu::onRowPressed(const size_t row, const glm::vec2& mouse) {
     const auto item   = static_cast<AudioMenuItem>(row);
     auto&      slider = *sliders[row];
 
@@ -132,24 +132,24 @@ bool AudioLayer::onRowPressed(const size_t row, const glm::vec2& mouse) {
     return false;
 }
 
-void AudioLayer::onRowDrag(const size_t row, const glm::vec2& mouse) {
+void AudioMenu::onRowDrag(const size_t row, const glm::vec2& mouse) {
     auto& slider = *sliders[row];
     slider.setValue(slider.valueAtX(mouse.x));
     applyVolume(static_cast<AudioMenuItem>(row), false);
 }
 
-void AudioLayer::onRowReleased(const size_t row) {
+void AudioMenu::onRowReleased(const size_t row) {
     applyVolume(static_cast<AudioMenuItem>(row), true);
 }
 
-void AudioLayer::layoutRows(const ui::MenuLayout& menuLayout,
-                            const ui::RowText&    text) {
+void AudioMenu::layoutRows(const ui::MenuLayout& menuLayout,
+                           const ui::RowText&    text) {
     layoutAudioRows(menuLayout, text);
 }
 
-void AudioLayer::onFontSizeChanged() {
+void AudioMenu::onFontSizeChanged() {
     for (const auto& slider : sliders) {
         slider->setFontSize(menuFontSize());
     }
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

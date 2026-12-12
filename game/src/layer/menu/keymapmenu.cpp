@@ -1,4 +1,4 @@
-#include "layer/keymaplayer.hpp"
+#include "layer/menu/keymapmenu.hpp"
 
 #include <array>
 #include <cstddef>
@@ -19,18 +19,18 @@ constexpr std::string_view captureMessage = "Press a key";
 constexpr glm::vec3 textColor    = { 1.F, 1.F, 1.F };
 constexpr glm::vec3 captureColor = { 1.F, 0.84F, 0.2F };
 
-using game::layer::bindingRows;
+using game::layer::menu::bindingRows;
 
-constexpr size_t rowCount = game::layer::keyMapRowCount;
+constexpr size_t rowCount = game::layer::menu::keyMapRowCount;
 
 constexpr size_t resetHint = 3;  // Reset to Defaults in keyMapKeyHints
 
-game::layer::ScrollMenuStyle keyMapStyle() {
+game::layer::menu::ScrollMenuStyle keyMapStyle() {
     return {
         .name       = "keymap",
         .tab        = game::ui::OptionTab::Keyboard,
         .rowCount   = rowCount,
-        .keyHints   = game::layer::keyMapKeyHints,
+        .keyHints   = game::layer::menu::keyMapKeyHints,
         .actionHint = resetHint,
     };
 }
@@ -40,34 +40,34 @@ sponge::platform::glfw::core::InputManager& inputManager() {
 }
 }  // namespace
 
-namespace game::layer {
+namespace game::layer::menu {
 
-KeyMapLayer::KeyMapLayer() : ScrollMenuLayer(keyMapStyle()) {}
+KeyMapMenu::KeyMapMenu() : ScrollMenu(keyMapStyle()) {}
 
-void KeyMapLayer::onAttach() {
-    ScrollMenuLayer::onAttach();
+void KeyMapMenu::onAttach() {
+    ScrollMenu::onAttach();
     recalculateLayout();
 }
 
-void KeyMapLayer::layoutRows(const ui::MenuLayout& menuLayout,
-                             const ui::RowText&    text) {
+void KeyMapMenu::layoutRows(const ui::MenuLayout& menuLayout,
+                            const ui::RowText&    text) {
     layoutKeyMapRows(menuLayout, text);
 }
 
-bool KeyMapLayer::onUpdate(const double elapsedTime) {
+bool KeyMapMenu::onUpdate(const double elapsedTime) {
     // The capture frame reports no actions at all, so nothing in the base fires
     // on the key being bound.
     if (rebindingRow && !inputManager().isRebinding()) {
         rebindingRow.reset();
     }
-    return ScrollMenuLayer::onUpdate(elapsedTime);
+    return ScrollMenu::onUpdate(elapsedTime);
 }
 
-bool KeyMapLayer::takesInput() const {
-    return !rebindingRow && !Maze::get().getConfirmLayer()->isActive();
+bool KeyMapMenu::takesInput() const {
+    return !rebindingRow && !Maze::get().getConfirmMenu()->isActive();
 }
 
-void KeyMapLayer::renderRow(const size_t row, const float y) {
+void KeyMapMenu::renderRow(const size_t row, const float y) {
     const auto& labelFont = menuFont();
     const auto  labelSize = menuFontSize();
 
@@ -90,8 +90,8 @@ void KeyMapLayer::renderRow(const size_t row, const float y) {
     labelFont->endPass();
 }
 
-void KeyMapLayer::onRowKeys(const size_t /*row*/,
-                            const sponge::input::InputSnapshot& input) {
+void KeyMapMenu::onRowKeys(const size_t /*row*/,
+                           const sponge::input::InputSnapshot& input) {
     using sponge::input::GameAction;
     if (input.isActive(GameAction::MenuReset)) {
         inputManager().consumeActive(GameAction::MenuReset);
@@ -99,28 +99,28 @@ void KeyMapLayer::onRowKeys(const size_t /*row*/,
     }
 }
 
-bool KeyMapLayer::onConfirm(const size_t row) {
+bool KeyMapMenu::onConfirm(const size_t row) {
     startRebind(row);
     return true;
 }
 
-void KeyMapLayer::onActionHint() {
+void KeyMapMenu::onActionHint() {
     askReset();
 }
 
-bool KeyMapLayer::onRowPressed(const size_t row, const glm::vec2& /*mouse*/) {
+bool KeyMapMenu::onRowPressed(const size_t row, const glm::vec2& /*mouse*/) {
     startRebind(row);
     return false;
 }
 
-void KeyMapLayer::startRebind(const size_t row) {
+void KeyMapMenu::startRebind(const size_t row) {
     rebindingRow = row;
     inputManager().requestRebind(bindingRows[row].action);
 }
 
-void KeyMapLayer::askReset() {
+void KeyMapMenu::askReset() {
     clearHoveredItems();
-    Maze::get().getConfirmLayer()->show(
+    Maze::get().getConfirmMenu()->show(
         resetBindingsTitle, resetBindingsMessage,
         [](const ui::ConfirmResult result) {
             if (result == ui::ConfirmResult::Accepted) {
@@ -129,4 +129,4 @@ void KeyMapLayer::askReset() {
         },
         0.F, false);
 }
-}  // namespace game::layer
+}  // namespace game::layer::menu

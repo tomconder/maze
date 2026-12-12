@@ -22,7 +22,7 @@
 #include <string_view>
 #include <vector>
 
-namespace game::layer {
+namespace game::layer::menu {
 
 // What differs between two menus built from a column of buttons.
 struct ButtonMenuStyle {
@@ -40,7 +40,7 @@ struct ButtonMenuStyle {
 
 // A menu of left-aligned buttons with keyboard, gamepad and mouse selection.
 // A subclass gives the style and acts on a chosen item.
-class ButtonMenuLayer : public sponge::layer::Layer {
+class ButtonMenu : public sponge::layer::Layer {
 public:
     void onAttach() override;
 
@@ -55,7 +55,7 @@ public:
     }
 
 protected:
-    explicit ButtonMenuLayer(ButtonMenuStyle menuStyle);
+    explicit ButtonMenu(ButtonMenuStyle menuStyle);
 
     // Runs when an item is chosen by Enter, the gamepad or a click.
     virtual void onSelect(size_t item) = 0;
@@ -96,4 +96,4 @@ private:
 
     bool onWindowResize(const sponge::event::WindowResizeEvent& event);
 };
-}  // namespace game::layer
+}  // namespace game::layer::menu

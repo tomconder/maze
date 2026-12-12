@@ -10,7 +10,7 @@
 #include "ui/menulayout.hpp"
 #include "ui/rowlayout.hpp"
 
-namespace game::layer {
+namespace game::layer::menu {
 
 // The Maximum Frame Rate slider runs over this range, in frames a second.
 inline constexpr uint32_t minFrameRate     = 30;
@@ -118,4 +118,4 @@ struct OptionRowData {
 void layoutOptionRows(const ui::MenuLayout& layout, const ui::RowText& text,
                       const OptionRowData& data);
 
-}  // namespace game::layer
+}  // namespace game::layer::menu
