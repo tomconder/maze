@@ -179,9 +179,9 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         mesh.roughnessFactor          = entry.roughnessFactor;
         mesh.clearcoatFactor          = entry.clearcoatFactor;
         mesh.clearcoatRoughnessFactor = entry.clearcoatRoughnessFactor;
-        // A value past Blend is a corrupt file; draw it as opaque.
+        // A value past Mask is a corrupt file; draw it as opaque.
         mesh.alphaMode =
-            entry.alphaMode <= static_cast<uint32_t>(AlphaMode::Blend) ?
+            entry.alphaMode <= static_cast<uint32_t>(AlphaMode::Mask) ?
                 static_cast<AlphaMode>(entry.alphaMode) :
                 AlphaMode::Opaque;
         mesh.alphaCutoff = entry.alphaCutoff;

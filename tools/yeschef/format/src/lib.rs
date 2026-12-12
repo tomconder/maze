@@ -122,7 +122,7 @@ pub struct MeshEntry {
     pub roughness_factor: f32,
     pub clearcoat_factor: f32,
     pub clearcoat_roughness_factor: f32,
-    /// 0 opaque, 1 mask, 2 blend.
+    /// 0 opaque, 1 mask.
     pub alpha_mode: u32,
     /// glTF MASK cutoff, else 0.
     pub alpha_cutoff: f32,

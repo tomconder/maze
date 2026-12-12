@@ -1158,7 +1158,7 @@ size_t
         shader->setFloat3("emissive", frame.objectEmissives[i]);
 
         drawn += frame.objectModels[i]->render(
-            shader, frame.objectMeshVisible[i], AlphaPass::Solid,
+            shader, frame.objectMeshVisible[i], AlphaPass::All,
             frame.cameraCut.meshes[i], frame.cameraCut.ranges);
     }
     occlusionVisibleCount.store(occlusionVisible, std::memory_order_relaxed);
