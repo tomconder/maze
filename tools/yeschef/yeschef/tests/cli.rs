@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::time::{Duration, SystemTime};
 use yeschef_format::font::Tables;
 use yeschef_format::ktx2;
 
@@ -66,6 +67,15 @@ fn a_saved_atlas_is_baked_until_the_layout_changes() {
             "fonts:\n  - source: inter.ttf\n    output: inter.spnga\n    sizes: {sizes}\n{atlas}"
         );
         fs::write(&manifest, text).unwrap();
+        // A file time ticks about every 15 ms on Windows. A manifest written in
+        // the same tick as the last output would look older than it, and the
+        // asset would be skipped as up to date.
+        fs::File::options()
+            .write(true)
+            .open(&manifest)
+            .unwrap()
+            .set_modified(SystemTime::now() + Duration::from_secs(5))
+            .unwrap();
         let mut args = vec!["--manifest", path(&manifest), path(&out)];
         args.extend(flags);
         yeschef(&args)
