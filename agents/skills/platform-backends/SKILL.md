@@ -99,8 +99,11 @@ than calling GLFW/OpenGL/OS APIs directly.
   `PointLightGPU` and the light buffer do not change; lights past `maxLights`
   are not shadowed, and so is the point light transmission term. The cubes
   are on unit 13 of `pbr.slang`. A cube is drawn again only when its light
-  moves or the range changes, and it draws every mesh at LOD0, so it does
-  not depend on the camera. That holds only while shadow casters are static.
+  moves or the range changes, and it draws the meshes inside each face's
+  frustum at LOD0, so it does not depend on the camera. A face is culled with
+  the static per-mesh bounds in `MazeRenderFrame::objectMeshWorldBounds`; a
+  mesh outside the frustum cannot shadow that face. That holds only while
+  shadow casters are static.
   The faces use `ReflectionProbe::faceView()`, and the draw runs with
   `GL_BLEND` off and clears with `glClearNamedFramebufferfv`, like the
   cascades. The probe capture and the planar mirror draw with no point lights,
@@ -134,7 +137,7 @@ than calling GLFW/OpenGL/OS APIs directly.
 * `ShadowMap::fitLightSpace()` is static and touches no GL state: the update
   thread calls it while the render thread may be replacing the `ShadowMap`.
   The shadow pass has no object-level occlusion query: only per-mesh frustum
-  culling per cascade.
+  culling, per cascade and per point light cube face.
 * The pipeline is: the reflection probe capture (first frame only, after the
   shadow map), depth prepass, then the mirrored scene render for the
   planar mirror (if any), then opaque scene to a linear HDR `SceneTarget`,
