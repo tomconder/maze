@@ -216,6 +216,12 @@ public:
 #endif
 
 private:
+    // The three steps of finishLoading() that need no GL and no thread: the
+    // per-mesh and per-object world bounds and the world-space clusters, and
+    // the static data both snapshot slots start with.
+    void computeWorldBounds();
+    void seedRenderFrames();
+
     // Loaded in the constructor, before any other member reads it.
     const scene::Scene sceneDesc;
 
