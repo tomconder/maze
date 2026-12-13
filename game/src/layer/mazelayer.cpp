@@ -154,27 +154,7 @@ std::vector<ModelCreateInfo> MazeLayer::getModelLoadRequests() const {
     return requests;
 }
 
-void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
-    for (const auto& object : sceneDesc.objects) {
-        // model matrix never changes after this point
-        objectModelMatrices.push_back(glm::scale(
-            glm::rotate(glm::translate(glm::mat4(1.0f), object.translation),
-                        object.rotation.angle, object.rotation.axis),
-            object.scale));
-        objectEmissives.push_back(object.emissive);
-        objectReflectivity.push_back(object.reflective);
-        if (object.planar) {
-            if (planarObject) {
-                SPONGE_WARN("Scene object '{}' is a second planar mirror, it "
-                            "uses SSR",
-                            object.name);
-            } else {
-                planarObject = objectReflectivity.size() - 1;
-            }
-        }
-    }
-    objectModels = std::move(builtModels);
-
+void MazeLayer::computeWorldBounds() {
     objectMeshWorldBounds.reserve(objectModels.size());
     for (size_t i = 0; i < objectModels.size(); i++) {
         const auto& model       = objectModels[i];
@@ -222,6 +202,67 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
         sceneBounds.min = glm::min(sceneBounds.min, box.min);
         sceneBounds.max = glm::max(sceneBounds.max, box.max);
     }
+}
+
+void MazeLayer::seedRenderFrames() {
+    const auto sharedMeshBounds =
+        std::make_shared<const std::vector<std::vector<sponge::scene::AABB>>>(
+            objectMeshWorldBounds);
+
+    // Static after this: bake into both snapshot slots once, not per frame.
+    // prevObjectModelMatrices is the same data because nothing animates; if a
+    // model matrix ever becomes per-frame, captureRenderFrame() must write
+    // BOTH arrays — current from this frame, previous from the last — or
+    // TAA measures motion between a live matrix and a stale one.
+    for (auto& frame : renderFrames) {
+        frame.objectModelMatrices     = objectModelMatrices;
+        frame.prevObjectModelMatrices = objectModelMatrices;
+        frame.objectEmissives         = objectEmissives;
+        frame.objectReflectivity      = objectReflectivity;
+        frame.objectModels            = objectModels;
+        frame.objectMeshWorldBounds   = sharedMeshBounds;
+
+        // All visible until the first captureRenderFrame() runs its cull.
+        frame.objectMeshVisible.resize(objectMeshWorldBounds.size());
+        for (auto& masks : frame.objectMeshVisibleLight) {
+            masks.resize(objectMeshWorldBounds.size());
+        }
+        // Zero slices: LOD0 until the first cull makes a cut.
+        frame.cameraCut.meshes.resize(objectMeshWorldBounds.size());
+        for (size_t i = 0; i < objectMeshWorldBounds.size(); i++) {
+            frame.cameraCut.meshes[i].assign(objectMeshWorldBounds[i].size(),
+                                             {});
+            frame.objectMeshVisible[i].assign(objectMeshWorldBounds[i].size(),
+                                              1);
+            for (auto& masks : frame.objectMeshVisibleLight) {
+                masks[i].assign(objectMeshWorldBounds[i].size(), 1);
+            }
+        }
+    }
+}
+
+void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
+    for (const auto& object : sceneDesc.objects) {
+        // model matrix never changes after this point
+        objectModelMatrices.push_back(glm::scale(
+            glm::rotate(glm::translate(glm::mat4(1.0f), object.translation),
+                        object.rotation.angle, object.rotation.axis),
+            object.scale));
+        objectEmissives.push_back(object.emissive);
+        objectReflectivity.push_back(object.reflective);
+        if (object.planar) {
+            if (planarObject) {
+                SPONGE_WARN("Scene object '{}' is a second planar mirror, it "
+                            "uses SSR",
+                            object.name);
+            } else {
+                planarObject = objectReflectivity.size() - 1;
+            }
+        }
+    }
+    objectModels = std::move(builtModels);
+
+    computeWorldBounds();
 
     const auto width  = Maze::get().getWindow()->getWidth();
     const auto height = Maze::get().getWindow()->getHeight();
@@ -297,40 +338,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     setNumLights(live.numLights);
 
-    const auto sharedMeshBounds =
-        std::make_shared<const std::vector<std::vector<sponge::scene::AABB>>>(
-            objectMeshWorldBounds);
-
-    // Static after this: bake into both snapshot slots once, not per frame.
-    // prevObjectModelMatrices is the same data because nothing animates; if a
-    // model matrix ever becomes per-frame, captureRenderFrame() must write
-    // BOTH arrays — current from this frame, previous from the last — or
-    // TAA measures motion between a live matrix and a stale one.
-    for (auto& frame : renderFrames) {
-        frame.objectModelMatrices     = objectModelMatrices;
-        frame.prevObjectModelMatrices = objectModelMatrices;
-        frame.objectEmissives         = objectEmissives;
-        frame.objectReflectivity      = objectReflectivity;
-        frame.objectModels            = objectModels;
-        frame.objectMeshWorldBounds   = sharedMeshBounds;
-
-        // All visible until the first captureRenderFrame() runs its cull.
-        frame.objectMeshVisible.resize(objectMeshWorldBounds.size());
-        for (auto& masks : frame.objectMeshVisibleLight) {
-            masks.resize(objectMeshWorldBounds.size());
-        }
-        // Zero slices: LOD0 until the first cull makes a cut.
-        frame.cameraCut.meshes.resize(objectMeshWorldBounds.size());
-        for (size_t i = 0; i < objectMeshWorldBounds.size(); i++) {
-            frame.cameraCut.meshes[i].assign(objectMeshWorldBounds[i].size(),
-                                             {});
-            frame.objectMeshVisible[i].assign(objectMeshWorldBounds[i].size(),
-                                              1);
-            for (auto& masks : frame.objectMeshVisibleLight) {
-                masks[i].assign(objectMeshWorldBounds[i].size(), 1);
-            }
-        }
-    }
+    seedRenderFrames();
 
     // must precede setActive(true) in activate(): onUpdate/onRender only run
     // while isActive()
@@ -741,26 +749,27 @@ void MazeLayer::onRender() {
     const bool planarDrawn = frame.planarActive && reflections->hasPlanar() &&
                              prepass->visible(frame.planarIndex);
 
+    // Shadow cascades and point light cubes.
     shadows->render(frame, gpuTimer);
 
-    // Phase 1.5: the reflection probe, once, after the shadow map it lights
-    // with. Waits for the first fully populated frame: finishLoading()
-    // pre-seeds objectModels into both slots before any real
-    // captureRenderFrame() runs, so checking objectModels alone would
-    // capture from the slot's untouched defaults instead — shadow pass
-    // skipped, lightSpaceMatrix never written, numLights 0, ssaoEnabled true.
+    // The reflection probe, once, after the shadow map it lights with. Waits
+    // for the first fully populated frame: finishLoading() pre-seeds
+    // objectModels into both slots before any real captureRenderFrame() runs,
+    // so checking objectModels alone would capture from the slot's untouched
+    // defaults instead — shadow pass skipped, lightSpaceMatrix never written,
+    // numLights 0, ssaoEnabled true.
     if (reflections->hasProbe() && !reflections->probeReady() &&
         frame.populated) {
         reflections->captureProbe(frame, *shadows);
     }
 
-    // Phase 2: depth prepass
+    // Depth prepass.
     gpuBegin("prepass");
     [[maybe_unused]] const size_t prepassIndices =
         prepass->draw(frame, sceneDesc.lighting.point.debugCubeScale);
     gpuEnd();
 
-    // Phase 2.5: occlusion queries against the depth just rasterized —
+    // Occlusion queries against the depth just rasterized —
     // results feed next frame's occlusion skip, not this one's.
     gpuBegin("occlusion");
     prepass->queryOcclusion(frame, objectWorldBounds);
@@ -768,14 +777,14 @@ void MazeLayer::onRender() {
     // Start the GPU on the prepass while the CPU records the opaque pass.
     RendererAPI::flush();
 
-    // Phase 2.6: the scene seen in the planar mirror.
+    // The scene seen in the planar mirror.
     if (planarDrawn) {
         gpuBegin("planar");
         reflections->renderPlanar(frame, *shadows);
         gpuEnd();
     }
 
-    // Phase 3: light culling
+    // Light culling.
     if (clusteredLights && frame.settings.numLights > 0) {
         SPONGE_PROFILE_SECTION("lightcull");
         gpuBegin("lightcull");
@@ -786,10 +795,10 @@ void MazeLayer::onRender() {
         gpuEnd();
     }
 
-    // Phase 3.5: SSAO, against the depth prepass's depth + view-space normal.
+    // SSAO, against the depth prepass's depth + view-space normal.
     post->renderSsao(frame, prepass->target(), gpuTimer);
 
-    // Phase 4: opaque pass, into the linear HDR scene target.
+    // Opaque pass, into the linear HDR scene target.
     const bool fxaaActive = frame.settings.antiAliasing == AntiAliasing::Fxaa;
     const bool taaActive  = frame.settings.antiAliasing == AntiAliasing::Taa;
 
@@ -837,10 +846,10 @@ void MazeLayer::onRender() {
         sceneTarget->end();
     }
 
-    // Phase 5: bloom.
+    // Bloom.
     const auto bloom = post->renderBloom(frame, *sceneTarget, gpuTimer);
 
-    // Phase 6: resolve to display.
+    // Resolve to display.
     post->resolve(frame, *sceneTarget, prepass->target(), bloom, fxaaActive,
                   taaActive, gpuTimer);
 

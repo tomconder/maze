@@ -491,12 +491,38 @@ void InputManager::resolveActions() {
     }
 }
 
+namespace {
+using input::BindingType;
+using input::InputBinding;
+using input::KeyCode;
+
+InputBinding key(const KeyCode code, const float scale = 1.f) {
+    return { .type = BindingType::Key, .rawCode = +code, .axisScale = scale };
+}
+
+InputBinding padButton(const int button) {
+    return { .type = BindingType::GamepadButton, .rawCode = button };
+}
+
+InputBinding padAxis(const int axis, const float scale, const float deadzone) {
+    return { .type      = BindingType::GamepadAxis,
+             .rawCode   = axis,
+             .axisScale = scale,
+             .deadzone  = deadzone };
+}
+
+InputBinding mouseAxisX(const float scale) {
+    return { .type = BindingType::MouseAxisX, .axisScale = scale };
+}
+
+InputBinding mouseAxisY(const float scale) {
+    return { .type = BindingType::MouseAxisY, .axisScale = scale };
+}
+}  // namespace
+
 void InputManager::buildDefaultBindings() {
-    using input::BindingType;
     using input::GameAction;
-    using input::InputBinding;
     using input::InputContext;
-    using input::KeyCode;
     using input::MouseButton;
 
     auto& menu     = bindingMaps[+InputContext::Menu];
@@ -509,302 +535,100 @@ void InputManager::buildDefaultBindings() {
 
     // ── Menu ──────────────────────────────────────────────────────────────
     menu[+GameAction::MenuUp] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Up,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_KP8,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_DPAD_UP,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_LEFT_Y,
-            .axisScale = -1.f,
-            .deadzone  = gamepadDeadZone,
-        },
+        key(KeyCode::SpongeKey_Up),
+        key(KeyCode::SpongeKey_KP8),
+        padButton(GLFW_GAMEPAD_BUTTON_DPAD_UP),
+        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, -1.f, gamepadDeadZone),
     };
     menu[+GameAction::MenuDown] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Down,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_KP2,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_DPAD_DOWN,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_LEFT_Y,
-            .axisScale = 1.f,
-            .deadzone  = gamepadDeadZone,
-        },
+        key(KeyCode::SpongeKey_Down),
+        key(KeyCode::SpongeKey_KP2),
+        padButton(GLFW_GAMEPAD_BUTTON_DPAD_DOWN),
+        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, 1.f, gamepadDeadZone),
     };
     menu[+GameAction::MenuLeft] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Left,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_KP4,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_DPAD_LEFT,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_Left),
+        key(KeyCode::SpongeKey_KP4),
+        padButton(GLFW_GAMEPAD_BUTTON_DPAD_LEFT),
     };
     menu[+GameAction::MenuRight] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Right,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_KP6,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_DPAD_RIGHT,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_Right),
+        key(KeyCode::SpongeKey_KP6),
+        padButton(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT),
     };
     menu[+GameAction::MenuConfirm] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Enter,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_KPEnter,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Space,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_A,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_Enter),
+        key(KeyCode::SpongeKey_KPEnter),
+        key(KeyCode::SpongeKey_Space),
+        padButton(GLFW_GAMEPAD_BUTTON_A),
     };
     menu[+GameAction::MenuBack] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Escape,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_B,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_Escape),
+        padButton(GLFW_GAMEPAD_BUTTON_B),
     };
     // Restores a screen's defaults; only the Keyboard tab reads it.
     menu[+GameAction::MenuReset] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_R,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_Y,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_R),
+        padButton(GLFW_GAMEPAD_BUTTON_Y),
     };
 
     // Category tabs on the menu screens.
     menu[+GameAction::TabPrev] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Q,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_LEFT_BUMPER,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_Q),
+        padButton(GLFW_GAMEPAD_BUTTON_LEFT_BUMPER),
     };
     menu[+GameAction::TabNext] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_E,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_E),
+        padButton(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER),
     };
 
     // ── Gameplay ──────────────────────────────────────────────────────────
     gameplay[+GameAction::MoveForward] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_W,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Up,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_LEFT_Y,
-            .axisScale = -keyboardSpeed,
-            .deadzone  = gamepadDeadZone,
-        },
+        key(KeyCode::SpongeKey_W, keyboardSpeed),
+        key(KeyCode::SpongeKey_Up, keyboardSpeed),
+        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, -keyboardSpeed, gamepadDeadZone),
     };
     gameplay[+GameAction::MoveBack] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_S,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Down,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_LEFT_Y,
-            .axisScale = keyboardSpeed,
-            .deadzone  = gamepadDeadZone,
-        },
+        key(KeyCode::SpongeKey_S, keyboardSpeed),
+        key(KeyCode::SpongeKey_Down, keyboardSpeed),
+        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, keyboardSpeed, gamepadDeadZone),
     };
     gameplay[+GameAction::MoveLeft] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_A,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Left,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_LEFT_X,
-            .axisScale = -keyboardSpeed,
-            .deadzone  = gamepadDeadZone,
-        },
+        key(KeyCode::SpongeKey_A, keyboardSpeed),
+        key(KeyCode::SpongeKey_Left, keyboardSpeed),
+        padAxis(GLFW_GAMEPAD_AXIS_LEFT_X, -keyboardSpeed, gamepadDeadZone),
     };
     gameplay[+GameAction::MoveRight] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_D,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Right,
-            .axisScale = keyboardSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_LEFT_X,
-            .axisScale = keyboardSpeed,
-            .deadzone  = gamepadDeadZone,
-        },
+        key(KeyCode::SpongeKey_D, keyboardSpeed),
+        key(KeyCode::SpongeKey_Right, keyboardSpeed),
+        padAxis(GLFW_GAMEPAD_AXIS_LEFT_X, keyboardSpeed, gamepadDeadZone),
     };
     gameplay[+GameAction::LookHorizontal] = {
-        InputBinding{
-            .type      = BindingType::MouseAxisX,
-            .axisScale = mouseSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_RIGHT_X,
-            .axisScale = gamepadLook,
-            .deadzone  = gamepadDeadZone,
-        },
+        mouseAxisX(mouseSpeed),
+        padAxis(GLFW_GAMEPAD_AXIS_RIGHT_X, gamepadLook, gamepadDeadZone),
     };
     gameplay[+GameAction::LookVertical] = {
-        InputBinding{
-            .type      = BindingType::MouseAxisY,
-            .axisScale = mouseSpeed,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadAxis,
-            .rawCode   = GLFW_GAMEPAD_AXIS_RIGHT_Y,
-            .axisScale = gamepadLook,
-            .deadzone  = gamepadDeadZone,
-        },
+        mouseAxisY(mouseSpeed),
+        padAxis(GLFW_GAMEPAD_AXIS_RIGHT_Y, gamepadLook, gamepadDeadZone),
     };
     gameplay[+GameAction::Pause] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_Escape,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_START,
-            .axisScale = 1.f,
-        },
-        InputBinding{
-            .type      = BindingType::GamepadButton,
-            .rawCode   = GLFW_GAMEPAD_BUTTON_BACK,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_Escape),
+        padButton(GLFW_GAMEPAD_BUTTON_START),
+        padButton(GLFW_GAMEPAD_BUTTON_BACK),
     };
 
     // ── Toggle actions (both contexts) ───────────────────────────────────────
     menu[+GameAction::ToggleDebugUI] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_GraveAccent,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_GraveAccent),
     };
     gameplay[+GameAction::ToggleDebugUI] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_GraveAccent,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_GraveAccent),
     };
     menu[+GameAction::ToggleFps] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_F3,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_F3),
     };
     gameplay[+GameAction::ToggleFps] = {
-        InputBinding{
-            .type      = BindingType::Key,
-            .rawCode   = +KeyCode::SpongeKey_F3,
-            .axisScale = 1.f,
-        },
+        key(KeyCode::SpongeKey_F3),
     };
 
     applyBindingOverrides();

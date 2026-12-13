@@ -109,7 +109,7 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
                        const BloomResult bloomResult, const bool fxaaActive,
                        const bool               taaActive,
                        std::optional<GpuTimer>& timer) const {
-    // Phase 6: resolve to display. Anti-aliasing, when on, consumes the
+    // Resolve to display. Anti-aliasing, when on, consumes the
     // resolved image and does its own dithered write to the back buffer.
     {
         SPONGE_PROFILE_SECTION("resolve");
