@@ -1,6 +1,5 @@
 #pragma once
 
-#include "capture/capturehooks.hpp"
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "event/mouseevent.hpp"
@@ -37,6 +36,10 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace game::capture {
+class CaptureHooks;
+}
 
 namespace game::layer {
 // Saved as video.shadowQuality. Keep the order: the options list and the

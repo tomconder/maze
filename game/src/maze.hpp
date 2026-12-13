@@ -1,6 +1,5 @@
 #pragma once
 
-#include "capture/capturehooks.hpp"
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "layer/fpslayer.hpp"
@@ -13,6 +12,12 @@
 #include "layer/menu/keymapmenu.hpp"
 #include "layer/splashscreenlayer.hpp"
 #include "platform/glfw/core/application.hpp"
+
+#ifdef NDEBUG
+#include "capture/noopcapturehooks.hpp"
+#else
+#include "capture/capturehooks.hpp"
+#endif
 
 #ifdef ENABLE_IMGUI
 #include "layer/imgui/imguilayer.hpp"

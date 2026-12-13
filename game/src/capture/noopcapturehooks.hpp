@@ -1,0 +1,58 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace game {
+class Maze;
+namespace layer {
+class MazeLayer;
+}
+namespace thread {
+struct MazeRenderFrame;
+}
+}  // namespace game
+
+namespace game::capture {
+
+// Inert stand-in for release builds, so callers need no ifdef. The command-line
+// flags are ignored.
+class CaptureHooks {
+public:
+    static CaptureHooks parse(int /*argc*/, char** /*argv*/) {
+        return {};
+    }
+
+    bool active() const {
+        return false;
+    }
+    bool hidden() const {
+        return false;
+    }
+    bool decorated() const {
+        return true;
+    }
+    uint32_t width() const {
+        return 1600;
+    }
+    uint32_t height() const {
+        return 900;
+    }
+    // Empty means the default scene.
+    std::string scenePath() const {
+        return {};
+    }
+
+    void setUp(Maze&) {}
+    void startLoad(Maze&) {}
+    void beforeUpdate(layer::MazeLayer&) {}
+    bool wantsGpuTimer() const {
+        return false;
+    }
+    void checkLod(size_t, size_t) const {}
+    void afterRender(layer::MazeLayer&, const thread::MazeRenderFrame&, bool,
+                     bool, uint32_t) {}
+};
+
+}  // namespace game::capture
