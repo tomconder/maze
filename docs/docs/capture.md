@@ -1,6 +1,6 @@
 # Capture flags (builds with `ENABLE_CAPTURE`)
 
-> These arguments exist only when CMake sets `ENABLE_CAPTURE`, which the debug presets do. A release build needs `-DENABLE_CAPTURE=ON` or the `windows-clang-release-capture` preset. Without it the flags are ignored and the game starts normally.
+> These arguments exist only when CMake sets `ENABLE_CAPTURE`, which the debug presets do. A release build needs `-DENABLE_CAPTURE=ON` or the `windows-release-capture` preset. Without it the flags are ignored and the game starts normally.
 
 A capture run skips the splash and intro screens and loads the maze. (`--capture-menu` shows one menu screen instead, and `--capture-menu` with `--dump-yoga` opens no window.) It uses a 1600x900 window by default, with vsync off, so
 runs compare. The camera turns once over the run, unless `--capture-walk` moves it. The run writes its results to the working directory and then exits.

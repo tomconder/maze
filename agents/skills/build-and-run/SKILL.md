@@ -7,18 +7,20 @@ description: "Use to configure, build, run or pre-commit check the maze executab
 
 Use a configuration preset to compile `maze` (list in `CMakePresets.json`).
 
-These are configure presets. The only build presets are `windows-release`,
-`osx-release` and `linux-release`, which build the matching `ci-*-release`
-configuration. For any other configure preset, build its binary directory:
+These are configure presets, and each builds into `out/build/<preset>`:
 
 ```
-cmake --build out/build/ci-windows-debug
+cmake --preset windows-debug
+cmake --build out/build/windows-debug
 ```
+
+To cache compiles, set `CMAKE_C_COMPILER_LAUNCHER=sccache` and
+`CMAKE_CXX_COMPILER_LAUNCHER=sccache` in the environment first. CI does.
 
 To use the preset on Windows:
 
 ```
-cmake.exe -B build --preset windows-clang-release
+cmake.exe -B build --preset windows-release
 cmake.exe --build build --target game
 ```
 
@@ -46,7 +48,7 @@ build/maze/maze.app
 
 Debug capture flags and Linux leak checks: see `docs/capture-flags.md`. Run from the build directory.
 
-To check a menu without a window, build Debug (or any build with `ENABLE_CAPTURE`) and run `maze.exe --capture-menu=display --capture-hidden`. It writes `capture_menu_<name>.png` to the working directory and exits. Names: `intro`, `exit`, `display`, `keyboard`, `audio`, `confirm`, `reset`. Builds without `ENABLE_CAPTURE` ignore the flag. To capture from an optimized build, configure `windows-clang-release-capture` (or add `-DENABLE_CAPTURE=ON`); use it for CPU times, not for `render_check.py`.
+To check a menu without a window, build Debug (or any build with `ENABLE_CAPTURE`) and run `maze.exe --capture-menu=display --capture-hidden`. It writes `capture_menu_<name>.png` to the working directory and exits. Names: `intro`, `exit`, `display`, `keyboard`, `audio`, `confirm`, `reset`. Builds without `ENABLE_CAPTURE` ignore the flag. To capture from an optimized build, configure `windows-release-capture` (or add `-DENABLE_CAPTURE=ON`); use it for CPU times, not for `render_check.py`.
 
 # Before you commit
 

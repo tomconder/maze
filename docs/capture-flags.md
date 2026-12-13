@@ -3,7 +3,7 @@
 ## Capture flags (builds with `ENABLE_CAPTURE`)
 
 The flags exist only when CMake sets `ENABLE_CAPTURE`. The debug presets set
-it; a release preset does not, unless it is `windows-clang-release-capture` or
+it; a release preset does not, unless it is `windows-release-capture` or
 you pass `-DENABLE_CAPTURE=ON`. A build without it ignores the flags and starts
 normally. Use them to check the render pipeline for NaN, Inf
 and isolated bright pixels without a screen capture, which quantizes to 8 bits.
@@ -83,7 +83,7 @@ maze.exe --capture-frames=600 --dump-nan-stats
 ## Render check (debug builds)
 
 ```
-python tools/scripts/render_check.py out/build/ci-windows-debug/maze
+python tools/scripts/render_check.py out/build/windows-debug/maze
 ```
 
 Runs `--capture-frames 120` twice, once as the scene ships and once with

@@ -20,7 +20,7 @@ labels: bug
 **Build:**
 
 - Commit:
-- Preset: <!-- e.g. ci-windows-debug, windows-clang-release -->
+- Preset: <!-- e.g. windows-debug, windows-release -->
 - OS:
 - GPU and driver:
 
