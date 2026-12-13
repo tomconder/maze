@@ -64,6 +64,13 @@ if (ENABLE_IMGUI)
     add_definitions(-DENABLE_IMGUI)
 endif (ENABLE_IMGUI)
 
+option(ENABLE_CAPTURE
+        "Builds the --capture-* flags and links libspng for them" OFF)
+if (ENABLE_CAPTURE)
+    message(STATUS "Enabling capture")
+    add_definitions(-DENABLE_CAPTURE)
+endif (ENABLE_CAPTURE)
+
 if (EXISTS "${CMAKE_SOURCE_DIR}/.git")
     set(default_build_type "Debug")
 endif ()

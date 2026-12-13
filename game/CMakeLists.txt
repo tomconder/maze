@@ -179,17 +179,14 @@ target_link_libraries(game PRIVATE fkYAML::fkYAML)
 target_link_libraries(game PRIVATE sponge::sponge)
 target_link_libraries(game PRIVATE yoga::yogacore)
 
-# The capture code and libspng (for --capture-menu ONGs) are debug only:
-# release builds neither compile nor link them.
-target_sources(
-        game
-        PRIVATE
-        $<$<NOT:$<CONFIG:Release,RelWithDebInfo,MinSizeRel>>:${CAPTURE_SOURCES}>)
-find_package(SPNG CONFIG REQUIRED)
-target_link_libraries(
-        game
-        PRIVATE
-        $<$<NOT:$<CONFIG:Release,RelWithDebInfo,MinSizeRel>>:$<IF:$<TARGET_EXISTS:spng::spng>,spng::spng,spng::spng_static>>)
+# The capture code and libspng (for --capture-menu ONGs) build only with
+# ENABLE_CAPTURE. Without it the inert CaptureHooks stands in.
+if (ENABLE_CAPTURE)
+    target_sources(game PRIVATE ${CAPTURE_SOURCES})
+    find_package(SPNG CONFIG REQUIRED)
+    target_link_libraries(
+            game PRIVATE $<IF:$<TARGET_EXISTS:spng::spng>,spng::spng,spng::spng_static>)
+endif ()
 
 if (CMAKE_SKIP_INSTALL_RULES)
     return()

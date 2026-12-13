@@ -28,10 +28,11 @@ the `engine-core` and `platform-backends` skills.
   per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.
 * `capture/capturehooks.hpp` / `.cpp` - every `--capture-*` flag and the code
   they drive. `Maze` owns one `CaptureHooks`; `MazeLayer` calls it from
-  `onUpdate()` and `onRender()`. Like `ImGuiLayer`, the single `#ifdef NDEBUG`
+  `onUpdate()` and `onRender()`. Like `ImGuiLayer`, the single `#ifdef ENABLE_CAPTURE`
   in `maze.hpp` picks `capture/noopcapturehooks.hpp`, an inert class of the
-  same name, for release builds, so `Maze` and `MazeLayer` have no capture
-  `#ifdef`. It is a friend of both. Add a new flag there.
+  same name, for builds without it, so `Maze` and `MazeLayer` have no capture
+  `#ifdef`. It is a friend of both. Add a new flag there. `ENABLE_CAPTURE` is a CMake
+  option (on in the debug presets); it also adds `capture/*.cpp` and libspng.
 * `capture/framecapture.hpp` / `.cpp` - the `--capture-frames` and
   `--dump-nan-stats` debug scan (see `docs/capture-flags.md`).
   `CaptureHooks` feeds it float readbacks on the render thread. Test NaN and Inf by bits,

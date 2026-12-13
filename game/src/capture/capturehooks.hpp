@@ -19,9 +19,9 @@ struct MazeRenderFrame;
 
 namespace game::capture {
 
-// Debug builds only: the --capture-* flags and everything they drive. Maze
-// owns one; MazeLayer calls it from its update and render steps. It is a
-// friend of both, so the capture code stays out of them.
+// Built only with ENABLE_CAPTURE: the --capture-* flags and everything they
+// drive. Maze owns one; MazeLayer calls it from its update and render steps. It
+// is a friend of both, so the capture code stays out of them.
 class CaptureHooks {
 public:
     // Reads the flags. May write a Yoga dump and exit.

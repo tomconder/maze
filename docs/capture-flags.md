@@ -1,9 +1,11 @@
 # Capture flags and leak checking
 
-## Capture flags (debug builds only)
+## Capture flags (builds with `ENABLE_CAPTURE`)
 
-Two flags exist only when `NDEBUG` is not defined. A release build ignores
-them and starts normally. Use them to check the render pipeline for NaN, Inf
+The flags exist only when CMake sets `ENABLE_CAPTURE`. The debug presets set
+it; a release preset does not, unless it is `windows-clang-release-capture` or
+you pass `-DENABLE_CAPTURE=ON`. A build without it ignores the flags and starts
+normally. Use them to check the render pipeline for NaN, Inf
 and isolated bright pixels without a screen capture, which quantizes to 8 bits.
 
 ```
@@ -43,15 +45,15 @@ maze.exe --capture-frames=600 --dump-nan-stats
   `--capture-size=WxH` can be larger than the screen; it also sets the window
   size of any other capture run (default 1600x900). Use it to check menu layout
   at a resolution the monitor cannot show, such as
-  `--capture-menu=display --capture-size=3840x2160`. Debug builds link libspng
-  for the PNG; release builds do not.
+  `--capture-menu=display --capture-size=3840x2160`. Builds with `ENABLE_CAPTURE` link libspng
+  for the PNG.
 * `--dump-yoga`: with `--capture-menu=<name>`, write that menu's Yoga tree as
   JSX for yogalayout.dev/playground to `capture_menu_<name>.jsx` at the
   `--capture-size` window size (default 1600x900) and exit. No window or
   OpenGL is used. The tree has every row part (sliders, select lists,
   checkboxes, buttons). The display tab lists three aspect ratios and four
   resolutions in place of what a monitor reports, so its dot counts and
-  value width can differ from a run on a real monitor. Debug builds only.
+  value width can differ from a run on a real monitor.
 * `--capture-off=a,b`: turn passes off for the run. Names: `aa`, `bloom`,
   `ssao`, `ssr`, `shadow`, `pointshadow`, `probe`, `gi` (flat ambient diffuse in place of
   the probe irradiance), `planar`, `lod` (draw LOD0 for every
@@ -61,7 +63,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
   `--dump-nan-stats`, the run also writes `capture_timing.txt` (mean, p50, p95 frame time, a `gpu frame` line, and one `gpu` line per pass
   with its GPU time) from the frames after a 60 frame warm-up. Pass times come
   from `GL_TIME_ELAPSED` queries, so they hold in a debug build; only the CPU
-  side is slower there. `gpu frame` has two GPU clock times: the span, from
+  side is slower there. Use a release build with `ENABLE_CAPTURE` for CPU
+  times and frame rate. `gpu frame` has two GPU clock times: the span, from
   the start of `onRender()` to its last pass, and the period, from one frame
   start to the next. Period minus span is the time the GPU spends idle, in
   the swap, or in work outside `onRender()`. The `cpu` line gives the median
@@ -74,7 +77,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
   directory, so run from the build directory as above.
 * The back buffer cannot show NaN: it reads as black. Trust the float stages.
 * Each stage read stalls the GPU. Debug builds also run slower, so a 600-frame
-  stats run takes minutes.
+  stats run takes minutes. `--capture-scene=lodtest` needs a debug build: a
+  release build does not bake that scene.
 
 ## Render check (debug builds)
 

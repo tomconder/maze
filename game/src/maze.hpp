@@ -13,10 +13,10 @@
 #include "layer/splashscreenlayer.hpp"
 #include "platform/glfw/core/application.hpp"
 
-#ifdef NDEBUG
-#include "capture/noopcapturehooks.hpp"
-#else
+#ifdef ENABLE_CAPTURE
 #include "capture/capturehooks.hpp"
+#else
+#include "capture/noopcapturehooks.hpp"
 #endif
 
 #ifdef ENABLE_IMGUI

@@ -26,5 +26,5 @@ labels: bug
 
 **Evidence:**
 
-<!-- Optional. Debug build: maze.exe --capture-frames=600 --dump-nan-stats,
+<!-- Optional. Debug or ENABLE_CAPTURE build: maze.exe --capture-frames=600 --dump-nan-stats,
 attach capture_stats.txt (render) or capture_timing.txt (performance). -->
