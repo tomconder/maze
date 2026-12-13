@@ -3,6 +3,7 @@
 #include "debug/profiler.hpp"
 #include "layer/passes/gpupass.hpp"
 #include "platform/opengl/scene/mesh.hpp"
+#include "scene/frustum.hpp"
 #include "scene/light.hpp"
 
 #include <algorithm>
@@ -132,8 +133,34 @@ void Shadowpass::drawCascade(const thread::MazeRenderFrame& frame,
     map->unbind(cascade);
 }
 
+void Shadowpass::cullFace(const thread::MazeRenderFrame& frame,
+                          const glm::mat4&               viewProj) {
+    const auto count = frame.objectModels.size();
+    faceMeshVisible.resize(count);
+    faceObjectVisible.assign(count, 1);
+    if (!frame.objectMeshWorldBounds) {
+        for (auto& mask : faceMeshVisible) {
+            mask.clear();
+        }
+        return;
+    }
+
+    const sponge::scene::Frustum frustum(viewProj);
+    for (size_t i = 0; i < count; i++) {
+        const auto& boxes = (*frame.objectMeshWorldBounds)[i];
+        auto&       mask  = faceMeshVisible[i];
+        mask.resize(boxes.size());
+        uint8_t any = 0;
+        for (size_t m = 0; m < boxes.size(); m++) {
+            mask[m] = frustum.intersects(boxes[m]) ? 1 : 0;
+            any |= mask[m];
+        }
+        faceObjectVisible[i] = any;
+    }
+}
+
 void Shadowpass::drawCube(const thread::MazeRenderFrame& frame,
-                          const uint32_t light, const float range) const {
+                          const uint32_t light, const float range) {
     SPONGE_PROFILE_SECTION("renderPointLightToCube");
     const auto& position = frame.lightPositions[light];
 
@@ -142,19 +169,23 @@ void Shadowpass::drawCube(const thread::MazeRenderFrame& frame,
         const auto viewProj =
             PointShadowMap::faceViewProj(position, face, range);
 
-        // Every mesh, at LOD0: the cube does not depend on the camera.
+        cullFace(frame, viewProj);
+
+        // Every mesh in the face frustum, at LOD0: the cube does not depend
+        // on the camera.
         const auto drawObjects = [&](const auto& shader, const AlphaPass pass) {
             shader->bind();
             shader->setMat4("viewProj", viewProj);
             shader->setFloat3("lightPos", position);
             shader->setFloat("lightRange", range);
             for (size_t i = 0; i < frame.objectModels.size(); i++) {
-                if (pass == AlphaPass::Masked &&
-                    !frame.objectModels[i]->hasMaskedMeshes()) {
+                if (faceObjectVisible[i] == 0 ||
+                    (pass == AlphaPass::Masked &&
+                     !frame.objectModels[i]->hasMaskedMeshes())) {
                     continue;
                 }
                 shader->setMat4("model", frame.objectModelMatrices[i]);
-                frame.objectModels[i]->render(shader, pass);
+                frame.objectModels[i]->render(shader, faceMeshVisible[i], pass);
             }
             shader->unbind();
         };

@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace game::layer::passes {
 
@@ -71,9 +72,15 @@ private:
         const thread::MazeRenderFrame& frame, uint32_t cascade,
         std::optional<sponge::platform::opengl::debug::GpuTimer>& timer) const;
 
-    // Draws the six faces of one point light's cube.
+    // Draws the six faces of one point light's cube. A mesh outside a face's
+    // frustum is skipped: a ray from the light to a point inside the frustum
+    // stays inside it, so such a mesh cannot shadow that face.
     void drawCube(const thread::MazeRenderFrame& frame, uint32_t light,
-                  float range) const;
+                  float range);
+
+    // Fills faceMeshVisible and faceObjectVisible for one cube face.
+    void cullFace(const thread::MazeRenderFrame& frame,
+                  const glm::mat4&               viewProj);
 
     std::unique_ptr<sponge::platform::opengl::scene::ShadowMap>      map;
     std::unique_ptr<sponge::platform::opengl::scene::PointShadowMap> pointMap =
@@ -95,6 +102,11 @@ private:
     std::array<bool, sponge::platform::opengl::scene::PointShadowMap::maxLights>
           pointCached{};
     float cachedRange = 0.F;
+
+    // Scratch for cullFace(), kept to avoid an allocation per face. An empty
+    // mask draws every mesh of that object.
+    std::vector<std::vector<uint8_t>> faceMeshVisible;
+    std::vector<uint8_t>              faceObjectVisible;
 
     bool cacheOff = false;
     bool pointOff = false;

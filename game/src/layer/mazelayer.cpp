@@ -297,6 +297,10 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     setNumLights(live.numLights);
 
+    const auto sharedMeshBounds =
+        std::make_shared<const std::vector<std::vector<sponge::scene::AABB>>>(
+            objectMeshWorldBounds);
+
     // Static after this: bake into both snapshot slots once, not per frame.
     // prevObjectModelMatrices is the same data because nothing animates; if a
     // model matrix ever becomes per-frame, captureRenderFrame() must write
@@ -308,6 +312,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
         frame.objectEmissives         = objectEmissives;
         frame.objectReflectivity      = objectReflectivity;
         frame.objectModels            = objectModels;
+        frame.objectMeshWorldBounds   = sharedMeshBounds;
 
         // All visible until the first captureRenderFrame() runs its cull.
         frame.objectMeshVisible.resize(objectMeshWorldBounds.size());
