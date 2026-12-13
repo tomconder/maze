@@ -5,6 +5,7 @@
 #include "platform/opengl/scene/scenetarget.hpp"
 #include "platform/opengl/scene/shadowmap.hpp"
 #include "scene/clustercut.hpp"
+#include "scene/frustum.hpp"
 #include "thread/livesettings.hpp"
 
 #include <glm/glm.hpp>
@@ -85,6 +86,12 @@ struct MazeRenderFrame {
 
     std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
         objectModels;
+
+    // World-space bounds of each mesh, index-locked with objectModels. Static
+    // after load, and shared by both snapshot slots. The point shadow pass
+    // culls each cube face with it. Null until the scene loads.
+    std::shared_ptr<const std::vector<std::vector<sponge::scene::AABB>>>
+        objectMeshWorldBounds;
 
     // Per-mesh camera-frustum visibility, index-locked with objectModels:
     // objectMeshVisible[i][m] is mesh m of objectModels[i]. Rebuilt every
