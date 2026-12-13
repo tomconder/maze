@@ -30,20 +30,7 @@ void parseNumber(const std::string_view value, T& out) {
 }  // namespace
 
 CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
-    // --capture-frames N or --capture-frames=N: skip the menus, render N
-    // frames, write the last one as float maps and exit. --dump-nan-stats:
-    // also scan every frame (N defaults to 600). A missing or non-numeric N
-    // leaves the normal start. --capture-off=a,b: turn passes off for the run
-    // (see applyOff). --capture-walk=D: walk D world units per frame along +X
-    // instead of turning. --capture-cascades=N: use N shadow cascades.
-    // --capture-lights=N: use N point lights (the scene's count by default).
-    // --capture-menu=display, keyboard, audio or exit: show that menu screen
-    // (any other name shows the intro), write capture_menu_<name>.png and
-    // exit. --capture-size=WxH: the window size of any capture run.
-    // --dump-yoga: with --capture-menu, write the shown menu's Yoga tree as
-    // playground JSX to capture_menu_<name>.jsx and exit, with no window.
-    // --capture-scene=name: load assets/scenes/<name>.yaml instead of
-    // maze.yaml. --capture-hidden: never show the window.
+    // Flags are listed in docs/capture-flags.md.
     CaptureHooks                        hooks;
     constexpr std::string_view          captureFlag = "--capture-frames";
     bool                                dumpYoga    = false;
@@ -135,12 +122,13 @@ void CaptureHooks::startLoad(Maze& maze) const {
     }
 }
 
+bool CaptureHooks::hasOff(const std::string_view name) const {
+    return ("," + off + ",").contains("," + std::string(name) + ",");
+}
+
 void CaptureHooks::enable(layer::MazeLayer& layer) {
     frameCapture.emplace(frames, nanStats);
-    const auto list = "," + off + ",";
-    gpuTimerOff     = list.contains(",gputimer,");
-    layer.lodOff    = list.contains(",lod,");
-    walkStep        = walk;
+    layer.lodOff = hasOff("lod");
     if (cascades != 0) {
         layer.setShadowCascades(cascades);
     }
@@ -150,22 +138,23 @@ void CaptureHooks::enable(layer::MazeLayer& layer) {
             s.numLights = std::min(lights, ClusteredLights::maxLights);
         });
     }
-    yawStep =
-        walk != 0.F ? 0.F : 360.F / static_cast<float>(std::max(frames, 1U));
 }
 
 void CaptureHooks::beforeUpdate(layer::MazeLayer& layer) const {
-    if (yawStep != 0.F) {
-        layer.camera->mouseMove({ yawStep, 0.F });
+    if (!frameCapture) {
+        return;
     }
-    if (walkStep != 0.F) {
+    if (walk != 0.F) {
         layer.camera->setPosition(layer.camera->getPosition() +
-                                  glm::vec3(walkStep, 0.F, 0.F));
+                                  glm::vec3(walk, 0.F, 0.F));
+    } else {
+        layer.camera->mouseMove(
+            { 360.F / static_cast<float>(std::max(frames, 1U)), 0.F });
     }
 }
 
 bool CaptureHooks::wantsGpuTimer() const {
-    return frameCapture && !frameCapture->wantsStats() && !gpuTimerOff;
+    return frameCapture && !frameCapture->wantsStats() && !hasOff("gputimer");
 }
 
 void CaptureHooks::checkLod(const size_t prepassIndices,
@@ -188,10 +177,7 @@ void CaptureHooks::afterRender(layer::MazeLayer&              layer,
 }
 
 void CaptureHooks::applyOff(layer::MazeLayer& layer) {
-    const auto list = "," + off + ",";
-    const auto has  = [&list](const std::string& name) {
-        return list.contains("," + name + ",");
-    };
+    const auto has = [this](const char* name) { return hasOff(name); };
     if (has("shadowcache")) {
         layer.shadows->drawEveryFrame();
     }
@@ -222,7 +208,7 @@ void CaptureHooks::applyOff(layer::MazeLayer& layer) {
     if (has("planar")) {
         layer.edit([](auto& s) { s.planarEnabled = false; });
     }
-    off.clear();
+    offApplied = true;
 }
 
 void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
@@ -230,7 +216,7 @@ void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
     if (frameCapture->done()) {
         return;
     }
-    if (!off.empty()) {
+    if (!offApplied) {
         applyOff(layer);
     }
     const auto& loop = Maze::get().loopTimes;
