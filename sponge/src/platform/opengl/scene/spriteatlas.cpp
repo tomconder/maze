@@ -78,8 +78,7 @@ SpriteAtlas::SpriteAtlas(const std::string& name, const std::string& path) {
 }
 
 const Sprite& SpriteAtlas::sprite(const std::string_view spriteName) const {
-    if (const auto found = sprites.find(std::string(spriteName));
-        found != sprites.end()) {
+    if (const auto found = sprites.find(spriteName); found != sprites.end()) {
         return *found->second;
     }
 

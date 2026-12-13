@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/opengl/renderer/transparentstringhash.hpp"
+
 #include <glad/gl.h>
 #include <glm/glm.hpp>
 
@@ -13,16 +15,6 @@
 #include <vector>
 
 namespace sponge::platform::opengl::renderer {
-
-// Transparent hash so the uniform maps can be searched with a string_view
-// without allocating a std::string.
-struct TransparentStringHash {
-    using is_transparent = void;
-
-    [[nodiscard]] size_t operator()(const std::string_view str) const noexcept {
-        return std::hash<std::string_view>{}(str);
-    }
-};
 
 struct ShaderCreateInfo {
     std::string name;

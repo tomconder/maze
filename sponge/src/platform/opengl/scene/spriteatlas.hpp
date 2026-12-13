@@ -1,8 +1,10 @@
 #pragma once
 
 #include "platform/opengl/renderer/texture.hpp"
+#include "platform/opengl/renderer/transparentstringhash.hpp"
 #include "platform/opengl/scene/sprite.hpp"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -23,9 +25,11 @@ public:
     const Sprite& sprite(std::string_view spriteName) const;
 
 private:
-    std::shared_ptr<renderer::Texture>                       tex;
-    std::unordered_map<std::string, std::unique_ptr<Sprite>> sprites;
-    mutable std::unique_ptr<Sprite>                          missing;
+    std::shared_ptr<renderer::Texture> tex;
+    std::unordered_map<std::string, std::unique_ptr<Sprite>,
+                       renderer::TransparentStringHash, std::equal_to<>>
+                                    sprites;
+    mutable std::unique_ptr<Sprite> missing;
 };
 
 }  // namespace sponge::platform::opengl::scene
