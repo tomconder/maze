@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace game {
 class Maze;
@@ -69,6 +70,7 @@ public:
 private:
     // Applies the options to the layer; see docs/capture-flags.md.
     void enable(layer::MazeLayer& layer);
+    bool hasOff(std::string_view name) const;
     void applyOff(layer::MazeLayer& layer);
     void record(layer::MazeLayer& layer, bool fxaaActive, bool taaActive,
                 uint32_t bloomTexId);
@@ -78,14 +80,10 @@ private:
     bool     hiddenWindow = false;
     uint32_t frames       = 0;
     bool     nanStats     = false;
-    // A comma list of passes to disable, to find which one costs frame time:
-    // aa, bloom, ssao, ssr, shadow, pointshadow, probe, gi, planar, lod (draw
-    // LOD0 for every mesh, for an A/B of the cluster cut). Two more change how
-    // the run measures: shadowcache draws the shadow map and the point light
-    // cubes every frame, and gputimer turns the per-pass GPU timer off.
+    // A comma list of passes to turn off; see docs/capture-flags.md.
     std::string off;
-    // World units per update along +X, with the yaw fixed, instead of turning:
-    // a walk shows how often a cascade redraws, which a turn cannot.
+    bool        offApplied = false;
+    // World units per update along +X, with the yaw fixed, instead of turning.
     float       walk     = 0.F;
     uint32_t    cascades = 0;
     int32_t     lights   = -1;
@@ -93,11 +91,6 @@ private:
     std::string scene;
 
     std::optional<FrameCapture> frameCapture;
-    bool                        gpuTimerOff = false;
-    // Degrees of yaw per update; 0 leaves the camera alone.
-    float yawStep = 0.F;
-    // World units per update along +X; 0 leaves the camera alone.
-    float walkStep = 0.F;
 };
 
 }  // namespace game::capture
