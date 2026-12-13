@@ -86,15 +86,6 @@
             }
         },
         {
-            "name": "sccache",
-            "description": "Sets env for sccache",
-            "hidden": true,
-            "environment": {
-                "CMAKE_C_COMPILER_LAUNCHER": "sccache",
-                "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
-            }
-        },
-        {
             "name": "host-windows",
             "displayName": "Host OS - Windows",
             "description": "Specifies Windows host condition for configure preset",
@@ -146,16 +137,16 @@
             }
         },
         {
-            "name": "ci-windows-debug",
-            "displayName": "CI - Windows x64 - Debug",
-            "description": "Sets debug build type and x64 arch, and uses sccache",
-            "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "sccache", "vcpkg"]
+            "name": "windows-debug",
+            "displayName": "Windows x64 - Debug",
+            "description": "Sets debug build type and x64 arch",
+            "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "vcpkg"]
         },
         {
-            "name": "ci-windows-release",
-            "displayName": "CI - Windows x64 - Release",
-            "description": "Sets release build type and x64 arch, and uses sccache",
-            "inherits": ["base-windows", "ninja", "release", "clang", "sccache", "vcpkg"]
+            "name": "windows-release",
+            "displayName": "Windows x64 - Release",
+            "description": "Sets release build type and x64 arch",
+            "inherits": ["base-windows", "ninja", "release", "clang", "vcpkg"]
         },
         {
           "name": "clang",
@@ -171,20 +162,8 @@
           }
         },
         {
-            "name": "windows-clang-debug",
-            "displayName": "VSCode - Windows x64 - Debug",
-            "description": "Sets debug build type and x64 arch",
-            "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "vcpkg"]
-        },
-        {
-            "name": "windows-clang-release",
-            "displayName": "VSCode - Windows x64 - Release",
-            "description": "Sets release build type",
-            "inherits": ["base-windows", "ninja", "release", "clang", "vcpkg"]
-        },
-        {
-            "name": "windows-clang-release-capture",
-            "displayName": "VSCode - Windows x64 - Release with capture flags",
+            "name": "windows-release-capture",
+            "displayName": "Windows x64 - Release with capture flags",
             "description": "Release build that takes the --capture-* flags, to measure performance",
             "inherits": ["base-windows", "ninja", "release", "capture", "clang", "vcpkg"]
         },
@@ -199,16 +178,16 @@
             }
         },
         {
-            "name": "ci-osx-debug",
+            "name": "osx-debug",
             "displayName": "Mac OS X - Debug",
-            "description": "Sets debug build type and mac arch, and uses sccache",
-            "inherits": ["base-osx", "debug", "imgui", "capture", "ninja", "sccache", "vcpkg"]
+            "description": "Sets debug build type and mac arch",
+            "inherits": ["base-osx", "debug", "imgui", "capture", "ninja", "vcpkg"]
         },
         {
-            "name": "ci-osx-release",
+            "name": "osx-release",
             "displayName": "Mac OS X - Release",
-            "description": "Sets release build type and uses sccache",
-            "inherits": ["base-osx", "ninja", "release", "sccache", "vcpkg"]
+            "description": "Sets release build type and mac arch",
+            "inherits": ["base-osx", "ninja", "release", "vcpkg"]
         },
         {
             "name": "base-linux",
@@ -221,10 +200,10 @@
             }
         },
         {
-            "name": "ci-linux-debug",
+            "name": "linux-debug",
             "displayName": "Linux - Debug",
-            "description": "Sets debug build type and linux arch, and uses sccache",
-            "inherits": ["base-linux", "debug", "imgui", "capture", "ninja", "sccache", "vcpkg"]
+            "description": "Sets debug build type and linux arch",
+            "inherits": ["base-linux", "debug", "imgui", "capture", "ninja", "vcpkg"]
         },
         {
             "name": "linux-sanitize",
@@ -233,41 +212,10 @@
             "inherits": ["base-linux", "debug", "imgui", "capture", "ninja", "sanitize", "vcpkg"]
         },
         {
-            "name": "ci-linux-release",
+            "name": "linux-release",
             "displayName": "Linux - Release",
             "description": "Sets release build type and linux arch",
-            "inherits": ["base-linux", "ninja", "release", "sccache", "vcpkg"]
-        }
-    ],
-    "buildPresets": [
-        {
-            "name": "windows-release",
-            "displayName": "Windows",
-            "configurePreset": "ci-windows-release"
-        },
-        {
-            "name": "osx-release",
-            "displayName": "Mac",
-            "configurePreset": "ci-osx-release"
-        },
-        {
-            "name": "linux-release",
-            "displayName": "Linux",
-            "configurePreset": "ci-linux-release"
-        }
-    ],
-    "testPresets": [
-        {
-            "name": "windows",
-            "configurePreset": "ci-windows-release"
-        },
-        {
-            "name": "osx",
-            "configurePreset": "ci-osx-release"
-        },
-        {
-            "name": "linux",
-            "configurePreset": "ci-linux-release"
+            "inherits": ["base-linux", "ninja", "release", "vcpkg"]
         }
     ]
 }

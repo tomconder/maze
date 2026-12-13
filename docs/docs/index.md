@@ -82,21 +82,23 @@ The build compiles the yeschef asset converter with cargo, so it needs [Rust](ht
 
 Use a configuration preset to compile `maze`. Possible values are:
 
-| Preset                 | Description                          |
-|------------------------|--------------------------------------|
-| `ci-linux-debug`       | Linux debug build                    |
-| `ci-linux-release`     | Linux release build                  |
-| `ci-osx-debug`         | MacOS debug build                    |
-| `ci-osx-release`       | MacOS release build                  |
-| `ci-windows-debug`     | Windows debug build (uses sccache)   |
-| `ci-windows-release`   | Windows release build (uses sccache) |
-| `windows-clang-debug`  | Windows clang debug build            |
-| `windows-clang-release`| Windows clang release build          |
+| Preset                    | Description                                    |
+|---------------------------|------------------------------------------------|
+| `linux-debug`             | Linux debug build                              |
+| `linux-release`           | Linux release build                            |
+| `linux-sanitize`          | Linux debug build with sanitizers              |
+| `osx-debug`               | MacOS debug build                              |
+| `osx-release`             | MacOS release build                            |
+| `windows-debug`           | Windows debug build                            |
+| `windows-release`         | Windows release build                          |
+| `windows-release-capture` | Windows release build with the capture flags   |
+
+Set `CMAKE_C_COMPILER_LAUNCHER=sccache` and `CMAKE_CXX_COMPILER_LAUNCHER=sccache` in the environment to cache compiles.
 
 To use the preset on Windows:
 
 ```
-cmake.exe -B build --preset windows-clang-release
+cmake.exe -B build --preset windows-release
 cmake.exe --build build --target game
 ```
 

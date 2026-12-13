@@ -171,11 +171,11 @@ jobs:
                 include:
                     - name: windows
                       os: windows-latest
-                      preset: ci-windows-release
+                      preset: windows-release
 
                     - name: linux
                       os: ubuntu-latest
-                      preset: ci-linux-release
+                      preset: linux-release
 
         steps:
             - name: Checkout code
@@ -292,6 +292,9 @@ jobs:
 
             - name: Create build tree
               shell: bash
+              env:
+                  CMAKE_C_COMPILER_LAUNCHER: sccache
+                  CMAKE_CXX_COMPILER_LAUNCHER: sccache
               run: |
                   [[ "$RUNNER_OS" != "Windows" ]] && unset VCPKG_FORCE_SYSTEM_BINARIES
                   cmake -B ${{env.BUILD_DIR}} -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} --preset ${{matrix.preset}}
