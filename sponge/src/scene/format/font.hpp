@@ -3,7 +3,7 @@
 #include "scene/format/assetlayout.generated.hpp"
 
 #include <cstdint>
-#include <map>
+#include <flat_map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,17 +39,17 @@ struct Size {
     std::vector<int32_t> advances;  // per slot
     std::vector<Glyph>   glyphs;    // slot * subpixelPhases + phase
     // (first slot << 16 | second slot) to the change in the first advance.
-    std::map<uint32_t, int32_t> kerning;
+    std::flat_map<uint32_t, int32_t> kerning;
 };
 
 // Glyphs are numbered by slot, not by font glyph index. Slot 0 is the
 // missing glyph: an unknown codepoint advances by its width and draws
 // nothing.
 struct Font {
-    uint32_t                     slotCount{ 0 };
-    std::map<char32_t, uint32_t> slots;
-    std::map<char32_t, uint32_t> tabularSlots;  // with fixed-width digits
-    std::vector<Size>            sizes;
+    uint32_t                          slotCount{ 0 };
+    std::flat_map<char32_t, uint32_t> slots;
+    std::flat_map<char32_t, uint32_t> tabularSlots;  // with fixed-width digits
+    std::vector<Size>                 sizes;
 };
 
 struct ShapedGlyph {

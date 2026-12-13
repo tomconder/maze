@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <map>
+#include <flat_map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -55,7 +55,7 @@ private:
 };
 
 bool takeSlots(Reader& reader, const uint32_t count, const uint32_t slotCount,
-               std::map<char32_t, uint32_t>& slots) {
+               std::flat_map<char32_t, uint32_t>& slots) {
     for (uint32_t i = 0; i < count; i++) {
         SlotEntry entry{};
         if (!reader.take(&entry, 1) || entry.slot >= slotCount) {
