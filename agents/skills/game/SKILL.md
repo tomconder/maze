@@ -26,10 +26,15 @@ the `engine-core` and `platform-backends` skills.
   cubes. Each reads a `MazeRenderFrame` and runs on the render
   thread only; `MazeLayer` passes the shadows, screen size and GPU timer in
   per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.
+* `capture/capturehooks.hpp` / `.cpp` - every `--capture-*` flag and the code
+  they drive. `Maze` owns one `CaptureHooks`; `MazeLayer` calls it from
+  `onUpdate()` and `onRender()`. Like `ImGuiLayer`, the single `#ifdef NDEBUG`
+  in `maze.hpp` picks `capture/noopcapturehooks.hpp`, an inert class of the
+  same name, for release builds, so `Maze` and `MazeLayer` have no capture
+  `#ifdef`. It is a friend of both. Add a new flag there.
 * `capture/framecapture.hpp` / `.cpp` - the `--capture-frames` and
-  `--dump-nan-stats` debug scan (see `docs/capture-flags.md`). Parsed in
-  `createApplication()` under `#ifndef NDEBUG`; `MazeLayer::recordCapture()`
-  feeds it float readbacks on the render thread. Test NaN and Inf by bits,
+  `--dump-nan-stats` debug scan (see `docs/capture-flags.md`).
+  `CaptureHooks` feeds it float readbacks on the render thread. Test NaN and Inf by bits,
   through a pointer: the build uses fast math, so `std::isnan`, `std::isinf`
   and a bit test on a float passed by value all fold to false.
 * `capture/menucapturelayer.hpp` / `.cpp` - the `--capture-menu` debug capture.

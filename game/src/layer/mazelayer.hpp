@@ -1,8 +1,5 @@
 #pragma once
 
-#ifndef NDEBUG
-#include "capture/framecapture.hpp"
-#endif
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "event/mouseevent.hpp"
@@ -39,6 +36,10 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace game::capture {
+class CaptureHooks;
+}
 
 namespace game::layer {
 // Saved as video.shadowQuality. Keep the order: the options list and the
@@ -197,23 +198,9 @@ public:
     // Re-activates an already-loaded layer without going through LoadingLayer.
     void activate();
 
-#ifndef NDEBUG
-    // Debug capture run: renders `frames` frames while the camera turns once,
-    // then the app exits. See FrameCapture. Call before the app runs.
-    // `off` is a comma list of passes to disable for the run, to find which
-    // one costs frame time: aa, bloom, ssao, ssr, shadow, pointshadow, probe,
-    // planar, lod (draw LOD0 for every mesh, for an A/B of the cluster cut).
-    // Two more change how the run measures: shadowcache draws the shadow map
-    // and the point light cubes every frame, and gputimer turns the per-pass
-    // GPU timer off. A non-zero `walk` moves the camera that many world units
-    // per update along +X and keeps its yaw fixed, instead of turning it: a
-    // walk shows how often a cascade redraws, which a turn cannot. A non-zero
-    // `cascades` sets the shadow cascade count for the run. A `lights` of 0 or
-    // more sets the point light count.
-    void enableCapture(uint32_t frames, bool stats, std::string off = {},
-                       float walk = 0.F, uint32_t cascades = 0,
-                       int32_t lights = -1);
-#endif
+    // Debug capture runs read and drive the layer; see
+    // capture/capturehooks.hpp.
+    friend class capture::CaptureHooks;
 
 private:
     // The three steps of finishLoading() that need no GL and no thread: the
@@ -355,17 +342,6 @@ private:
     // Capture runs only; null otherwise, which turns gpuBegin and gpuEnd into
     // no-ops.
     mutable std::optional<sponge::platform::opengl::debug::GpuTimer> gpuTimer;
-#ifndef NDEBUG
-    std::optional<game::capture::FrameCapture> frameCapture;
-    std::string                                captureOff;
-    // Skip the GPU timer, to measure its own cost.
-    bool gpuTimerOff = false;
-    // Degrees of yaw per update while capturing; 0 leaves the camera alone.
-    float captureYawStep = 0.F;
-    // World units per update along +X while capturing; 0 leaves the camera
-    // alone.
-    float captureWalkStep = 0.F;
-#endif
 
     void onWindowFocus(const sponge::event::WindowFocusEvent& event);
 
@@ -388,9 +364,6 @@ private:
     void bindLitShader(const std::shared_ptr<
                            sponge::platform::opengl::renderer::Shader>& shader,
                        const thread::MazeRenderFrame& frame) const;
-#ifndef NDEBUG
-    void recordCapture(bool fxaaActive, bool taaActive, uint32_t bloomTexId);
-#endif
     // Names a pass in the GPU timer and in RenderDoc / Nsight captures.
     void gpuBegin(std::string_view name) const {
         passes::gpuBegin(gpuTimer, name);

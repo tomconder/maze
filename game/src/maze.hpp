@@ -13,6 +13,12 @@
 #include "layer/splashscreenlayer.hpp"
 #include "platform/glfw/core/application.hpp"
 
+#ifdef NDEBUG
+#include "capture/noopcapturehooks.hpp"
+#else
+#include "capture/capturehooks.hpp"
+#endif
+
 #ifdef ENABLE_IMGUI
 #include "layer/imgui/imguilayer.hpp"
 #else
@@ -27,34 +33,14 @@
 #include <string>
 
 namespace game {
-#ifndef NDEBUG
-// Debug builds only; the command-line flags fill it in.
-struct CaptureOptions {
-    // Non-zero skips the splash and intro screens, loads the maze and renders
-    // that many frames, then exits. See FrameCapture.
-    uint32_t    frames   = 0;
-    bool        nanStats = false;
-    std::string off;
-    float       walk     = 0.F;
-    uint32_t    cascades = 0;
-    int32_t     lights   = -1;
-    // Non-empty skips the splash, shows that menu screen and writes one
-    // capture. See MenuCaptureLayer.
-    std::string menu;
-    // Non-empty loads assets/scenes/<scene>.yaml instead of maze.yaml.
-    std::string scene;
-};
-#endif
-
 class Maze final : public sponge::platform::glfw::core::Application {
 public:
-#ifdef NDEBUG
-    explicit Maze(
-        sponge::platform::glfw::core::ApplicationSpecification specification);
-#else
     Maze(sponge::platform::glfw::core::ApplicationSpecification specification,
-         CaptureOptions                                         capture = {});
-#endif
+         capture::CaptureHooks                                  captureHooks);
+
+    capture::CaptureHooks& getCaptureHooks() {
+        return captureHooks;
+    }
 
     bool onUserCreate() override;
 
@@ -135,12 +121,9 @@ private:
     // The render thread clears it when a capture run ends.
     std::atomic<bool> isRunning{ true };
 
-#ifndef NDEBUG
-    CaptureOptions capture;
-
-    void setUpCapture();
-    void startCaptureLoad();
-#endif
+    // Before mazeLayer, which reads the scene it names.
+    capture::CaptureHooks captureHooks;
+    friend class capture::CaptureHooks;
 
     std::shared_ptr<layer::menu::AudioMenu> audioMenu =
         std::make_shared<layer::menu::AudioMenu>();

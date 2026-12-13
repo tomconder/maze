@@ -9,9 +9,6 @@
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"
-#ifndef NDEBUG
-#include "platform/opengl/renderer/readback.hpp"
-#endif
 #include "platform/opengl/renderer/rendererapi.hpp"
 #include "platform/opengl/scene/mesh.hpp"
 #include "scene/gamecamera.hpp"
@@ -85,10 +82,6 @@ using sponge::platform::glfw::core::Application;
 using sponge::platform::opengl::debug::GpuTimer;
 using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::renderer::DepthFunc;
-#ifndef NDEBUG
-using sponge::platform::opengl::renderer::readBackBuffer;
-using sponge::platform::opengl::renderer::readTexture;
-#endif
 using sponge::platform::opengl::renderer::RendererAPI;
 using sponge::platform::opengl::renderer::Shader;
 using sponge::platform::opengl::scene::AlphaPass;
@@ -395,18 +388,7 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
         return true;
     }
 
-#ifndef NDEBUG
-    // A capture run moves the camera whatever the UI holds: an ImGui window
-    // under the pointer, or an overlay, would otherwise freeze the turn or the
-    // walk and the run would measure a still camera.
-    if (captureYawStep != 0.F) {
-        camera->mouseMove({ captureYawStep, 0.F });
-    }
-    if (captureWalkStep != 0.F) {
-        camera->setPosition(camera->getPosition() +
-                            glm::vec3(captureWalkStep, 0.F, 0.F));
-    }
-#endif
+    Maze::get().getCaptureHooks().beforeUpdate(*this);
 
     auto&      inputManager = Application::get().getInputManager();
     const bool overlayActive =
@@ -726,15 +708,13 @@ void MazeLayer::onRender() {
         return;
     }
 
-#ifndef NDEBUG
-    if (frameCapture && !frameCapture->wantsStats() && !gpuTimerOff) {
+    if (Maze::get().getCaptureHooks().wantsGpuTimer()) {
         if (!gpuTimer) {
             gpuTimer.emplace();
         }
         SPONGE_PROFILE_SECTION("gpu timer begin");
         gpuTimer->nextFrame();
     }
-#endif
 
     // Pick up whichever occlusion queries resolved since last frame, before
     // any pass decides what's visible.
@@ -815,15 +795,7 @@ void MazeLayer::onRender() {
     }
 
     [[maybe_unused]] const size_t opaqueIndices = renderGameObjects(frame);
-#ifndef NDEBUG
-    // Same objects, same cut: the opaque pass draws exactly what the prepass
-    // laid depth for. A difference means one of them did not use this
-    // frame's cut.
-    if (prepassIndices != opaqueIndices) {
-        SPONGE_ERROR("LOD mismatch: prepass drew {} indices, opaque pass {}",
-                     prepassIndices, opaqueIndices);
-    }
-#endif
+    Maze::get().getCaptureHooks().checkLod(prepassIndices, opaqueIndices);
 
     // The cubes are in the prepass too, so their depth is already in the
     // buffer — GL_LESS would reject every one of their fragments. They stay
@@ -858,119 +830,11 @@ void MazeLayer::onRender() {
         gpuTimer->endFrame();
     }
 
-#ifndef NDEBUG
-    // Before the first populated frame the scene is the untouched defaults.
-    if (frameCapture && frame.populated) {
-        SPONGE_PROFILE_SECTION("recordCapture");
-        recordCapture(fxaaActive, taaActive, bloom.texture);
-    }
-#endif
+    Maze::get().getCaptureHooks().afterRender(*this, frame, fxaaActive,
+                                              taaActive, bloom.texture);
 
     RendererAPI::setDepth(DepthFunc::LessEqual, true);
 }
-
-#ifndef NDEBUG
-void MazeLayer::enableCapture(const uint32_t frames, const bool stats,
-                              std::string off, const float walk,
-                              const uint32_t cascades, const int32_t lights) {
-    frameCapture.emplace(frames, stats);
-    captureOff      = std::move(off);
-    gpuTimerOff     = ("," + captureOff + ",").contains(",gputimer,");
-    lodOff          = ("," + captureOff + ",").contains(",lod,");
-    captureWalkStep = walk;
-    if (cascades != 0) {
-        setShadowCascades(cascades);
-    }
-    if (lights >= 0) {
-        // finishLoading() applies live.numLights to the shader.
-        edit([lights](auto& s) {
-            s.numLights = std::min(lights, maxPointLights);
-        });
-    }
-    captureYawStep =
-        walk != 0.F ? 0.F : 360.F / static_cast<float>(std::max(frames, 1U));
-}
-
-void MazeLayer::recordCapture(const bool fxaaActive, const bool taaActive,
-                              const uint32_t bloomTexId) {
-    if (frameCapture->done()) {
-        return;
-    }
-    if (!captureOff.empty()) {
-        const auto list = "," + captureOff + ",";
-        const auto has  = [&list](const std::string& name) {
-            return list.contains("," + name + ",");
-        };
-        if (has("shadowcache")) {
-            shadows->drawEveryFrame();
-        }
-        if (has("pointshadow")) {
-            shadows->disablePoint();
-        }
-        if (has("aa")) {
-            setAntiAliasing(AntiAliasing::None);
-        }
-        if (has("bloom")) {
-            edit([](auto& s) { s.bloomEnabled = false; });
-        }
-        if (has("ssao")) {
-            setSsaoEnabled(false);
-        }
-        if (has("ssr")) {
-            edit([](auto& s) { s.ssrEnabled = false; });
-        }
-        if (has("shadow")) {
-            setDirectionalLightCastsShadow(false);
-        }
-        if (has("probe")) {
-            edit([](auto& s) { s.probeEnabled = false; });
-        }
-        if (has("gi")) {
-            edit([](auto& s) { s.giEnabled = false; });
-        }
-        if (has("planar")) {
-            edit([](auto& s) { s.planarEnabled = false; });
-        }
-        captureOff.clear();
-    }
-    const auto& loop = Maze::get().loopTimes;
-    frameCapture->recordLoop(
-        { loop.renderTaskUs.load(std::memory_order_relaxed),
-          loop.flipUs.load(std::memory_order_relaxed),
-          loop.updateTaskUs.load(std::memory_order_relaxed),
-          loop.waitRenderUs.load(std::memory_order_relaxed),
-          loop.waitUpdateUs.load(std::memory_order_relaxed) });
-    frameCapture->beginFrame();
-
-    // Reading a stage costs a GPU stall, so without stats only the last frame
-    // is read.
-    if (frameCapture->wantsStats() || frameCapture->isLastFrame()) {
-        // RGB16F stages, before anything quantizes them to 8 bits.
-        frameCapture->record("scene", readTexture(sceneTarget->getTexture()),
-                             true);
-        if (bloomTexId != 0) {
-            frameCapture->record("bloom", readTexture(bloomTexId), true);
-        }
-        if (fxaaActive) {
-            frameCapture->record("tonemap",
-                                 readTexture(post->fxaaInputTexture()), false);
-        } else if (taaActive) {
-            frameCapture->record("tonemap",
-                                 readTexture(post->taaInputTexture()), false);
-            frameCapture->record("taa", readTexture(post->taaResolvedTexture()),
-                                 false);
-        }
-        // What a screen capture sees: 8 bits, dithered.
-        frameCapture->record("backbuffer", readBackBuffer(), false);
-    }
-
-    if (frameCapture->done()) {
-        frameCapture->report(gpuTimer ? gpuTimer->summary(60) :
-                                        GpuTimer::Summary{});
-        Maze::get().exit();
-    }
-}
-#endif
 
 float MazeLayer::getAmbientStrength() const {
     return ambientStrength;
