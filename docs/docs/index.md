@@ -117,5 +117,5 @@ build/maze/maze.app
 Run `maze` from its own directory. It loads its assets from a path that is relative to the working directory. From any
 other directory no assets load and the window stays grey.
 
-Debug builds also take capture flags that render a fixed run, or one menu screen at any window size, and write the
+Builds with `ENABLE_CAPTURE` (the debug presets) also take capture flags that render a fixed run, or one menu screen at any window size, and write the
 results to files. See [Capture flags](capture.md).

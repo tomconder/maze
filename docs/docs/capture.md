@@ -1,6 +1,6 @@
-# Capture flags (debug builds)
+# Capture flags (builds with `ENABLE_CAPTURE`)
 
-> These arguments exist only in debug builds. A release build ignores them and starts normally.
+> These arguments exist only when CMake sets `ENABLE_CAPTURE`, which the debug presets do. A release build needs `-DENABLE_CAPTURE=ON` or the `windows-clang-release-capture` preset. Without it the flags are ignored and the game starts normally.
 
 A capture run skips the splash and intro screens and loads the maze. (`--capture-menu` shows one menu screen instead, and `--capture-menu` with `--dump-yoga` opens no window.) It uses a 1600x900 window by default, with vsync off, so
 runs compare. The camera turns once over the run, unless `--capture-walk` moves it. The run writes its results to the working directory and then exits.
@@ -44,8 +44,9 @@ maze.exe --capture-menu=intro --dump-yoga --capture-size=1920x1080
 Notes:
 
 * The back buffer cannot show NaN: it reads as black. Use the float stages. PNG files hold 8 bits, so radiance above 1 and NaN
-  do not show in them; the `.pfm` files keep them. Debug builds link libspng for the PNG files.
+  do not show in them; the `.pfm` files keep them. Builds with `ENABLE_CAPTURE` link libspng for the PNG files.
 * A stage read stalls the GPU. Without `--dump-nan-stats`, only the last frame is read, so the frame times stay valid.
   With `--dump-nan-stats`, every frame stalls, and no timing file is written.
-* Debug builds run slower than release builds, and the CPU cost is higher. Use a capture run to compare passes with each
-  other, not to measure the speed of a release build. A 600-frame `--dump-nan-stats` run takes minutes.
+* Debug builds run slower than release builds, and the CPU cost is higher. Use a debug capture run to compare passes with
+  each other. To measure the speed of a release build, build it with `ENABLE_CAPTURE`. `--capture-scene=lodtest` needs a
+  debug build, because a release build does not bake that scene. A 600-frame `--dump-nan-stats` run takes minutes.

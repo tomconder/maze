@@ -46,7 +46,7 @@ build/maze/maze.app
 
 Debug capture flags and Linux leak checks: see `docs/capture-flags.md`. Run from the build directory.
 
-To check a menu without a window, build Debug and run `maze.exe --capture-menu=display --capture-hidden`. It writes `capture_menu_<name>.png` to the working directory and exits. Names: `intro`, `exit`, `display`, `keyboard`, `audio`, `confirm`, `reset`. Release builds ignore the flag.
+To check a menu without a window, build Debug (or any build with `ENABLE_CAPTURE`) and run `maze.exe --capture-menu=display --capture-hidden`. It writes `capture_menu_<name>.png` to the working directory and exits. Names: `intro`, `exit`, `display`, `keyboard`, `audio`, `confirm`, `reset`. Builds without `ENABLE_CAPTURE` ignore the flag. To capture from an optimized build, configure `windows-clang-release-capture` (or add `-DENABLE_CAPTURE=ON`); use it for CPU times, not for `render_check.py`.
 
 # Before you commit
 

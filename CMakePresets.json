@@ -47,6 +47,14 @@
             }
         },
         {
+            "name": "capture",
+            "description": "Enable the --capture-* flags",
+            "hidden": true,
+            "cacheVariables": {
+                "ENABLE_CAPTURE": "ON"
+            }
+        },
+        {
             "name": "ninja",
             "description": "Build using Ninja generator",
             "hidden": true,
@@ -141,7 +149,7 @@
             "name": "ci-windows-debug",
             "displayName": "CI - Windows x64 - Debug",
             "description": "Sets debug build type and x64 arch, and uses sccache",
-            "inherits": ["base-windows", "debug", "imgui", "ninja", "clang", "sccache", "vcpkg"]
+            "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "sccache", "vcpkg"]
         },
         {
             "name": "ci-windows-release",
@@ -166,13 +174,19 @@
             "name": "windows-clang-debug",
             "displayName": "VSCode - Windows x64 - Debug",
             "description": "Sets debug build type and x64 arch",
-            "inherits": ["base-windows", "debug", "imgui", "ninja", "clang", "vcpkg"]
+            "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "vcpkg"]
         },
         {
             "name": "windows-clang-release",
             "displayName": "VSCode - Windows x64 - Release",
             "description": "Sets release build type",
             "inherits": ["base-windows", "ninja", "release", "clang", "vcpkg"]
+        },
+        {
+            "name": "windows-clang-release-capture",
+            "displayName": "VSCode - Windows x64 - Release with capture flags",
+            "description": "Release build that takes the --capture-* flags, to measure performance",
+            "inherits": ["base-windows", "ninja", "release", "capture", "clang", "vcpkg"]
         },
         {
             "name": "base-osx",
@@ -188,7 +202,7 @@
             "name": "ci-osx-debug",
             "displayName": "Mac OS X - Debug",
             "description": "Sets debug build type and mac arch, and uses sccache",
-            "inherits": ["base-osx", "debug", "imgui", "ninja", "sccache", "vcpkg"]
+            "inherits": ["base-osx", "debug", "imgui", "capture", "ninja", "sccache", "vcpkg"]
         },
         {
             "name": "ci-osx-release",
@@ -210,13 +224,13 @@
             "name": "ci-linux-debug",
             "displayName": "Linux - Debug",
             "description": "Sets debug build type and linux arch, and uses sccache",
-            "inherits": ["base-linux", "debug", "imgui", "ninja", "sccache", "vcpkg"]
+            "inherits": ["base-linux", "debug", "imgui", "capture", "ninja", "sccache", "vcpkg"]
         },
         {
             "name": "linux-sanitize",
             "displayName": "Linux - Debug with sanitizers",
             "description": "Debug build with AddressSanitizer, LeakSanitizer and UBSan",
-            "inherits": ["base-linux", "debug", "imgui", "ninja", "sanitize", "vcpkg"]
+            "inherits": ["base-linux", "debug", "imgui", "capture", "ninja", "sanitize", "vcpkg"]
         },
         {
             "name": "ci-linux-release",
