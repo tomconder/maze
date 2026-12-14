@@ -123,7 +123,7 @@ private:
     void uploadUBO() const;
     void writeUBO(const UBOBlock& block, GLint offset, const void* data,
                   size_t bytes) const;
-    bool trySetInUBO(std::string_view name, const void* data, size_t bytes,
-                     size_t typeSize) const;
+    bool trySetInUBO(std::string_view name, const void* data,
+                     size_t bytes) const;
 };
 }  // namespace sponge::platform::opengl::renderer

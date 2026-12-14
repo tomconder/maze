@@ -113,10 +113,6 @@ bool Maze::onUserUpdate(const double elapsedTime) {
     return Application::onUserUpdate(elapsedTime);
 }
 
-bool Maze::onUserDestroy() {
-    return true;
-}
-
 void Maze::onEvent(sponge::event::Event& event) {
     sponge::event::EventDispatcher dispatcher(event);
 

@@ -9,7 +9,6 @@ namespace sponge::input {
 
 enum class BindingType : uint8_t {
     Key,
-    MouseButton,
     MouseAxisX,
     MouseAxisY,
     GamepadButton,

@@ -67,7 +67,6 @@ public:
         return shader;
     }
 
-    uint32_t getDepthMapTextureId() const;
     uint32_t getHeight() const;
     uint32_t getWidth() const;
 

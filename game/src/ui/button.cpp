@@ -50,10 +50,6 @@ void Button::setButtonColor(const glm::vec4& val) {
     color = glm::vec4(val);
 }
 
-void Button::setTextColor(const glm::vec3& val) {
-    textColor = glm::vec3(val);
-}
-
 void Button::setBorderWidth(const float val) {
     borderWidth = val;
 }

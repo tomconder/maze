@@ -104,15 +104,6 @@ void Settings::save() {
     }
 }
 
-std::string Settings::getString(const std::string& key,
-                                const std::string& defaultValue) {
-    const auto* value = navigate(key);
-    if (value == nullptr || !value->is_string()) {
-        return defaultValue;
-    }
-    return value->get_value<std::string>();
-}
-
 bool Settings::getBool(const std::string& key, const bool defaultValue) {
     const auto* value = navigate(key);
     if (value == nullptr || !value->is_boolean()) {
@@ -132,10 +123,6 @@ uint32_t Settings::getUInt32(const std::string& key,
         return defaultValue;
     }
     return static_cast<uint32_t>(number);
-}
-
-void Settings::set(const std::string& key, const std::string& value) {
-    navigateOrCreate(key) = value;
 }
 
 void Settings::set(const std::string& key, const bool value) {

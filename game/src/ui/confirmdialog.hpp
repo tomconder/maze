@@ -31,14 +31,6 @@ public:
     void open(std::string_view newTitle, std::string_view newMessage,
               float seconds, bool defaultAccept);
 
-    void close() {
-        opened = false;
-    }
-
-    bool isOpen() const {
-        return opened;
-    }
-
     void setFontSize(uint32_t size);
 
     // Left, Right, Confirm and Back. Consumes what it uses.
@@ -62,7 +54,6 @@ private:
     std::unique_ptr<Button>                                acceptButton;
     std::unique_ptr<Button>                                cancelButton;
 
-    bool  opened       = false;
     bool  acceptChosen = true;
     bool  timed        = false;
     float remaining    = 0.F;

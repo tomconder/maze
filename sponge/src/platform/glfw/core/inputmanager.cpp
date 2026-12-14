@@ -405,14 +405,6 @@ InputManager::BindingState
                 state.axis   = state.held ? axisScale : 0.f;
             }
             break;
-        case BindingType::MouseButton:
-            if (!gamepadActive && rawCode >= 0 &&
-                rawCode <= GLFW_MOUSE_BUTTON_LAST) {
-                state.held   = mouseDown[rawCode];
-                state.active = mouseDown[rawCode] && !mousePrev[rawCode];
-                state.axis   = state.held ? axisScale : 0.f;
-            }
-            break;
         case BindingType::MouseAxisX:
         case BindingType::MouseAxisY:
             if (!gamepadActive) {

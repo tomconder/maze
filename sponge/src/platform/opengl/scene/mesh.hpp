@@ -123,12 +123,6 @@ public:
     uint32_t getLod0IndexCount() const {
         return lod0IndexCount;
     }
-    int32_t getBaseVertex() const {
-        return baseVertex;
-    }
-    uint32_t getFirstIndex() const {
-        return firstIndex;
-    }
 
     // Null until initShader() runs. Every Mesh calls it, so a scene with no
     // models has to call it itself. GL thread only.

@@ -146,7 +146,7 @@ void installCallbacks(GLFWwindow* window) {
                 return;
             }
 
-            event::MouseMovedEvent event(0.F, 0.F, static_cast<float>(x),
+            event::MouseMovedEvent event(static_cast<float>(x),
                                          static_cast<float>(y));
             dataOf(win)->eventCallback(event);
         });
@@ -170,7 +170,6 @@ void installCallbacks(GLFWwindow* window) {
 }  // namespace
 
 void Window::init(const sponge::core::WindowProps& props) {
-    data.title  = props.title;
     data.width  = props.width;
     data.height = props.height;
 

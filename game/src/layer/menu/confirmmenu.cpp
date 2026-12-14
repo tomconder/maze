@@ -105,7 +105,6 @@ void ConfirmMenu::finish(const ui::ConfirmResult result) {
     if (result == ui::ConfirmResult::Pending) {
         return;
     }
-    dialog->close();
     setActive(false);
     wasActiveLastFrame = false;
     if (const auto callback = std::exchange(onResult, nullptr); callback) {
