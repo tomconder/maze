@@ -14,7 +14,6 @@ struct GameCameraCreateInfo {
 
 class GameCamera final {
 public:
-    GameCamera() = delete;
     explicit GameCamera(const GameCameraCreateInfo& createInfo);
 
     void setViewportSize(uint32_t viewportWidth, uint32_t viewportHeight);

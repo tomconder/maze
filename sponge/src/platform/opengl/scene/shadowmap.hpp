@@ -46,7 +46,6 @@ public:
         float     aspect      = 1.F;
     };
 
-    ShadowMap() = delete;
     explicit ShadowMap(uint32_t res);
     ~ShadowMap();
 

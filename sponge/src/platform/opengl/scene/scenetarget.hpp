@@ -27,7 +27,6 @@ enum class ToneMapper : uint8_t {
 // is a radiance value rather than a point on an already-compressed curve.
 class SceneTarget {
 public:
-    SceneTarget() = delete;
     SceneTarget(uint32_t width, uint32_t height);
     ~SceneTarget();
 

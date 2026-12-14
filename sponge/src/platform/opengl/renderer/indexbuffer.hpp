@@ -13,9 +13,6 @@ public:
     IndexBuffer(const IndexBuffer& indexBuffer)            = delete;
     IndexBuffer& operator=(const IndexBuffer& indexBuffer) = delete;
 
-    IndexBuffer(IndexBuffer&& other) noexcept;
-    IndexBuffer& operator=(IndexBuffer&& other) noexcept;
-
     ~IndexBuffer();
 
     uint32_t getId() const {

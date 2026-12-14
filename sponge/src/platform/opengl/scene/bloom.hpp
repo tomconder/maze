@@ -11,7 +11,6 @@ namespace sponge::platform::opengl::scene {
 
 class Bloom {
 public:
-    Bloom() = delete;
     Bloom(uint32_t width, uint32_t height);
     ~Bloom();
 

@@ -11,7 +11,6 @@ namespace sponge::platform::opengl::scene {
 
 class FXAA {
 public:
-    FXAA() = delete;
     FXAA(uint32_t width, uint32_t height);
     ~FXAA();
 

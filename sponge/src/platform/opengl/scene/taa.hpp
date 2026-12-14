@@ -18,7 +18,6 @@ namespace sponge::platform::opengl::scene {
 // velocity buffer and clamping it to the current 3x3 colour box.
 class TAA {
 public:
-    TAA() = delete;
     TAA(uint32_t width, uint32_t height);
     ~TAA();
 
