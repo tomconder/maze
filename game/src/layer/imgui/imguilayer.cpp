@@ -22,16 +22,16 @@
 #include "version.hpp"
 
 namespace {
-constexpr ImColor                         darkDebugColor{ .3F, .8F, .8F, 1.F };
-constexpr ImColor                         darkErrorColor{ .7F, .3F, 0.3F, 1.F };
-constexpr ImColor                         darkWarnColor{ .8F, .8F, 0.3F, 1.F };
-constexpr std::array<std::string_view, 4> categories = {
+constexpr ImColor    darkDebugColor{ .3F, .8F, .8F, 1.F };
+constexpr ImColor    darkErrorColor{ .7F, .3F, 0.3F, 1.F };
+constexpr ImColor    darkWarnColor{ .8F, .8F, 0.3F, 1.F };
+constexpr std::array categoryNames = {
     "categories",
     "app",
     "sponge",
     "opengl",
 };
-constexpr std::array<std::string_view, 7> logLevels = {
+constexpr std::array levelNames = {
     SPDLOG_LEVEL_NAME_TRACE.data(), SPDLOG_LEVEL_NAME_DEBUG.data(),
     SPDLOG_LEVEL_NAME_INFO.data(),  SPDLOG_LEVEL_NAME_WARNING.data(),
     SPDLOG_LEVEL_NAME_ERROR.data(), SPDLOG_LEVEL_NAME_CRITICAL.data(),
@@ -52,10 +52,8 @@ constexpr float  logHeight     = 220.F;
 }  // namespace
 
 namespace game::layer::imgui {
-bool                     ImGuiLayer::hasAppInfoMenu = true;
-bool                     ImGuiLayer::hasLogMenu     = true;
-std::vector<const char*> ImGuiLayer::levelNames;
-std::vector<const char*> ImGuiLayer::categoryNames;
+bool ImGuiLayer::hasAppInfoMenu = true;
+bool ImGuiLayer::hasLogMenu     = true;
 
 std::array<float, ImGuiLayer::historyLength> ImGuiLayer::meshVisibleHistory{};
 int                                          ImGuiLayer::historyOffset = 0;
@@ -64,17 +62,7 @@ using sponge::layer::Layer;
 using sponge::layer::LayerStack;
 using sponge::platform::opengl::renderer::AssetManager;
 
-ImGuiLayer::ImGuiLayer() : Layer("imgui") {
-    levelNames.reserve(logLevels.size());
-    for (const auto& s : logLevels) {
-        levelNames.push_back(s.data());
-    }
-
-    categoryNames.reserve(categories.size());
-    for (const auto& s : categories) {
-        categoryNames.push_back(s.data());
-    }
-}
+ImGuiLayer::ImGuiLayer() : Layer("imgui") {}
 
 void ImGuiLayer::onImGuiRender() {
     const auto window = Maze::get().getWindow();
@@ -543,7 +531,8 @@ void ImGuiLayer::showLogWindow(const float width, const float height) {
     ImGui::End();
 }
 
-float ImGuiLayer::getLogSelectionMaxWidth(const std::span<const char*> list) {
+float ImGuiLayer::getLogSelectionMaxWidth(
+    const std::span<const char* const> list) {
     const auto maxWidth = std::accumulate(
         list.begin(), list.end(), 0.0f,
         [](const float currMax, const char* item) {
@@ -672,7 +661,7 @@ void ImGuiLayer::showLogControls(ImGuiTextFilter&           filter,
 
     ImGui::SetNextItemWidth(categoriesWidth);
     ImGui::Combo("##categories", reinterpret_cast<int*>(&activeCategory),
-                 categoryNames.data(), static_cast<int>(categories.size()));
+                 categoryNames.data(), static_cast<int>(categoryNames.size()));
     ImGui::SameLine();
 
     ImGui::TextUnformatted("Filter:");
@@ -728,7 +717,7 @@ bool ImGuiLayer::shouldShowLogMessage(
     }
 
     if (activeCategory > 0) {
-        if (const auto category = std::string(categories[activeCategory]);
+        if (const auto category = std::string(categoryNames[activeCategory]);
             !isCaseInsensitiveEqual(loggerName, category)) {
             return false;
         }

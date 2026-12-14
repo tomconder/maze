@@ -29,6 +29,12 @@ constexpr std::array<const char*, rowCount> volumeKeys = {
     "audio.musicVolume",
 };
 
+constexpr std::array<void (*)(float), rowCount> volumeSetters = {
+    sponge::platform::audio::Audio::setMasterVolume,
+    sponge::platform::audio::Audio::setSfxVolume,
+    sponge::platform::audio::Audio::setMusicVolume,
+};
+
 game::layer::menu::ScrollMenuStyle audioStyle() {
     return {
         .name     = "audio",
@@ -65,27 +71,13 @@ void AudioMenu::onAttach() {
 
 void AudioMenu::applyVolume(const AudioMenuItem item, const bool save) const {
     using sponge::core::Settings;
-    using sponge::platform::audio::Audio;
 
-    const auto value   = sliders[static_cast<size_t>(item)]->getValue();
+    const auto row     = static_cast<size_t>(item);
+    const auto value   = sliders[row]->getValue();
     const auto percent = static_cast<uint32_t>(std::lround(value * 100.F));
 
-    switch (item) {
-        case AudioMenuItem::MasterVolume:
-            Audio::setMasterVolume(value);
-            Settings::set("audio.masterVolume", percent);
-            break;
-        case AudioMenuItem::SfxVolume:
-            Audio::setSfxVolume(value);
-            Settings::set("audio.sfxVolume", percent);
-            break;
-        case AudioMenuItem::MusicVolume:
-            Audio::setMusicVolume(value);
-            Settings::set("audio.musicVolume", percent);
-            break;
-        default:
-            return;
-    }
+    volumeSetters[row](value);
+    Settings::set(volumeKeys[row], percent);
 
     if (save) {
         Settings::save();

@@ -119,10 +119,9 @@ MazeLayer::MazeLayer(const std::string_view scenePath) :
     ambientStrength       = sceneDesc.lighting.ambient.strength;
     ao                    = sceneDesc.lighting.ambient.ambientOcclusion;
     live.attenuationIndex = sceneDesc.lighting.point.attenuationIndex;
-    live.numLights =
-        std::clamp(sceneDesc.lighting.point.count, 0, maxPointLights);
-    live.bloomThreshold = sceneDesc.bloom.threshold;
-    live.bloomIntensity = sceneDesc.bloom.intensity;
+    live.numLights        = sceneDesc.lighting.point.count;
+    live.bloomThreshold   = sceneDesc.bloom.threshold;
+    live.bloomIntensity   = sceneDesc.bloom.intensity;
 
     // Saved from the options screen, which opens before the maze has loaded,
     // so the values must be right here and not only after finishLoading().
@@ -400,8 +399,8 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
 
     if (Application::get().isEventHandledByImGui()) {
         mouseButtonPressed = false;
-    } else {
-        if (!overlayActive && snap.isActive(GameAction::Pause)) {
+    } else if (!overlayActive) {
+        if (snap.isActive(GameAction::Pause)) {
             Maze::get().getExitMenu()->setActive(true);
             Application::get().requestMouseVisible(true);
             inputManager.setMouseLookActive(false);
@@ -412,14 +411,12 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
             }
         }
 
-        if (!overlayActive && snap.isActive(GameAction::ToggleDebugUI)) {
+        if (snap.isActive(GameAction::ToggleDebugUI)) {
             isImguiOpen = !isImguiOpen;
             Maze::get().getImGuiLayer()->setActive(isImguiOpen);
         }
 
-        if (!overlayActive) {
-            updateCamera(snap, elapsedTime);
-        }
+        updateCamera(snap, elapsedTime);
     }
 
     // Write the snapshot to the slot not being read by the render thread.
@@ -732,14 +729,8 @@ void MazeLayer::onRender() {
     // Shadow cascades and point light cubes.
     shadows->render(frame, gpuTimer);
 
-    // The reflection probe, once, after the shadow map it lights with. Waits
-    // for the first fully populated frame: finishLoading() pre-seeds
-    // objectModels into both slots before any real captureRenderFrame() runs,
-    // so checking objectModels alone would capture from the slot's untouched
-    // defaults instead — shadow pass skipped, lightSpaceMatrix never written,
-    // numLights 0, ssaoEnabled true.
-    if (reflections->hasProbe() && !reflections->probeReady() &&
-        frame.populated) {
+    // The reflection probe, once, after the shadow map it lights with.
+    if (reflections->hasProbe() && !reflections->probeReady()) {
         reflections->captureProbe(frame, *shadows);
     }
 
@@ -765,7 +756,7 @@ void MazeLayer::onRender() {
     }
 
     // Light culling.
-    if (clusteredLights && frame.settings.numLights > 0) {
+    if (frame.settings.numLights > 0) {
         SPONGE_PROFILE_SECTION("lightcull");
         gpuBegin("lightcull");
         clusteredLights->update(
@@ -983,9 +974,7 @@ void MazeLayer::queueResize(const uint32_t w, const uint32_t h) const {
 
 void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
                               const thread::MazeRenderFrame& frame) const {
-    if (clusteredLights) {
-        clusteredLights->bindSSBOs();
-    }
+    clusteredLights->bindSSBOs();
     shader->setFloat2("screenSize",
                       glm::vec2(static_cast<float>(frame.screenWidth),
                                 static_cast<float>(frame.screenHeight)));

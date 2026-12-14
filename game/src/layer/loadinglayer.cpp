@@ -69,10 +69,6 @@ void LoadingLayer::onAttach() {
         .path = std::string(fontPath),
     };
     font = AssetManager::createFont(fontCreateInfo);
-
-    for (const auto& shader : { Quad::getShader(), font->getShader() }) {
-        shader->setMat4("projection", orthoCamera->getProjection());
-    }
 }
 
 void LoadingLayer::onDetach() {

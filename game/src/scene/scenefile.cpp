@@ -174,24 +174,11 @@ void readObjects(const node&                            root,
         object.translation = readVec3(entry, "translation", object.translation);
         object.emissive    = readVec3(entry, "emissive", object.emissive);
 
-        // readFloat() falls back silently on a wrong type, so
-        // "reflective: true" is an easy slip.
-        if (const auto* value = find(entry, "reflective");
-            value != nullptr && !value->is_float_number() &&
-            !value->is_integer()) {
-            SPONGE_WARN("Scene object '{}' reflective is not a number, ignored",
-                        object.name);
-        }
         object.reflective = readFloat(entry, "reflective", object.reflective);
         if (object.reflective < 0.F || object.reflective > 1.F) {
             SPONGE_WARN("Scene object '{}' reflective {} clamped to [0, 1]",
                         object.name, object.reflective);
             object.reflective = glm::clamp(object.reflective, 0.F, 1.F);
-        }
-        if (const auto* value = find(entry, "planar");
-            value != nullptr && !value->is_boolean()) {
-            SPONGE_WARN("Scene object '{}' planar is not a boolean, ignored",
-                        object.name);
         }
         object.planar = readBool(entry, "planar", object.planar);
         if (object.planar && object.reflective <= 0.F) {

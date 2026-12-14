@@ -2,25 +2,15 @@
 
 #include "platform/opengl/scene/quad.hpp"
 
-#include <glm/glm.hpp>
 #include <yoga/Yoga.h>
 
 #include <memory>
 
 namespace game::ui {
 
-struct CheckboxCreateInfo {
-    float     cornerRadius    = 4.F;
-    float     borderWidth     = 2.F;
-    glm::vec4 checkedFill     = { 0.0F, 0.85F, 0.4F, 1.0F };
-    glm::vec4 checkedBorder   = { 0.85F, 0.85F, 0.85F, 1.0F };
-    glm::vec4 uncheckedFill   = { 0.08F, 0.08F, 0.08F, 1.0F };
-    glm::vec4 uncheckedBorder = { 0.5F, 0.5F, 0.5F, 1.0F };
-};
-
 class Checkbox {
 public:
-    explicit Checkbox(const CheckboxCreateInfo& createInfo);
+    Checkbox();
 
     // The row is a label that takes the free width, then the box, which
     // layoutCheckbox() builds and sizes. The caller draws the label: part 0 of
@@ -34,12 +24,6 @@ public:
 
 private:
     YGNodeRef rowNode = nullptr;
-    float     cornerRadius;
-    float     borderWidth;
-    glm::vec4 checkedFill;
-    glm::vec4 checkedBorder;
-    glm::vec4 uncheckedFill;
-    glm::vec4 uncheckedBorder;
 
     std::unique_ptr<sponge::platform::opengl::scene::Quad> quad;
 };
