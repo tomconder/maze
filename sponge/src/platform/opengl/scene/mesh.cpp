@@ -146,36 +146,29 @@ size_t
             shader->setFloat4(handle, glm::vec4(uv.offset, uv.scale));
         };
 
+        const auto setMap =
+            [&shader](const Shader::UniformHandle               has,
+                      const std::shared_ptr<renderer::Texture>& texture,
+                      const uint8_t                             unit) {
+                shader->setBoolean(has, texture != nullptr);
+                if (texture) {
+                    texture->bind(unit);
+                }
+            };
+
+        shader->setBoolean(u.hasNoTexture, textures.empty());
         if (!textures.empty()) {
-            shader->setBoolean(u.hasNoTexture, false);
             textures.at(0)->bind(0);
-        } else {
-            shader->setBoolean(u.hasNoTexture, true);
         }
         setUV(u.albedoUV, uvTransforms.albedo);
 
-        if (normalTexture) {
-            shader->setBoolean(u.hasNormalMap, true);
-            normalTexture->bind(normalTextureUnit);
-        } else {
-            shader->setBoolean(u.hasNormalMap, false);
-        }
+        setMap(u.hasNormalMap, normalTexture, normalTextureUnit);
         setUV(u.normalUV, uvTransforms.normal);
 
-        if (occlusionTexture) {
-            shader->setBoolean(u.hasAOMap, true);
-            occlusionTexture->bind(occlusionTextureUnit);
-        } else {
-            shader->setBoolean(u.hasAOMap, false);
-        }
+        setMap(u.hasAOMap, occlusionTexture, occlusionTextureUnit);
         setUV(u.occlusionUV, uvTransforms.occlusion);
 
-        if (emissiveTexture) {
-            shader->setBoolean(u.hasEmissiveMap, true);
-            emissiveTexture->bind(emissiveTextureUnit);
-        } else {
-            shader->setBoolean(u.hasEmissiveMap, false);
-        }
+        setMap(u.hasEmissiveMap, emissiveTexture, emissiveTextureUnit);
         setUV(u.emissiveUV, uvTransforms.emissive);
 
         shader->setFloat(u.metallicFactor, metallicFactor);
@@ -185,19 +178,11 @@ size_t
         shader->setFloat4(u.baseColorFactor, baseColorFactor);
         shader->setFloat(u.alphaCutoff, alphaCutoff);
         shader->setFloat4(u.diffuseTransmission, diffuseTransmission);
-        if (diffuseTransmissionTexture) {
-            shader->setBoolean(u.hasDiffuseTransmissionMap, true);
-            diffuseTransmissionTexture->bind(diffuseTransmissionTextureUnit);
-        } else {
-            shader->setBoolean(u.hasDiffuseTransmissionMap, false);
-        }
+        setMap(u.hasDiffuseTransmissionMap, diffuseTransmissionTexture,
+               diffuseTransmissionTextureUnit);
         setUV(u.diffuseTransmissionUV, uvTransforms.diffuseTransmission);
-        if (metallicRoughnessTexture) {
-            shader->setBoolean(u.hasMetallicRoughnessMap, true);
-            metallicRoughnessTexture->bind(metallicRoughnessTextureUnit);
-        } else {
-            shader->setBoolean(u.hasMetallicRoughnessMap, false);
-        }
+        setMap(u.hasMetallicRoughnessMap, metallicRoughnessTexture,
+               metallicRoughnessTextureUnit);
         setUV(u.metallicRoughnessUV, uvTransforms.metallicRoughness);
         shader->setInteger(u.lodLevel, lodTint ? 0 : -1);
         shader->endBatch();

@@ -7,6 +7,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdlib>
@@ -21,44 +22,29 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
 
     shaderName = createInfo.name;
 
+    std::vector<uint32_t> stages;
     if (!createInfo.computeShader.empty()) {
-        const uint32_t cs = compileStage(GL_COMPUTE_SHADER, "compute",
-                                         createInfo.computeShader);
-        program           = cs != 0 ? linkProgram(cs) : 0;
-        if (program == 0) {
-            SPONGE_GL_CRITICAL("Shader '{}' failed to build; aborting",
-                               shaderName);
-            std::exit(EXIT_FAILURE);
+        stages.push_back(compileStage(GL_COMPUTE_SHADER, "compute",
+                                      createInfo.computeShader));
+    } else {
+        assert(!createInfo.vertexShader.empty());
+        assert(!createInfo.fragmentShader.empty());
+
+        stages.push_back(
+            compileStage(GL_VERTEX_SHADER, "vertex", createInfo.vertexShader));
+        stages.push_back(compileStage(GL_FRAGMENT_SHADER, "fragment",
+                                      createInfo.fragmentShader));
+        if (!createInfo.geometryShader.empty()) {
+            stages.push_back(compileStage(GL_GEOMETRY_SHADER, "geometry",
+                                          createInfo.geometryShader));
         }
-        initUBO();
-        glDetachShader(program, cs);
-        glDeleteShader(cs);
-        return;
     }
 
-    assert(!createInfo.vertexShader.empty());
-    assert(!createInfo.fragmentShader.empty());
-
-    const uint32_t vs =
-        compileStage(GL_VERTEX_SHADER, "vertex", createInfo.vertexShader);
-    const uint32_t fs =
-        compileStage(GL_FRAGMENT_SHADER, "fragment", createInfo.fragmentShader);
-
-    uint32_t gs = 0;
-    if (!createInfo.geometryShader.empty()) {
-        gs = compileStage(GL_GEOMETRY_SHADER, "geometry",
-                          createInfo.geometryShader);
-    }
-
-    // A missing vs/fs/gs id means its compile already logged the error; don't
-    // link a partial program and limp on with glUseProgram(0) rendering
-    // nothing for the rest of the run.
-    const bool stagesOk =
-        vs != 0 && fs != 0 && (createInfo.geometryShader.empty() || gs != 0);
-    program = stagesOk ? (createInfo.geometryShader.empty() ?
-                              linkProgram(vs, fs) :
-                              linkProgram(vs, fs, gs)) :
-                         0;
+    // A stage id of 0 means its compile already logged the error; don't link
+    // a partial program and limp on with glUseProgram(0) rendering nothing
+    // for the rest of the run.
+    program =
+        std::ranges::find(stages, 0U) == stages.end() ? linkProgram(stages) : 0;
     if (program == 0) {
         SPONGE_GL_CRITICAL("Shader '{}' failed to build; aborting", shaderName);
         std::exit(EXIT_FAILURE);
@@ -66,16 +52,9 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
 
     initUBO();
 
-    glDetachShader(program, vs);
-    glDetachShader(program, fs);
-    if (!createInfo.geometryShader.empty()) {
-        glDetachShader(program, gs);
-    }
-
-    glDeleteShader(vs);
-    glDeleteShader(fs);
-    if (!createInfo.geometryShader.empty()) {
-        glDeleteShader(gs);
+    for (const auto stage : stages) {
+        glDetachShader(program, stage);
+        glDeleteShader(stage);
     }
 }
 
@@ -211,17 +190,12 @@ uint32_t Shader::compileStage(const GLenum                      type,
     return compileShader(type, source);
 }
 
-uint32_t Shader::linkProgram(const uint32_t vs, const uint32_t fs,
-                             const std::optional<uint32_t> gs) const {
+uint32_t Shader::linkProgram(const std::span<const uint32_t> stages) const {
     const uint32_t id = glCreateProgram();
     labelObject(GL_PROGRAM, id, shaderName);
 
-    glAttachShader(id, vs);
-    if (fs != 0) {
-        glAttachShader(id, fs);
-    }
-    if (gs) {
-        glAttachShader(id, *gs);
+    for (const auto stage : stages) {
+        glAttachShader(id, stage);
     }
 
     glLinkProgram(id);

@@ -79,13 +79,7 @@ public:
 
     // True if a pass that selects `selected` draws this mesh.
     bool drawnIn(const AlphaPass selected) const {
-        const auto own = alphaPass();
-        switch (selected) {
-            case AlphaPass::All:
-                return true;
-            default:
-                return own == selected;
-        }
+        return selected == AlphaPass::All || alphaPass() == selected;
     }
 
     size_t getNumIndices() const {
