@@ -12,14 +12,6 @@ using renderer::AssetManager;
 
 SceneTarget::SceneTarget(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    initialize();
-}
-
-SceneTarget::~SceneTarget() {
-    destroyFramebuffer();
-}
-
-void SceneTarget::initialize() {
     shader = AssetManager::createShader(renderer::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "screenquad.vert",
@@ -27,6 +19,10 @@ void SceneTarget::initialize() {
     });
 
     createFramebuffer();
+}
+
+SceneTarget::~SceneTarget() {
+    destroyFramebuffer();
 }
 
 void SceneTarget::createFramebuffer() {

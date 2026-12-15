@@ -16,14 +16,6 @@ using renderer::AssetManager;
 
 Bloom::Bloom(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    initialize();
-}
-
-Bloom::~Bloom() {
-    destroyTextures();
-}
-
-void Bloom::initialize() {
     auto makeShader = [](std::string_view name, const char* comp) {
         return AssetManager::createShader(renderer::ShaderCreateInfo{
             .name          = std::string(name),
@@ -36,6 +28,10 @@ void Bloom::initialize() {
     upShader      = makeShader(upShaderName, "bloom_up.comp");
 
     createTextures();
+}
+
+Bloom::~Bloom() {
+    destroyTextures();
 }
 
 void Bloom::createTextures() {

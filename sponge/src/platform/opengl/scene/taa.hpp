@@ -80,7 +80,6 @@ private:
     uint32_t height       = 0;
     bool     historyValid = false;
 
-    void initialize();
     void createFramebuffers();
     void destroyFramebuffers();
 };

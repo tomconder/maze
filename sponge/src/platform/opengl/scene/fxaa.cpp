@@ -12,14 +12,6 @@ using renderer::AssetManager;
 
 FXAA::FXAA(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    initialize();
-}
-
-FXAA::~FXAA() {
-    destroyFramebuffer();
-}
-
-void FXAA::initialize() {
     const auto shaderCreateInfo = renderer::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "screenquad.vert",
@@ -28,6 +20,10 @@ void FXAA::initialize() {
     shader = AssetManager::createShader(shaderCreateInfo);
 
     createFramebuffer();
+}
+
+FXAA::~FXAA() {
+    destroyFramebuffer();
 }
 
 void FXAA::createFramebuffer() {

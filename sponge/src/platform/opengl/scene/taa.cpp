@@ -39,7 +39,18 @@ using renderer::AssetManager;
 
 TAA::TAA(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    initialize();
+    auto makeShader = [](std::string_view name, const char* frag) {
+        return AssetManager::createShader(renderer::ShaderCreateInfo{
+            .name           = std::string(name),
+            .vertexShader   = "screenquad.vert",
+            .fragmentShader = frag,
+        });
+    };
+
+    resolveShader = makeShader(resolveShaderName, "taa_resolve.frag");
+    presentShader = makeShader(presentShaderName, "taa_present.frag");
+
+    createFramebuffers();
 }
 
 TAA::~TAA() {
@@ -56,21 +67,6 @@ glm::vec2 TAA::haltonJitter(const uint32_t index, const uint32_t width,
     // [0,1) sample → [-1,1) sub-pixel offset → NDC (2 units across the screen)
     return glm::vec2((halton(i, 2) - 0.5F) * 2.F / static_cast<float>(width),
                      (halton(i, 3) - 0.5F) * 2.F / static_cast<float>(height));
-}
-
-void TAA::initialize() {
-    auto makeShader = [](std::string_view name, const char* frag) {
-        return AssetManager::createShader(renderer::ShaderCreateInfo{
-            .name           = std::string(name),
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = frag,
-        });
-    };
-
-    resolveShader = makeShader(resolveShaderName, "taa_resolve.frag");
-    presentShader = makeShader(presentShaderName, "taa_present.frag");
-
-    createFramebuffers();
 }
 
 void TAA::createFramebuffers() {

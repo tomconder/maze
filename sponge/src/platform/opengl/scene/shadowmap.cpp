@@ -31,7 +31,9 @@ static const std::array<float, 4> farMoments = {
 ShadowMap::ShadowMap(const uint32_t res) :
     shadowHeight(std::min(res, maxResolution)),
     shadowWidth(std::min(res, maxResolution)) {
-    initialize();
+    createTextures();
+    createFramebuffers();
+    createShaders();
 }
 
 ShadowMap::~ShadowMap() {
@@ -41,12 +43,6 @@ ShadowMap::~ShadowMap() {
     glDeleteTextures(static_cast<GLsizei>(maxCascades), momentViews.data());
     glDeleteTextures(1, &momentArray);
     glDeleteRenderbuffers(1, &depthRbo);
-}
-
-void ShadowMap::initialize() {
-    createTextures();
-    createFramebuffers();
-    createShaders();
 }
 
 void ShadowMap::createTextures() {
