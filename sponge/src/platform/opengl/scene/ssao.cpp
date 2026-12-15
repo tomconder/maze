@@ -71,7 +71,6 @@ void Ssao::destroyFramebuffers() {
     glDeleteTextures(1, &rawTexture);
     glDeleteFramebuffers(1, &blurFbo);
     glDeleteTextures(1, &blurTexture);
-    rawFbo = rawTexture = blurFbo = blurTexture = 0;
 }
 
 void Ssao::process(const uint32_t depthTexId, const uint32_t normalTexId,

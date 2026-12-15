@@ -10,15 +10,12 @@ void RendererAPI::init() const {
     // Release builds have no debug context, and synchronous output can cost
     // the driver its threaded submission.
 #ifndef NDEBUG
-    if (glDebugMessageCallback != nullptr) {
-        glDebugMessageCallback(glLogMessage, nullptr);
-        glEnable(GL_DEBUG_OUTPUT);
-        glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-        // do not want driver notification spam
-        glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE,
-                              GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr,
-                              GL_FALSE);
-    }
+    glDebugMessageCallback(glLogMessage, nullptr);
+    glEnable(GL_DEBUG_OUTPUT);
+    glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+    // do not want driver notification spam
+    glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE,
+                          GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr, GL_FALSE);
 #endif
 
     glEnable(GL_MULTISAMPLE);

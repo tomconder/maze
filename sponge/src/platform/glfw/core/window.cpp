@@ -189,10 +189,7 @@ void Window::init(const sponge::core::WindowProps& props) {
     window = createGlfwWindow(props, primaryMonitor, mode);
 
     if (window == nullptr) {
-        const char* descCStr = nullptr;
-        glfwGetError(&descCStr);
-        const std::string description = descCStr ? descCStr : "Unknown error";
-        SPONGE_CORE_CRITICAL("Could not create window: {}", description);
+        SPONGE_CORE_CRITICAL("Could not create window");
         return;
     }
 

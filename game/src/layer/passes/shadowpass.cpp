@@ -137,13 +137,7 @@ void Shadowpass::cullFace(const thread::MazeRenderFrame& frame,
                           const glm::mat4&               viewProj) {
     const auto count = frame.objectModels.size();
     faceMeshVisible.resize(count);
-    faceObjectVisible.assign(count, 1);
-    if (!frame.objectMeshWorldBounds) {
-        for (auto& mask : faceMeshVisible) {
-            mask.clear();
-        }
-        return;
-    }
+    faceObjectVisible.resize(count);
 
     const sponge::scene::Frustum frustum(viewProj);
     for (size_t i = 0; i < count; i++) {

@@ -43,9 +43,7 @@ void FXAA::createFramebuffer() {
 
 void FXAA::destroyFramebuffer() {
     glDeleteFramebuffers(1, &fbo);
-    fbo = 0;
     glDeleteTextures(1, &colorTexture);
-    colorTexture = 0;
 }
 
 void FXAA::begin() const {

@@ -9,7 +9,6 @@
 
 #include <cstdint>
 #include <cstdlib>
-#include <string>
 
 namespace {
 constexpr int minGLMajor = 4;
@@ -40,10 +39,7 @@ void Context::init(GLFWwindow* window) const {
 
     glfwMakeContextCurrent(window);
     if (glfwGetCurrentContext() == nullptr) {
-        const char* descCStr = nullptr;
-        glfwGetError(&descCStr);
-        const std::string description = descCStr ? descCStr : "Unknown error";
-        SPONGE_GL_ERROR("Context could not be created: {}", description);
+        SPONGE_GL_ERROR("Context could not be created");
         return;
     }
 
@@ -64,12 +60,10 @@ void Context::init(GLFWwindow* window) const {
         std::exit(EXIT_FAILURE);
     }
 
-    if (window != nullptr) {
-        int32_t width  = 0;
-        int32_t height = 0;
-        glfwGetFramebufferSize(window, &width, &height);
-        glViewport(0, 0, width, height);
-    }
+    int32_t width  = 0;
+    int32_t height = 0;
+    glfwGetFramebufferSize(window, &width, &height);
+    glViewport(0, 0, width, height);
 }
 
 void Context::release(void*) const {
@@ -81,9 +75,6 @@ void Context::makeCurrent(void* window) const {
 }
 
 void Context::flip(void* window) const {
-    if (window == nullptr) {
-        return;
-    }
     glfwSwapBuffers(static_cast<GLFWwindow*>(window));
     SPONGE_PROFILE_GPU_COLLECT;
 }

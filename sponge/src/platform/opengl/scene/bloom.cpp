@@ -51,8 +51,6 @@ void Bloom::createTextures() {
 void Bloom::destroyTextures() {
     glDeleteTextures(numLevels, downTextures.data());
     glDeleteTextures(numLevels, upTextures.data());
-    downTextures.fill(0);
-    upTextures.fill(0);
 }
 
 void Bloom::process(const uint32_t sceneTexId, const float threshold) const {

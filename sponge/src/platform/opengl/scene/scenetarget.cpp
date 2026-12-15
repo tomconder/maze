@@ -44,7 +44,6 @@ void SceneTarget::destroyFramebuffer() {
     glDeleteTextures(1, &colorTexture);
     glDeleteTextures(1, &colorCopy);
     glDeleteRenderbuffers(1, &depthRbo);
-    fbo = colorTexture = colorCopy = depthRbo = 0;
 }
 
 void SceneTarget::begin() const {

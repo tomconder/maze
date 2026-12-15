@@ -16,11 +16,8 @@ namespace {
 constexpr GLuint pixelTransferSyncWarning = 131154;
 
 void mutePixelTransferWarning() {
-    if (glDebugMessageControl != nullptr) {
-        glDebugMessageControl(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_PERFORMANCE,
-                              GL_DONT_CARE, 1, &pixelTransferSyncWarning,
-                              GL_FALSE);
-    }
+    glDebugMessageControl(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_PERFORMANCE,
+                          GL_DONT_CARE, 1, &pixelTransferSyncWarning, GL_FALSE);
 }
 }  // namespace
 
