@@ -20,7 +20,7 @@ The font file (`format/src/font.rs`: the shaping tables, then the atlas as a who
 
 ## yeschef
 
-yeschef takes `--manifest <manifest.yaml> <output dir>`, `--no-line-directives`, `--no-debug-assets`, `--allow-stale-atlas`, `--pack <dir>`, `--notices <file> [--license NAME=PATH]...`, `--verify <source> <baked>`, `--extract-atlas <font> <ktx2>` and `--insert-atlas <ktx2> <font>`. Exit codes are 0 for success, 1 for a failure and 2 for a usage or manifest error. A failed bake deletes its output, and the sweep that deletes files no bake listed runs only after every bake succeeds. The pool has one thread per hardware thread, and `RAYON_NUM_THREADS` changes that.
+yeschef takes `--manifest <manifest.yaml> <output dir>`, `--no-line-directives`, `--no-debug-assets`, `--allow-stale-atlas`, `--pack <dir>`, `--notices <file> [--license NAME=PATH]...`, `--extract-atlas <font> <ktx2>` and `--insert-atlas <ktx2> <font>`. Exit codes are 0 for success, 1 for a failure and 2 for a usage or manifest error. A failed bake deletes its output, and the sweep that deletes files no bake listed runs only after every bake succeeds. The pool has one thread per hardware thread, and `RAYON_NUM_THREADS` changes that.
 
 Converters, in `yeschef/src`:
 
@@ -31,7 +31,6 @@ Converters, in `yeschef/src`:
 - `atlas.rs`: packs sprites into one KTX2 image with a one texel gutter, using `pack.rs`.
 - `font.rs`: shapes with `harfrust` and draws LCD coverage with `skrifa` and `zeno`, four subpixel phases per glyph. It checks random strings against the shaper. `darken.rs` adds the stem darkening FreeType applies at small sizes.
 - `import.rs` and `model.rs`: read a glTF or GLB, then bake tangents, vertex order, the cluster LOD hierarchy (`meshopt`'s `clusterlod`), packed vertices and textures. One mesh runs per task on the pool.
-- `--verify`: imports the source again, runs the same steps as a bake and compares the result with the baked `.spnga`. It checks mesh and vertex counts, vertices, indices, clusters and texture sizes, and exits 1 on a difference.
 
 ### Against assetconv
 

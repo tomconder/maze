@@ -193,7 +193,7 @@ pub fn write(
     out
 }
 
-/// What the tests and `--verify` need from a file: the format fields, the
+/// What the converters and tests need from a file: the format fields, the
 /// level bytes and the key/value pairs.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Image<'a> {

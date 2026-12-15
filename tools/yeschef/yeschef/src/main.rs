@@ -1,7 +1,6 @@
 //! yeschef, the build-time asset converter. It bakes everything the asset
-//! manifest lists and can pack the outputs, `--verify` checks a baked model,
-//! and `--extract-atlas` and `--insert-atlas` take the atlas out of a baked
-//! font and put it back.
+//! manifest lists and can pack the outputs, and `--extract-atlas` and
+//! `--insert-atlas` take the atlas out of a baked font and put it back.
 
 mod archive;
 mod atlas;
@@ -37,7 +36,7 @@ use std::process::ExitCode;
     group(
         ArgGroup::new("mode")
             .required(true)
-            .args(["manifest", "verify", "extract_atlas", "insert_atlas"])
+            .args(["manifest", "extract_atlas", "insert_atlas"])
     )
 )]
 struct Cli {
@@ -46,10 +45,6 @@ struct Cli {
     /// output directory that the manifest does not list are deleted.
     #[arg(long, num_args = 2, value_names = ["MANIFEST", "OUTPUT_DIR"])]
     manifest: Option<Vec<PathBuf>>,
-
-    /// Import SOURCE again and compare it with the baked OUTPUT.
-    #[arg(long, num_args = 2, value_names = ["SOURCE", "OUTPUT"])]
-    verify: Option<Vec<PathBuf>>,
 
     /// Write the KTX2 atlas of the baked FONT to the file KTX2 and print the
     /// layout ID that a manifest `atlas` entry needs.
@@ -111,8 +106,6 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let outcome = if let Some(paths) = &cli.manifest {
         bake_manifest(&cli, &paths[0], &paths[1])
-    } else if let Some(paths) = &cli.verify {
-        model::verify(&paths[0], &paths[1]).map_err(Failure::Bake)
     } else if let Some(paths) = &cli.extract_atlas {
         font::extract_atlas(&paths[0], &paths[1]).map_err(Failure::Bake)
     } else if let Some(paths) = &cli.insert_atlas {
