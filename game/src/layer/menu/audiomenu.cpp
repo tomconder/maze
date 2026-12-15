@@ -66,7 +66,6 @@ void AudioMenu::onAttach() {
             100.F);
         sliders[i]->attach(rowNode(i));
     }
-    recalculateLayout();
 }
 
 void AudioMenu::applyVolume(const AudioMenuItem item, const bool save) const {

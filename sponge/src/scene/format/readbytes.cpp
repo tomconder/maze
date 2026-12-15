@@ -1,6 +1,5 @@
 #include "scene/format/readbytes.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -10,15 +9,13 @@
 
 namespace sponge::scene {
 
-std::vector<uint8_t> readBytes(const std::string& path,
-                               const std::size_t  maxBytes) {
+std::vector<uint8_t> readBytes(const std::string& path) {
     std::ifstream file{ path, std::ios::binary | std::ios::ate };
     if (!file) {
         return {};
     }
 
-    const auto size =
-        std::min(static_cast<std::size_t>(file.tellg()), maxBytes);
+    const auto size = static_cast<std::size_t>(file.tellg());
     file.seekg(0);
     std::vector<uint8_t> bytes(size);
     if (!file.read(reinterpret_cast<char*>(bytes.data()),

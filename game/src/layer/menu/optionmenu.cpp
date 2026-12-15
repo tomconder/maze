@@ -271,7 +271,6 @@ void OptionMenu::onAttach() {
         findAspectRatioIndex(currentWidth, currentHeight));
 
     filterResolutions();
-    recalculateLayout();
 }
 
 bool OptionMenu::takesInput() const {

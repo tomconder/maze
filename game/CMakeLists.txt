@@ -145,21 +145,27 @@ if (CMAKE_SKIP_INSTALL_RULES)
 endif ()
 
 if (APPLE)
-    # Always-run target (file(COPY) skips up-to-date files) so shader edits
-    # deploy even when the game target does not relink.
-    add_custom_target(
-            copy_assets
-            COMMAND ${CMAKE_COMMAND}
-                -D DST_DIR=$<TARGET_BUNDLE_CONTENT_DIR:game>/Resources
-                -D SRC_DIR=${CMAKE_SOURCE_DIR}/assets
-                -D SRC_BAKED=${DEPLOY_BAKED_DIR}
-                -D EXCLUDE_REGEX=${DEPLOY_EXCLUDE_REGEX}
-                -P "${CMAKE_SOURCE_DIR}/cmake/CopyAssets.cmake"
-            COMMENT "Copying assets to bundle content folder"
-            VERBATIM)
-    add_dependencies(copy_assets convert_assets)
-    add_dependencies(game copy_assets)
+    set(ASSET_DEPLOY_DIR $<TARGET_BUNDLE_CONTENT_DIR:game>/Resources)
+else ()
+    set(ASSET_DEPLOY_DIR $<TARGET_FILE_DIR:game>/assets)
+endif ()
 
+# Always-run target (file(COPY) skips up-to-date files) so shader edits deploy
+# even when the game target does not relink.
+add_custom_target(
+        copy_assets
+        COMMAND ${CMAKE_COMMAND}
+            -D DST_DIR=${ASSET_DEPLOY_DIR}
+            -D SRC_DIR=${CMAKE_SOURCE_DIR}/assets
+            -D SRC_BAKED=${DEPLOY_BAKED_DIR}
+            -D EXCLUDE_REGEX=${DEPLOY_EXCLUDE_REGEX}
+            -P "${CMAKE_SOURCE_DIR}/cmake/CopyAssets.cmake"
+        COMMENT "Copying assets to ${ASSET_DEPLOY_DIR}"
+        VERBATIM)
+add_dependencies(copy_assets convert_assets)
+add_dependencies(game copy_assets)
+
+if (APPLE)
     install(TARGETS game BUNDLE DESTINATION .)
 
     set(APPS "$<TARGET_BUNDLE_DIR:game>")
@@ -171,21 +177,6 @@ if (APPLE)
         fixup_bundle(\"${APPS}\" \"${LIBS}\" \"${DIRS}\"\)"
             COMPONENT Runtime)
 else ()
-    # Always-run target (file(COPY) skips up-to-date files) so shader edits
-    # deploy even when the game target does not relink.
-    add_custom_target(
-            copy_assets
-            COMMAND ${CMAKE_COMMAND}
-                -D DST_DIR=$<TARGET_FILE_DIR:game>/assets
-                -D SRC_DIR=${CMAKE_SOURCE_DIR}/assets
-                -D SRC_BAKED=${DEPLOY_BAKED_DIR}
-                -D EXCLUDE_REGEX=${DEPLOY_EXCLUDE_REGEX}
-                -P "${CMAKE_SOURCE_DIR}/cmake/CopyAssets.cmake"
-            COMMENT "Copying assets to target folder"
-            VERBATIM)
-    add_dependencies(copy_assets convert_assets)
-    add_dependencies(game copy_assets)
-
     install(TARGETS game RUNTIME DESTINATION .)
     install(FILES $<TARGET_RUNTIME_DLLS:game> ${NOTICES_FILE} DESTINATION .)
     # Same script as the copy above, so the exclusions live in one place.

@@ -13,7 +13,6 @@
 #include <utility>
 
 namespace {
-constexpr std::string_view cameraName = "splash";
 constexpr std::string_view spriteName = "blackcoffee-logo";
 // The logo is 1024x1024, far larger than the prompt icons, so it is baked on
 // its own instead of into the UI atlas: one image that size forces the whole
@@ -43,18 +42,12 @@ using sponge::platform::opengl::scene::Sprite;
 SplashScreenLayer::SplashScreenLayer() : Layer("splash-screen") {}
 
 void SplashScreenLayer::onAttach() {
-    const auto orthoCameraCreateInfo =
-        scene::OrthoCameraCreateInfo{ .name = std::string(cameraName) };
-    orthoCamera = std::make_shared<scene::OrthoCamera>(orthoCameraCreateInfo);
+    orthoCamera = std::make_shared<scene::OrthoCamera>();
 
     logoSprite = std::make_unique<Sprite>(std::string(spriteName),
                                           std::string(texturePath));
 
     backgroundQuad = std::make_unique<Quad>();
-}
-
-void SplashScreenLayer::onDetach() {
-    // Minimal cleanup - unique_ptr handles resource deallocation
 }
 
 void SplashScreenLayer::onEvent(Event& event) {
@@ -116,17 +109,13 @@ bool SplashScreenLayer::onUpdate(const double elapsedTime) {
     backgroundQuad->render({ 0.F, 0.F }, { width, height },
                            { 0.F, 0.F, 0.F, currentAlpha });
 
-    const auto logoPosition = calculateLogoPosition();
+    const glm::vec2 logoPosition{
+        (static_cast<float>(orthoCamera->getWidth()) - logoSize) / 2.F,
+        (static_cast<float>(orthoCamera->getHeight()) - logoSize) / 2.F
+    };
     logoSprite->render(logoPosition, { logoSize, logoSize }, currentAlpha);
 
     return true;
-}
-
-glm::vec2 SplashScreenLayer::calculateLogoPosition() const {
-    const auto width  = static_cast<float>(orthoCamera->getWidth());
-    const auto height = static_cast<float>(orthoCamera->getHeight());
-
-    return { (width - logoSize) / 2.0F, (height - logoSize) / 2.0F };
 }
 
 bool SplashScreenLayer::onWindowResize(const WindowResizeEvent& event) const {
