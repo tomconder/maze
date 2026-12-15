@@ -29,7 +29,7 @@ Converters, in `yeschef/src`:
 - `hdr.rs`: bakes Radiance `.hdr` to half float KTX2.
 - `texture.rs`: compresses an image to BC7 (`ctt-bc7f`) or, for normal maps, BC5, with a full mip chain from `mip.rs`. `image.rs` decodes PNG and JPEG.
 - `atlas.rs`: packs sprites into one KTX2 image with a one texel gutter, using `pack.rs`.
-- `font.rs`: shapes with `harfrust` and draws LCD coverage with `skrifa` and `zeno`, four subpixel phases per glyph. It checks random strings against the shaper. `darken.rs` adds the stem darkening FreeType applies at small sizes.
+- `font.rs`: shapes with `harfrust` and draws LCD coverage with `skrifa` and `zeno`, four subpixel phases per glyph. `darken.rs` adds the stem darkening FreeType applies at small sizes.
 - `import.rs` and `model.rs`: read a glTF or GLB, then bake tangents, vertex order, the cluster LOD hierarchy (`meshopt`'s `clusterlod`), packed vertices and textures. One mesh runs per task on the pool.
 
 ### Against assetconv
