@@ -34,11 +34,8 @@ void PlanarReflection::create() {
 
 void PlanarReflection::destroy() {
     glDeleteFramebuffers(1, &fbo);
-    fbo = 0;
     glDeleteTextures(1, &colorTexture);
-    colorTexture = 0;
     glDeleteRenderbuffers(1, &depthRbo);
-    depthRbo = 0;
 }
 
 void PlanarReflection::begin() const {

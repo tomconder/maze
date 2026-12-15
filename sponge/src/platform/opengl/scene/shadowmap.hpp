@@ -114,7 +114,6 @@ private:
     uint32_t shadowHeight;
     uint32_t shadowWidth;
 
-    void initialize();
     void createTextures();
     void createFramebuffers();
     void createShaders();

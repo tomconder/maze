@@ -132,10 +132,7 @@ bool initGlfw() {
     });
 
     if (glfwInit() == GLFW_FALSE) {
-        const char* descCStr = nullptr;
-        glfwGetError(&descCStr);
-        const std::string description = descCStr ? descCStr : "Unknown error";
-        SPONGE_CORE_CRITICAL("Unable to initialize glfw: {}", description);
+        SPONGE_CORE_CRITICAL("Unable to initialize glfw");
         return false;
     }
     return true;
@@ -488,11 +485,8 @@ void Application::applyPendingWindowRequests() {
 
 void Application::applyDisplayMode() {
     using sponge::core::DisplayMode;
-    auto* glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
-    if (glfwWindow == nullptr) {
-        return;
-    }
-    const auto mm = getPrimaryMonitorMode();
+    auto*      glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
+    const auto mm         = getPrimaryMonitorMode();
     if (!mm) {
         return;
     }
@@ -522,11 +516,8 @@ void Application::applyDisplayMode() {
 // Runs after the display mode so the mode matches OS state. A borderless window
 // always keeps the desktop size.
 void Application::applyResolution(const uint32_t width, const uint32_t height) {
-    auto* glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
-    if (glfwWindow == nullptr) {
-        return;
-    }
-    const auto mm = getPrimaryMonitorMode();
+    auto*      glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
+    const auto mm         = getPrimaryMonitorMode();
     if (!mm) {
         return;
     }

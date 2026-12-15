@@ -13,8 +13,6 @@ class KeyMapMenu final : public ScrollMenu {
 public:
     KeyMapMenu();
 
-    void onAttach() override;
-
     bool onUpdate(double elapsedTime) override;
 
 private:

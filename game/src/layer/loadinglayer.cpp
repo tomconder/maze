@@ -17,9 +17,8 @@
 #include <vector>
 
 namespace {
-constexpr std::string_view cameraName = "loading";
-constexpr std::string_view fontName   = "inter";
-constexpr std::string_view fontPath   = "/fonts/inter.spnga";
+constexpr std::string_view fontName = "inter";
+constexpr std::string_view fontPath = "/fonts/inter.spnga";
 
 constexpr float barWidth  = 400.F;
 constexpr float barHeight = 24.F;
@@ -58,9 +57,7 @@ LoadingLayer::~LoadingLayer() {
 }
 
 void LoadingLayer::onAttach() {
-    const auto orthoCameraCreateInfo =
-        scene::OrthoCameraCreateInfo{ .name = std::string(cameraName) };
-    orthoCamera = std::make_shared<scene::OrthoCamera>(orthoCameraCreateInfo);
+    orthoCamera = std::make_shared<scene::OrthoCamera>();
 
     quad = std::make_unique<Quad>();
 

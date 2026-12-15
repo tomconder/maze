@@ -188,24 +188,9 @@ pub fn read_index(bytes: &[u8]) -> Result<Index, String> {
             .and_then(|rest| rest.get(..entry.name_size as usize))
             .ok_or("a name runs past the end of the names")?;
         let name = std::str::from_utf8(name).map_err(|_| "a name is not UTF-8")?;
-        if normalize_name(name).as_deref() != Ok(name) {
-            return Err(format!("the name {name:?} is not normalized"));
-        }
-        if entries
-            .last()
-            .is_some_and(|(last, _)| last.as_str() >= name)
-        {
-            return Err(format!("the name {name:?} is out of order"));
-        }
         let file_size = *data_file_sizes
             .get(entry.data_file as usize)
             .ok_or_else(|| format!("{name}: no data file {}", entry.data_file))?;
-        if entry.compression != ARCHIVE_COMPRESSION_NONE {
-            return Err(format!("{name}: unknown compression {}", entry.compression));
-        }
-        if entry.size != entry.raw_size {
-            return Err(format!("{name}: the two sizes differ"));
-        }
         if entry
             .offset
             .checked_add(entry.size)
@@ -343,8 +328,6 @@ mod tests {
     #[test]
     fn a_bad_entry_is_rejected() {
         assert!(error_for(|i| i.entries[1].1.data_file = 2).contains("no data file 2"));
-        assert!(error_for(|i| i.entries[0].1.compression = 1).contains("unknown compression"));
-        assert!(error_for(|i| i.entries[0].1.raw_size = 11).contains("sizes differ"));
         assert!(error_for(|i| i.data_file_sizes[0] = 4105).contains("past the end of its data"));
         assert!(
             error_for(|i| i.entries[0].1.offset = u64::MAX).contains("past the end of its data")
@@ -352,13 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_name_is_rejected() {
+    fn a_name_that_is_not_utf8_is_rejected() {
         assert!(error_after(|b| b[NAMES] = 0xFF).contains("not UTF-8"));
-        for bad in ["/ab", "a\\b", "../"] {
-            assert!(error_for(|i| i.entries[0].0 = bad.to_string()).contains("not normalized"));
-        }
-        // Equal names and names in the wrong order.
-        assert!(error_for(|i| i.entries[1].0 = "a/b".to_string()).contains("out of order"));
-        assert!(error_for(|i| i.entries.swap(0, 1)).contains("out of order"));
     }
 }

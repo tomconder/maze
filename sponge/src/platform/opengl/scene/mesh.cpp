@@ -124,12 +124,9 @@ void Mesh::initShader() {
 
 void Mesh::setClusters(std::vector<sponge::scene::MeshCluster>&& meshClusters) {
     clusters       = std::move(meshClusters);
-    lod0IndexCount = static_cast<uint32_t>(numIndices);
-    if (!clusters.empty()) {
-        lod0IndexCount = 0;
-        for (const auto& cluster : clusters) {
-            lod0IndexCount += cluster.depth == 0 ? cluster.indexCount : 0;
-        }
+    lod0IndexCount = 0;
+    for (const auto& cluster : clusters) {
+        lod0IndexCount += cluster.depth == 0 ? cluster.indexCount : 0;
     }
 }
 

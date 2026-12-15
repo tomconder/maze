@@ -61,9 +61,6 @@ void Slider::setDisabled(const bool isDisabled) {
 }
 
 void Slider::setFontSize(const uint32_t size) {
-    if (fontSize == size) {
-        return;
-    }
     fontSize = size;
 }
 

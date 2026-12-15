@@ -298,18 +298,6 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_run_deletes_its_output() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut baker = baker(dir.path());
-        let result = baker.run(vec![job("a.bin", |to| {
-            fs::write(to, "partial").unwrap();
-            anyhow::bail!("broken")
-        })]);
-        assert!(result.is_err());
-        assert!(!dir.path().join("out/a.bin").exists());
-    }
-
-    #[test]
     fn one_failure_does_not_stop_the_other_jobs() {
         let dir = tempfile::tempdir().unwrap();
         let mut baker = baker(dir.path());

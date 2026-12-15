@@ -13,15 +13,6 @@ using renderer::AssetManager;
 
 Ssao::Ssao(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    initialize();
-}
-
-Ssao::~Ssao() {
-    destroyFramebuffers();
-    glDeleteTextures(1, &noiseTexture);
-}
-
-void Ssao::initialize() {
     ssaoShader = AssetManager::createShader(renderer::ShaderCreateInfo{
         .name           = "ssao",
         .vertexShader   = "screenquad.vert",
@@ -35,6 +26,11 @@ void Ssao::initialize() {
 
     createNoiseTexture();
     createFramebuffers();
+}
+
+Ssao::~Ssao() {
+    destroyFramebuffers();
+    glDeleteTextures(1, &noiseTexture);
 }
 
 void Ssao::createNoiseTexture() {
@@ -75,7 +71,6 @@ void Ssao::destroyFramebuffers() {
     glDeleteTextures(1, &rawTexture);
     glDeleteFramebuffers(1, &blurFbo);
     glDeleteTextures(1, &blurTexture);
-    rawFbo = rawTexture = blurFbo = blurTexture = 0;
 }
 
 void Ssao::process(const uint32_t depthTexId, const uint32_t normalTexId,

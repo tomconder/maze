@@ -137,17 +137,9 @@ constexpr bool isHeading(const OptionMenuItem item) {
            game::layer::menu::OptionRowKind::Heading;
 }
 
-std::optional<size_t> currentDisplayModeIndex;
-std::optional<size_t> currentShadowQualityIndex;
-std::optional<size_t> currentAaIndex;
-
-// Index order is the OptionMenuItem row order the SelectList shows.
-constexpr std::array aaModes = {
-    game::thread::AntiAliasing::None,
-    game::thread::AntiAliasing::Fxaa,
-    game::thread::AntiAliasing::Taa,
-};
-static_assert(aaModes.size() == game::layer::menu::aaModeCount);
+// The list rows show the enum values in order.
+static_assert(game::layer::menu::aaModeCount ==
+              static_cast<size_t>(game::thread::AntiAliasing::Count));
 static_assert(game::layer::menu::shadowQualityCount ==
               static_cast<size_t>(game::layer::ShadowQuality::Count));
 
@@ -159,11 +151,12 @@ std::optional<size_t> appliedIndexFor(const OptionMenuItem item) {
         case OptionMenuItem::Resolution:
             return currentResolutionIndex;
         case OptionMenuItem::DisplayMode:
-            return currentDisplayModeIndex;
+            return static_cast<size_t>(game::Maze::get().getDisplayMode());
         case OptionMenuItem::AntiAliasing:
-            return currentAaIndex;
+            return static_cast<size_t>(game::Maze::get().getAntiAliasing());
         case OptionMenuItem::ShadowQuality:
-            return currentShadowQualityIndex;
+            return static_cast<size_t>(
+                game::Maze::get().getMazeLayer()->getShadowQuality());
         default:
             return std::nullopt;
     }
@@ -271,7 +264,6 @@ void OptionMenu::onAttach() {
         findAspectRatioIndex(currentWidth, currentHeight));
 
     filterResolutions();
-    recalculateLayout();
 }
 
 bool OptionMenu::takesInput() const {
@@ -497,15 +489,13 @@ void OptionMenu::cycleList(const OptionMenuItem item, const int delta) {
             }
             break;
         case OptionMenuItem::DisplayMode:
-            pendingDisplayModeIndex = index;
             applyDisplayMode();
             break;
         case OptionMenuItem::Resolution:
             applyResolution();
             break;
         case OptionMenuItem::ShadowQuality: {
-            pendingShadowQualityIndex = index;
-            const auto quality        = static_cast<ShadowQuality>(index);
+            const auto quality = static_cast<ShadowQuality>(index);
             Maze::get().getMazeLayer()->setShadowQuality(quality);
             sponge::core::Settings::set("video.shadowQuality",
                                         static_cast<uint32_t>(quality));
@@ -513,8 +503,7 @@ void OptionMenu::cycleList(const OptionMenuItem item, const int delta) {
             break;
         }
         case OptionMenuItem::AntiAliasing: {
-            pendingAaIndex    = index;
-            const auto aaMode = aaModes[static_cast<size_t>(index)];
+            const auto aaMode = static_cast<thread::AntiAliasing>(index);
             Maze::get().setAntiAliasing(aaMode);
             sponge::core::Settings::set("video.aa",
                                         static_cast<uint32_t>(aaMode));
@@ -589,7 +578,6 @@ void OptionMenu::filterResolutions() {
     if (validAspectRatioFilters.empty()) {
         filteredResolutions.clear();
         resolutionList->setItems({});
-        currentResolutionIndex = std::nullopt;
         recalculateLayout();
         updateChangeStatus();
         return;
@@ -605,10 +593,6 @@ void OptionMenu::filterResolutions() {
     auto filtered = availableResolutions | std::views::filter(matchesFilter);
     filteredResolutions = std::vector(filtered.begin(), filtered.end());
 
-    const auto window        = Maze::get().getWindow();
-    const auto currentWidth  = window->getWidth();
-    const auto currentHeight = window->getHeight();
-
     std::vector<std::string> resItems;
     resItems.reserve(filteredResolutions.size());
     for (const auto& res : filteredResolutions) {
@@ -616,29 +600,15 @@ void OptionMenu::filterResolutions() {
     }
     resolutionList->setItems(std::move(resItems));
 
-    if (!filteredResolutions.empty()) {
-        const auto it =
-            std::ranges::find_if(filteredResolutions, [&](const auto& r) {
-                return r.width == currentWidth && r.height == currentHeight;
-            });
-        const auto idx = it != filteredResolutions.end() ?
-                             std::optional{ static_cast<size_t>(std::distance(
-                                 filteredResolutions.begin(), it)) } :
-                             std::nullopt;
-        resolutionList->setSelectedIndex(idx.value_or(0));
-        currentResolutionIndex = idx;
-    } else {
-        currentResolutionIndex = std::nullopt;
-    }
-
     recalculateLayout();
     updateChangeStatus();
+    resolutionList->setSelectedIndex(currentResolutionIndex.value_or(0));
 }
 
 void OptionMenu::applyDisplayMode() {
     previousDisplayMode = Maze::get().getDisplayMode();
-    Maze::get().setDisplayMode(
-        static_cast<sponge::core::DisplayMode>(pendingDisplayModeIndex));
+    Maze::get().setDisplayMode(static_cast<sponge::core::DisplayMode>(
+        displayModeList->getSelectedIndex()));
     clearHoveredItems();
     Maze::get().getConfirmMenu()->show(
         displayChangeTitle, displayChangeMessage,
@@ -675,9 +645,8 @@ void OptionMenu::resolveDisplayChange(const ui::ConfirmResult result) {
 }
 
 void OptionMenu::syncPendingCheckboxState() {
-    pendingDisplayModeIndex = static_cast<int>(Maze::get().getDisplayMode());
     displayModeList->setSelectedIndex(
-        static_cast<size_t>(pendingDisplayModeIndex));
+        static_cast<size_t>(Maze::get().getDisplayMode()));
     pendingVsync = Maze::get().hasVerticalSync();
     // Settings holds the cap and its value; the slider keeps its own value
     // while the cap is off.
@@ -693,24 +662,17 @@ void OptionMenu::syncPendingCheckboxState() {
     pendingSubsurfaceScattering =
         Maze::get().getMazeLayer()->isTranslucencyEnabled();
 
-    const auto aaIt = std::ranges::find(aaModes, Maze::get().getAntiAliasing());
-    pendingAaIndex =
-        aaIt != aaModes.end() ? static_cast<int>(aaIt - aaModes.begin()) : 0;
-    antiAliasingList->setSelectedIndex(static_cast<size_t>(pendingAaIndex));
-
-    pendingShadowQualityIndex =
-        static_cast<int>(Maze::get().getMazeLayer()->getShadowQuality());
+    antiAliasingList->setSelectedIndex(
+        static_cast<size_t>(Maze::get().getAntiAliasing()));
     shadowQualityList->setSelectedIndex(
-        static_cast<size_t>(pendingShadowQualityIndex));
+        static_cast<size_t>(Maze::get().getMazeLayer()->getShadowQuality()));
 }
 
 void OptionMenu::updateChangeStatus() {
-    currentDisplayModeIndex = static_cast<size_t>(Maze::get().getDisplayMode());
-
     // A borderless window has the desktop size, so the size rows are locked.
     const bool borderless =
-        pendingDisplayModeIndex ==
-        static_cast<int>(sponge::core::DisplayMode::Borderless);
+        displayModeList->getSelectedIndex() ==
+        static_cast<size_t>(sponge::core::DisplayMode::Borderless);
     aspectRatioList->setDisabled(borderless);
     resolutionList->setDisabled(borderless);
     frameRateSlider->setDisabled(!pendingFrameRateCap);
@@ -729,25 +691,14 @@ void OptionMenu::updateChangeStatus() {
         currentAspectRatioIndex = std::nullopt;
     }
 
-    if (!filteredResolutions.empty()) {
-        const auto it =
-            std::ranges::find_if(filteredResolutions, [&](const auto& r) {
-                return r.width == curW && r.height == curH;
-            });
-        currentResolutionIndex =
-            it != filteredResolutions.end() ?
-                std::optional{ static_cast<size_t>(
-                    std::distance(filteredResolutions.begin(), it)) } :
-                std::nullopt;
-    }
-
-    currentShadowQualityIndex =
-        static_cast<size_t>(Maze::get().getMazeLayer()->getShadowQuality());
-
-    const auto aaIt = std::ranges::find(aaModes, Maze::get().getAntiAliasing());
-    currentAaIndex =
-        aaIt != aaModes.end() ?
-            std::optional{ static_cast<size_t>(aaIt - aaModes.begin()) } :
+    const auto it =
+        std::ranges::find_if(filteredResolutions, [&](const auto& r) {
+            return r.width == curW && r.height == curH;
+        });
+    currentResolutionIndex =
+        it != filteredResolutions.end() ?
+            std::optional{ static_cast<size_t>(
+                std::distance(filteredResolutions.begin(), it)) } :
             std::nullopt;
 }
 

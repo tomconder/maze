@@ -22,12 +22,6 @@ namespace {
 constexpr std::string_view leftArrow  = "< ";
 constexpr std::string_view rightArrow = " >";
 
-constexpr int leftArrowPart  = selectparts::leftArrow;
-constexpr int valuePart      = selectparts::value;
-constexpr int rightArrowPart = selectparts::rightArrow;
-constexpr int textNode       = selectparts::text;
-constexpr int dotsNode       = selectparts::dots;
-
 constexpr glm::vec4 dotColorDefault = { 0.25F, 0.25F, 0.25F, 1.F };
 constexpr glm::vec4 dotColorCurrent = { 1.F, 1.F, 1.F, 1.F };
 constexpr glm::vec4 dotColorDisplay = { 0.65F, 0.65F, 0.65F, 1.F };
@@ -108,11 +102,13 @@ void SelectList::onUpdate(const float y, const std::string_view label) {
         return partRect(rowNode, index, y);
     };
     const auto labelRect     = part(labelPart);
-    const auto leftArrowRect = part(leftArrowPart);
+    const auto leftArrowRect = part(selectparts::leftArrow);
     const auto valueRect =
         rectAt(rowNode,
-               YGNodeGetChild(YGNodeGetChild(rowNode, valuePart), textNode), y);
-    const auto rightArrowRect = part(rightArrowPart);
+               YGNodeGetChild(YGNodeGetChild(rowNode, selectparts::value),
+                              selectparts::text),
+               y);
+    const auto rightArrowRect = part(selectparts::rightArrow);
 
     const auto value = getValue();
     const auto valLen =
@@ -134,8 +130,8 @@ void SelectList::onUpdate(const float y, const std::string_view label) {
 }
 
 void SelectList::renderDots(const float y) const {
-    auto* const dots =
-        YGNodeGetChild(YGNodeGetChild(rowNode, valuePart), dotsNode);
+    auto* const dots = YGNodeGetChild(
+        YGNodeGetChild(rowNode, selectparts::value), selectparts::dots);
     for (size_t i = 0; i < YGNodeGetChildCount(dots); i++) {
         const auto dot   = rectAt(rowNode, YGNodeGetChild(dots, i), y);
         const auto color = appliedIndex && i == *appliedIndex ?
@@ -149,12 +145,13 @@ void SelectList::renderDots(const float y) const {
 }
 
 bool SelectList::isInsideLeft(const float mouseX) const {
-    const auto left = nodeRect(YGNodeGetChild(rowNode, leftArrowPart));
+    const auto left = nodeRect(YGNodeGetChild(rowNode, selectparts::leftArrow));
     return hasLeft() && mouseX >= left.x && mouseX <= left.x + left.width;
 }
 
 bool SelectList::isInsideRight(const float mouseX) const {
-    const auto right = nodeRect(YGNodeGetChild(rowNode, rightArrowPart));
+    const auto right =
+        nodeRect(YGNodeGetChild(rowNode, selectparts::rightArrow));
     return hasRight() && mouseX >= right.x && mouseX <= right.x + right.width;
 }
 

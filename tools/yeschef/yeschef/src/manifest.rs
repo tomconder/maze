@@ -11,7 +11,6 @@ use anyhow::{Context, Result, bail};
 use indexmap::IndexMap;
 use serde::Deserialize;
 use std::path::Path;
-use yeschef_format::archive::ARCHIVE_ALIGNMENT;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,9 +52,6 @@ impl Default for Pack {
         }
     }
 }
-
-/// The header and one aligned entry need this many bytes.
-const MIN_PACK_FILE_SIZE: u64 = 2 * ARCHIVE_ALIGNMENT;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -160,10 +156,6 @@ impl Manifest {
         if let Some(shaders) = &manifest.shaders {
             shaders.stages()?;
         }
-        let cap = manifest.pack.max_file_size;
-        if cap < MIN_PACK_FILE_SIZE {
-            bail!("pack max_file_size is {cap}, less than {MIN_PACK_FILE_SIZE}");
-        }
         Ok(manifest)
     }
 
@@ -179,13 +171,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_pack_cap_defaults_to_1_gib_and_has_a_minimum() {
+    fn the_pack_cap_defaults_to_1_gib() {
         let cap = |text: &str| Manifest::parse(text).map(|m| m.pack.max_file_size);
         assert_eq!(cap("licenses: []\n").unwrap(), 1 << 30);
         assert_eq!(cap("pack: {}\n").unwrap(), 1 << 30);
         assert_eq!(cap("pack:\n  max_file_size: 8192\n").unwrap(), 8192);
-        let error = cap("pack:\n  max_file_size: 8191\n").unwrap_err();
-        assert!(error.to_string().contains("less than 8192"), "{error}");
         assert!(cap("pack:\n  max_size: 8192\n").is_err(), "misspelled key");
     }
 

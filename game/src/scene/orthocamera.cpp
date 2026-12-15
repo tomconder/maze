@@ -1,18 +1,11 @@
 #include "scene/orthocamera.hpp"
 
-#include "logging/log.hpp"
-
 #include <glm/ext/matrix_clip_space.hpp>
 
 #include <cstdint>
 #include <memory>
 
 namespace game::scene {
-OrthoCamera::OrthoCamera(
-    [[maybe_unused]] const OrthoCameraCreateInfo& createInfo) {
-    SPONGE_INFO("Creating ortho camera: {}", createInfo.name);
-}
-
 void OrthoCamera::setWidthAndHeight(const uint32_t width,
                                     const uint32_t height) {
     w = width;
@@ -27,8 +20,7 @@ void OrthoCamera::updateProjection(const uint32_t width,
 }
 
 std::shared_ptr<OrthoCamera> menuOrthoCamera() {
-    static const auto camera =
-        std::make_shared<OrthoCamera>(OrthoCameraCreateInfo{ .name = "menu" });
+    static const auto camera = std::make_shared<OrthoCamera>();
     return camera;
 }
 

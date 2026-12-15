@@ -5,17 +5,9 @@
 #include <cstdint>
 #include <memory>
 
-#include <string>
-
 namespace game::scene {
-struct OrthoCameraCreateInfo {
-    std::string name;
-};
-
 class OrthoCamera final {
 public:
-    explicit OrthoCamera(const OrthoCameraCreateInfo& createInfo);
-
     const glm::mat4& getProjection() const {
         return projection;
     }

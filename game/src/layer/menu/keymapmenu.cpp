@@ -44,11 +44,6 @@ namespace game::layer::menu {
 
 KeyMapMenu::KeyMapMenu() : ScrollMenu(keyMapStyle()) {}
 
-void KeyMapMenu::onAttach() {
-    ScrollMenu::onAttach();
-    recalculateLayout();
-}
-
 void KeyMapMenu::layoutRows(const ui::MenuLayout& menuLayout,
                             const ui::RowText&    text) {
     layoutKeyMapRows(menuLayout, text);
