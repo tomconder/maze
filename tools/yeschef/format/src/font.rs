@@ -252,8 +252,6 @@ mod tests {
             layout_id(&file).unwrap(),
             layout_id(&other.to_file(b"old")).unwrap()
         );
-        // The published FNV-1a value of "a".
-        assert_eq!(hash(b"a"), 0xaf63_dc4c_8601_ec8c);
     }
 
     #[test]

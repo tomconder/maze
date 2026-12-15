@@ -136,22 +136,3 @@ mod tests {
         assert!(decode(&JPEG_MAGIC).is_err());
     }
 }
-
-/// Decodes every file in the folder named by `YESCHEF_DECODE_DIR` and writes
-/// `<name>.rgba` beside it, to compare against another decoder. Run with
-/// `cargo test dump_decoded -- --ignored`.
-#[cfg(test)]
-#[test]
-#[ignore]
-fn dump_decoded() {
-    let dir = std::path::PathBuf::from(std::env::var("YESCHEF_DECODE_DIR").unwrap());
-    for entry in std::fs::read_dir(&dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_some_and(|e| e == "jpg" || e == "png") {
-            let image = decode(&std::fs::read(&path).unwrap()).unwrap();
-            let mut out = [image.width.to_le_bytes(), image.height.to_le_bytes()].concat();
-            out.extend_from_slice(&image.pixels);
-            std::fs::write(path.with_extension("rgba"), out).unwrap();
-        }
-    }
-}

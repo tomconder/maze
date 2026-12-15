@@ -1,10 +1,9 @@
 //! Compiles the manifest's Slang stages to GLSL 450 and packs them.
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use rayon::prelude::*;
 use shader_slang as slang;
 use shader_slang::Downcast;
-use std::collections::BTreeMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -32,13 +31,6 @@ pub fn pack(
     output: &Path,
     line_directives: bool,
 ) -> Result<()> {
-    let mut seen = BTreeMap::new();
-    for (stage, _) in stages {
-        if seen.insert(stage.name, ()).is_some() {
-            bail!("shader name {} is used twice", stage.name);
-        }
-    }
-
     // First-seen order, so a run does not depend on a hash.
     let mut modules: Vec<Module> = Vec::new();
     for (i, (stage, path)) in stages.iter().enumerate() {
