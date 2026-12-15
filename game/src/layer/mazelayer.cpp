@@ -35,7 +35,7 @@ constexpr int32_t maxPointLights =
     sponge::platform::opengl::scene::ClusteredLights::maxLights;
 
 // Largest on-screen error a cluster may have, in pixels.
-constexpr float lodPixelError = 1.F;
+constexpr float lodPixelError = 0.5F;
 
 // Scales by the largest axis scale, so a non-uniform scale gives a sphere
 // and an error that are too large, never too small.
