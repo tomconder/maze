@@ -1,4 +1,4 @@
-//! Reading and writing the shader pack, `shaders.spnga`.
+//! Writing the shader pack, `shaders.spnga`.
 //!
 //! The file is every shader sorted by name, each as its name, a NUL byte, its
 //! GLSL source and a NUL byte. Neither holds a NUL, so the file needs no
@@ -24,32 +24,6 @@ pub fn write(sources: &Sources) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// The shaders in a pack.
-pub fn read(bytes: &[u8]) -> Result<Sources, String> {
-    let Some(body) = bytes.strip_suffix(&[0]) else {
-        return if bytes.is_empty() {
-            Ok(Sources::new())
-        } else {
-            Err("the shader pack is truncated".into())
-        };
-    };
-    let parts: Vec<&[u8]> = body.split(|&byte| byte == 0).collect();
-    if !parts.len().is_multiple_of(2) {
-        return Err("the shader pack is truncated".into());
-    }
-    parts
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| {
-            let text = |part: &[u8]| {
-                String::from_utf8(part.to_vec()).map_err(|_| "a shader is not UTF-8".to_string())
-            };
-            Ok((text(pair[0])?, text(pair[1])?))
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,13 +37,6 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_reads_back() {
-        let sources = sample();
-        assert_eq!(read(&write(&sources).unwrap()).unwrap(), sources);
-        assert!(read(&write(&Sources::new()).unwrap()).unwrap().is_empty());
-    }
-
-    #[test]
     fn the_layout_is_the_documented_one() {
         let bytes = write(&sample()).unwrap();
         assert_eq!(
@@ -79,12 +46,8 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_pack_is_an_error_not_a_panic() {
-        let good = write(&sample()).unwrap();
-        assert!(read(&good[..good.len() - 1]).is_err(), "no closing NUL");
-        assert!(read(b"name\0").is_err(), "a name with no source");
-        assert!(read(&[0xFF, 0, 0]).is_err(), "a name that is not UTF-8");
+    fn a_nul_in_a_name_is_an_error() {
         let sources = Sources::from([("a\0b".to_string(), String::new())]);
-        assert!(write(&sources).is_err(), "a NUL in a name");
+        assert!(write(&sources).is_err());
     }
 }

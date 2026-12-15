@@ -49,7 +49,7 @@ Converters, in `yeschef/src`:
 The game build always passes `--pack <build>/assets-pack` and deploys that folder in place of the baked files.
 
 - Each entry is one complete baked file on a 4096 byte boundary, in name order, with no compression.
-- `pack.max_file_size` in the manifest is the largest data file, in bytes. The default is 1 GiB and the minimum is 8192. A larger asset has a data file of its own, and yeschef prints a warning.
+- `pack.max_file_size` in the manifest is the largest data file, in bytes. The default is 1 GiB. A larger asset has a data file of its own, and yeschef prints a warning.
 - yeschef writes the whole pack again when a job ran, or when the pack does not match the baked files, the manifest or yeschef. A write deletes every `.spndat` file in `<dir>` first.
 - The index is deleted first and written last, so a write that stops leaves no index, and the next bake writes the pack again.
 

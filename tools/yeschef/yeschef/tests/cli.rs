@@ -301,9 +301,11 @@ fn shaders_are_compiled_into_a_readable_pack() {
     assert!(run.status.success(), "{run:?}");
     assert!(String::from_utf8_lossy(&run.stdout).contains("shaders.spnga"));
 
-    let pack =
-        yeschef_format::shaderpack::read(&fs::read(out.join("shaders.spnga")).unwrap()).unwrap();
-    let glsl = &pack["t.comp"];
+    let pack = fs::read_to_string(out.join("shaders.spnga")).unwrap();
+    let glsl = pack
+        .strip_prefix("t.comp\0")
+        .and_then(|rest| rest.strip_suffix('\0'))
+        .expect("one shader, t.comp");
     assert!(glsl.starts_with("#version 450"), "{glsl}");
     assert!(!glsl.contains("#line"));
 
