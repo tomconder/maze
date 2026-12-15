@@ -12,8 +12,6 @@ public:
 
     SSBO(const SSBO&)            = delete;
     SSBO& operator=(const SSBO&) = delete;
-    SSBO(SSBO&& other) noexcept;
-    SSBO& operator=(SSBO&& other) noexcept;
 
     void update(const void* data, std::size_t bytes) const;
     void bindBase(uint32_t binding) const;

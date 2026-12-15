@@ -50,10 +50,6 @@ void ButtonMenu::onAttach() {
                                              menuStyle.buttonColor, textColor));
     }
 
-    for (const auto& shader : { font->getShader(), Quad::getShader() }) {
-        shader->setMat4("projection", camera->getProjection());
-    }
-
     layout = std::make_unique<ui::MenuLayout>(buttons.size(), menuStyle.layout,
                                               menuStyle.keyHints);
     for (size_t i = 0; i < buttons.size(); i++) {

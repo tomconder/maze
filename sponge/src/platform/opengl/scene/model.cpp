@@ -42,19 +42,6 @@ constexpr uint32_t tangentLoc  = 3;
 namespace sponge::platform::opengl::scene {
 using renderer::AssetManager;
 
-Model::Model(const ModelCreateInfo& createInfo) {
-    assert(!createInfo.path.empty());
-
-    auto data = parse(createInfo);
-    for (auto& parsedMesh : data.meshes) {
-        auto mesh = buildMesh(std::move(parsedMesh), data.images);
-        numIndices += mesh->getNumIndices();
-        numVertices += mesh->getNumVertices();
-        meshes.emplace_back(std::move(mesh));
-    }
-    packMeshes();
-}
-
 Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes) {
     for (const auto& mesh : builtMeshes) {
         numIndices += mesh->getNumIndices();

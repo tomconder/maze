@@ -62,10 +62,6 @@ void ScrollMenu::onAttach() {
     quad     = std::make_unique<Quad>();
     fontSize = ui::menuFontSizeForWidth(camera->getWidth());
 
-    for (const auto& shader : { font->getShader(), Quad::getShader() }) {
-        shader->setMat4("projection", camera->getProjection());
-    }
-
     layout = std::make_unique<ui::MenuLayout>(
         menuStyle.rowCount, scrollMenuLayout, menuStyle.keyHints);
     recalculateLayout();

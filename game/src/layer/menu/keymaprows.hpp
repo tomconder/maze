@@ -12,21 +12,6 @@
 
 namespace game::layer::menu {
 
-enum class KeyMapItem : uint8_t {
-    MoveForward = 0,
-    MoveBack,
-    MoveLeft,
-    MoveRight,
-    Pause,
-#ifdef ENABLE_IMGUI
-    ToggleDebugUI,
-#endif
-    ToggleFps,
-    Count,
-};
-
-inline constexpr size_t keyMapRowCount = static_cast<size_t>(KeyMapItem::Count);
-
 inline constexpr std::array<ui::KeyHint, 4> keyMapKeyHints = {
     ui::KeyHint{ "keyboard_arrows_vertical", "xbox_dpad_vertical", "Navigate" },
     ui::KeyHint{ "keyboard_enter", "xbox_button_a", "Rebind" },
@@ -39,9 +24,9 @@ struct BindingRow {
     std::string_view          label;
 };
 
-// Rows follow KeyMapItem order, so the enum is the row index. Menu navigation
-// is absent on purpose: rebinding it could leave no way out of this screen.
-inline constexpr std::array<BindingRow, keyMapRowCount> bindingRows = {
+// Menu navigation is absent on purpose: rebinding it could leave no way out of
+// this screen.
+inline constexpr std::array bindingRows = {
     BindingRow{ sponge::input::GameAction::MoveForward, "Move Forward" },
     BindingRow{ sponge::input::GameAction::MoveBack, "Move Back" },
     BindingRow{ sponge::input::GameAction::MoveLeft, "Move Left" },
@@ -52,6 +37,8 @@ inline constexpr std::array<BindingRow, keyMapRowCount> bindingRows = {
 #endif
     BindingRow{ sponge::input::GameAction::ToggleFps, "FPS Counter" },
 };
+
+inline constexpr size_t keyMapRowCount = bindingRows.size();
 
 // Every row of the keyboard tab is a label and a value. Needs no window.
 void layoutKeyMapRows(const ui::MenuLayout& layout, const ui::RowText& text);

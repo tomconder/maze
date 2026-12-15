@@ -46,14 +46,10 @@ void FXAA::createFramebuffer() {
 }
 
 void FXAA::destroyFramebuffer() {
-    if (fbo != 0) {
-        glDeleteFramebuffers(1, &fbo);
-        fbo = 0;
-    }
-    if (colorTexture != 0) {
-        glDeleteTextures(1, &colorTexture);
-        colorTexture = 0;
-    }
+    glDeleteFramebuffers(1, &fbo);
+    fbo = 0;
+    glDeleteTextures(1, &colorTexture);
+    colorTexture = 0;
 }
 
 void FXAA::begin() const {

@@ -95,23 +95,15 @@ void TAA::createFramebuffers() {
 }
 
 void TAA::destroyFramebuffers() {
-    if (sceneFbo != 0) {
-        glDeleteFramebuffers(1, &sceneFbo);
-        sceneFbo = 0;
-    }
-    if (sceneColorTexture != 0) {
-        glDeleteTextures(1, &sceneColorTexture);
-        sceneColorTexture = 0;
-    }
+    glDeleteFramebuffers(1, &sceneFbo);
+    sceneFbo = 0;
+    glDeleteTextures(1, &sceneColorTexture);
+    sceneColorTexture = 0;
     for (uint32_t i = 0; i < historyTextures.size(); i++) {
-        if (historyFbos[i] != 0) {
-            glDeleteFramebuffers(1, &historyFbos[i]);
-            historyFbos[i] = 0;
-        }
-        if (historyTextures[i] != 0) {
-            glDeleteTextures(1, &historyTextures[i]);
-            historyTextures[i] = 0;
-        }
+        glDeleteFramebuffers(1, &historyFbos[i]);
+        historyFbos[i] = 0;
+        glDeleteTextures(1, &historyTextures[i]);
+        historyTextures[i] = 0;
     }
     historyValid = false;
 }

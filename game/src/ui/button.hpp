@@ -39,8 +39,6 @@ public:
 
     void setButtonColor(const glm::vec4& val);
 
-    void setTextColor(const glm::vec3& val);
-
     void setBorderWidth(float val);
 
     void setBorderColor(const glm::vec4& val);

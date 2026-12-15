@@ -15,24 +15,15 @@ namespace sponge::platform::glfw::core {
 using EventCallbackFn = std::function<void(event::Event&)>;
 
 struct WindowData {
-    std::string_view title;
-    uint32_t         width  = 0;
-    uint32_t         height = 0;
-    EventCallbackFn  eventCallback;
+    uint32_t        width  = 0;
+    uint32_t        height = 0;
+    EventCallbackFn eventCallback;
 };
 
 class Window final {
 public:
     explicit Window(const sponge::core::WindowProps& props);
     ~Window() noexcept;
-
-    std::string_view getTitle() const {
-        return data.title;
-    }
-
-    void setTitle(const std::string_view& title) {
-        data.title = title;
-    }
 
     uint32_t getWidth() const {
         return data.width;

@@ -10,22 +10,6 @@ VertexBuffer::VertexBuffer(const void* vertices, const std::size_t size) {
                          GL_DYNAMIC_STORAGE_BIT);
 }
 
-VertexBuffer::VertexBuffer(VertexBuffer&& other) noexcept {
-    id       = other.id;
-    other.id = 0;
-}
-
-VertexBuffer& VertexBuffer::operator=(VertexBuffer&& other) noexcept {
-    if (this != &other) {
-        if (id != 0) {
-            glDeleteBuffers(1, &id);
-        }
-        id       = other.id;
-        other.id = 0;
-    }
-    return *this;
-}
-
 VertexBuffer::~VertexBuffer() {
     glDeleteBuffers(1, &id);
 }

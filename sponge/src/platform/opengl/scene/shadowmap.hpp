@@ -46,7 +46,6 @@ public:
         float     aspect      = 1.F;
     };
 
-    ShadowMap() = delete;
     explicit ShadowMap(uint32_t res);
     ~ShadowMap();
 
@@ -67,7 +66,6 @@ public:
         return shader;
     }
 
-    uint32_t getDepthMapTextureId() const;
     uint32_t getHeight() const;
     uint32_t getWidth() const;
 

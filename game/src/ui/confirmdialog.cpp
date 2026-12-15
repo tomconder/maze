@@ -42,7 +42,6 @@ void ConfirmDialog::open(const std::string_view newTitle,
                          const bool defaultAccept) {
     title        = newTitle;
     message      = newMessage;
-    opened       = true;
     acceptChosen = defaultAccept;
     timed        = seconds > 0.F;
     remaining    = seconds;

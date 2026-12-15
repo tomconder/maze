@@ -5,13 +5,10 @@
 #include "platform/opengl/renderer/gl.hpp"
 #include "scene/format/ktx2.hpp"
 
-#include <algorithm>
-#include <bit>
 #include <cassert>
 #include <cstdint>
 #include <span>
 #include <string>
-#include <vector>
 
 namespace {
 // KTX2 vkFormat to the GL internal format and, for uncompressed formats, the
@@ -55,11 +52,6 @@ Texture::Texture(const TextureCreateInfo& createInfo) {
                        createInfo.path);
 
         loadFromFile(createInfo.path, createInfo.loadFlag);
-    } else if (createInfo.data != nullptr) {
-        SPONGE_GL_INFO("Creating texture from memory: [{}, {}x{}]",
-                       createInfo.name, createInfo.width, createInfo.height);
-        generate(createInfo.width, createInfo.height, createInfo.bytesPerPixel,
-                 createInfo.data, createInfo.loadFlag);
     } else {
         SPONGE_GL_ERROR("Unable to create texture");
     }
@@ -67,58 +59,6 @@ Texture::Texture(const TextureCreateInfo& createInfo) {
 
 Texture::~Texture() {
     glDeleteTextures(1, &id);
-}
-
-void Texture::generate(const uint32_t textureWidth,
-                       const uint32_t textureHeight,
-                       const uint32_t bytesPerPixel, const uint8_t* data,
-                       const uint8_t flag) {
-    width  = textureWidth;
-    height = textureHeight;
-
-    const auto gammaCorrection = (flag & GammaCorrection) == GammaCorrection;
-
-    const auto pixelated = (flag & Pixelated) == Pixelated;
-
-    // Sized internal formats: the unsized names let the driver pick a
-    // narrower layout, which shows up as fringing on the subpixel glyph
-    // atlas.
-    uint32_t internalFormat = GL_RGB8;
-    uint32_t format         = GL_RGB;
-    if (bytesPerPixel == 1) {
-        internalFormat = GL_R8;
-        format         = GL_RED;
-    } else if (bytesPerPixel == 3) {
-        internalFormat = gammaCorrection ? GL_SRGB8 : GL_RGB8;
-        format         = GL_RGB;
-    } else if (bytesPerPixel == 4) {
-        internalFormat = gammaCorrection ? GL_SRGB8_ALPHA8 : GL_RGBA8;
-        format         = GL_RGBA;
-    }
-
-    // Storage is immutable, so the full mip chain is allocated up front.
-    const auto levels =
-        pixelated ? 1 : std::bit_width(std::max({ width, height, 1U }));
-    glTextureStorage2D(id, static_cast<GLsizei>(levels), internalFormat,
-                       static_cast<GLsizei>(width),
-                       static_cast<GLsizei>(height));
-    // Rows are tightly packed. The default alignment of 4 skews any upload
-    // whose width times bytesPerPixel is not a multiple of it.
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTextureSubImage2D(id, 0, 0, 0, static_cast<GLsizei>(width),
-                        static_cast<GLsizei>(height), format, GL_UNSIGNED_BYTE,
-                        data);
-
-    if (pixelated) {
-        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    } else {
-        glGenerateTextureMipmap(id);
-        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    }
 }
 
 void Texture::loadFromFile(const std::string& assetName, const uint8_t flag) {

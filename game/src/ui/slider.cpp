@@ -19,6 +19,15 @@ namespace {
 constexpr float            disabledBrightness = 0.4F;
 constexpr std::string_view leftArrowText      = "< ";
 constexpr std::string_view rightArrowText     = " >";
+
+// Pixels at the 32 px menu font; the slider scales them with its font size.
+constexpr float handleRadius      = 15.F;
+constexpr float handleBorderWidth = 2.F;
+
+constexpr glm::vec4 trackColor{ 1.F, 1.F, 1.F, 0.15F };
+constexpr glm::vec4 fillColor{ 1.F, 0.84F, 0.2F, 1.F };
+constexpr glm::vec4 handleColor{ 1.F, 1.F, 1.F, 1.F };
+constexpr glm::vec4 handleBorderColor{ 0.F, 0.F, 0.F, 0.4F };
 }  // namespace
 
 Slider::Slider(const SliderCreateInfo& createInfo) :
@@ -26,12 +35,6 @@ Slider::Slider(const SliderCreateInfo& createInfo) :
     fontSize(createInfo.fontSize),
     textColor(createInfo.textColor),
     arrowDisabledColor(createInfo.arrowDisabledColor),
-    handleRadius(createInfo.handleRadius),
-    handleBorderWidth(createInfo.handleBorderWidth),
-    trackColor(createInfo.trackColor),
-    fillColor(createInfo.fillColor),
-    handleColor(createInfo.handleColor),
-    handleBorderColor(createInfo.handleBorderColor),
     quad(std::make_unique<sponge::platform::opengl::scene::Quad>()) {}
 
 float Slider::getValue() const {

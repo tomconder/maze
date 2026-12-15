@@ -5,7 +5,7 @@ description: "Use before changing build tooling, assets, shaders, the baked file
 
 # Architecture
 
-* `tools/yeschef/` — Rust workspace. `format` defines the baked file layout (see Global Invariants). `yeschef` is the asset converter the build runs: CLI, manifest, up-to-date checks, notices, the rayon job pool, every converter and `--verify`. CMake builds it with cargo, so a build needs Rust, libclang and the Slang from vcpkg; see `tools/yeschef/README.md`.
+* `tools/yeschef/` — Rust workspace. `format` defines the baked file layout (see Global Invariants). `yeschef` is the asset converter the build runs: CLI, manifest, up-to-date checks, notices, the rayon job pool, and every converter. CMake builds it with cargo, so a build needs Rust, libclang and the Slang from vcpkg; see `tools/yeschef/README.md`.
 * `assets/shaders/slang/` — Slang sources. `yeschef --manifest` compiles every stage listed under `shaders` in `assets/manifest.yaml` to GLSL 450, column-major, into one `shaders/shaders.spnga`. `Shader` looks stages up by manifest name (`"pbr.vert"`), not by path.
 * Every build packs the baked assets: yeschef writes `<build>/assets-pack` as `assets.spnidx` and `assets_NNN.spndat`, and that folder deploys in place of the baked files in `<build>/assets`. Scene YAML and audio are in the pack. The engine reads only the pack.
 * No C++ unit tests. Verify with compile + run + `pre-commit.exe run --all-files`. After a render change in a Debug build, run `python tools/scripts/render_check.py <build>/maze`; it compares a fixed capture to `tests/golden/scene.json` (see `docs/capture-flags.md`).

@@ -28,9 +28,6 @@ private:
     static bool hasAppInfoMenu;
     static bool hasLogMenu;
 
-    static std::vector<const char*> levelNames;
-    static std::vector<const char*> categoryNames;
-
     // Rolling per-frame history for the Info section's Meshes graph.
     static constexpr int                    historyLength = 100;
     static std::array<float, historyLength> meshVisibleHistory;
@@ -83,7 +80,7 @@ private:
     static bool isCaseInsensitiveEqual(const std::string& str1,
                                        const std::string& str2);
 
-    static float getLogSelectionMaxWidth(std::span<const char*> list);
+    static float getLogSelectionMaxWidth(std::span<const char* const> list);
 
     template <typename Func>
     static void showResourceTree(const std::string& name, Func&& func);

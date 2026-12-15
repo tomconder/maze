@@ -14,9 +14,6 @@ public:
     VertexArray(const VertexArray& vertexArray)            = delete;
     VertexArray& operator=(const VertexArray& vertexArray) = delete;
 
-    VertexArray(VertexArray&& other) noexcept;
-    VertexArray& operator=(VertexArray&& other) noexcept;
-
     ~VertexArray();
 
     // Setup uses one vertex buffer binding point, 0, and float or packed

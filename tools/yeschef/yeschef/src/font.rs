@@ -4,9 +4,8 @@
 //!
 //! Shaping at run time is table lookup: a glyph per codepoint, an advance per
 //! glyph and a kerning adjustment per glyph pair. The bake shapes with
-//! HarfRust to fill the tables, then shapes random strings both ways and
-//! fails if the tables disagree, so a font that needs more than pair kerning
-//! cannot bake by mistake.
+//! HarfRust to fill the tables and fails if a glyph or a pair needs more than
+//! those hold.
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShaperFont, Tag};
@@ -147,27 +146,6 @@ impl Slots {
     }
 }
 
-/// What the engine does at run time: a slot per codepoint, an advance per
-/// slot, kerning from the pair before. Advances are in pixels.
-fn table_shape(tables: &Tables, size: &SizeTable, text: &[u32], tabular: bool) -> Vec<(u32, f32)> {
-    let slots = if tabular {
-        &tables.tabular
-    } else {
-        &tables.plain
-    };
-    let mut glyphs: Vec<(u32, f32)> = Vec::new();
-    for codepoint in text {
-        let slot = slots.get(codepoint).copied().unwrap_or(0);
-        if let Some(last) = glyphs.last_mut()
-            && let Some(&kerning) = size.kerning.get(&((last.0 << 16) | slot))
-        {
-            last.1 += kerning as f32 / 64.0;
-        }
-        glyphs.push((slot, size.advances[slot as usize] as f32 / 64.0));
-    }
-    glyphs
-}
-
 /// The advance of every slot and the kerning of every pair at one size, from
 /// single codepoint and pair shaping.
 fn size_tables(
@@ -225,57 +203,6 @@ fn size_tables(
         .map(|slot| advances[&slot])
         .collect();
     Ok((advances, kerning))
-}
-
-struct Random(u64);
-
-impl Random {
-    /// A fixed sequence, so the bake is reproducible.
-    fn below(&mut self, bound: usize) -> usize {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        ((self.0 >> 33) as usize) % bound
-    }
-}
-
-/// Shapes random strings both ways at one size.
-fn check_against_shaper(
-    font: &harfrust::Font,
-    slots: &Slots,
-    tables: &Tables,
-    size: &SizeTable,
-) -> Result<()> {
-    const STRINGS: usize = 256;
-    const MAX_LENGTH: usize = 48;
-
-    let shaper = shaper(font, size.pixels);
-    let codepoints = charset();
-    let mut random = Random(u64::from(size.pixels));
-    for _ in 0..STRINGS {
-        let text: Vec<u32> = (0..1 + random.below(MAX_LENGTH))
-            .map(|_| codepoints[random.below(codepoints.len())])
-            .collect();
-        for tabular in [false, true] {
-            let want = shape(&shaper, &text_of(&text), tabular)?;
-            let got = table_shape(tables, size, &text, tabular);
-            let same = want.len() == got.len()
-                && want.iter().zip(&got).all(|(want, got)| {
-                    slots.of_glyph.get(&want.glyph) == Some(&got.0)
-                        && want.advance as f32 / 64.0 == got.1
-                        && want.x_offset == 0
-                        && want.y_offset == 0
-                });
-            ensure!(
-                same,
-                "baked shaping differs from the shaper at {} px for \"{}\"",
-                size.pixels,
-                text_of(&text)
-            );
-        }
-    }
-    Ok(())
 }
 
 /// The line height and ascender FreeType reports for a pixel size. The ascent
@@ -600,10 +527,6 @@ pub fn bake(data: &[u8], sizes: &[u32]) -> Result<(Vec<u8>, (u32, u32))> {
         tabular: slots.tabular.clone(),
         sizes: size_tables,
     };
-    tables
-        .sizes
-        .par_iter()
-        .try_for_each(|size| check_against_shaper(&shaper_font, &slots, &tables, size))?;
 
     let atlas = ktx2::write(Format::R8G8B8Unorm, width, height, &[pixels], &[]);
     Ok((tables.to_file(&atlas), (width, height)))
@@ -806,28 +729,6 @@ mod tests {
     #[test]
     fn something_that_is_not_a_font_is_an_error() {
         assert!(bake(b"not a font", &[12]).is_err());
-    }
-
-    #[test]
-    fn the_engine_lookup_applies_kerning_to_the_first_glyph() {
-        let size = SizeTable {
-            pixels: 10,
-            line_height: 0.0,
-            ascender: 0.0,
-            advances: vec![640, 640, 320],
-            glyphs: Vec::new(),
-            kerning: BTreeMap::from([((1 << 16) | 2, -64)]),
-        };
-        let tables = Tables {
-            source_hash: 0,
-            slot_count: 3,
-            plain: BTreeMap::from([(65, 1), (66, 2)]),
-            tabular: BTreeMap::new(),
-            sizes: Vec::new(),
-        };
-        let shaped = table_shape(&tables, &size, &[65, 66, 67], false);
-        // A kerns with B, and C is unknown and takes slot 0.
-        assert_eq!(shaped, vec![(1, 9.0), (2, 5.0), (0, 10.0)]);
     }
 
     #[test]

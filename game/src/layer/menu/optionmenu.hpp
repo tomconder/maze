@@ -76,8 +76,6 @@ private:
 
     void resetSelectionToCurrentState();
 
-    void syncResolutionDots();
-
     void renderRowLabel(size_t row, float y, std::string_view label,
                         const glm::vec3& color) const;
 

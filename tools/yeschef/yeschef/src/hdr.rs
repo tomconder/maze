@@ -3,7 +3,7 @@
 //! The image is not block compressed, because a block codec cannot hold HDR
 //! radiance and a probe reads one level only.
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use std::path::Path;
 use yeschef_format::ktx2::{self, Format};
 use zune_core::bytestream::ZCursor;
@@ -47,9 +47,6 @@ pub fn bake(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32)> {
 pub fn convert(from: &Path, to: &Path) -> Result<()> {
     let bytes =
         std::fs::read(from).with_context(|| format!("unable to read {}", from.display()))?;
-    if bytes.is_empty() {
-        bail!("unable to read {}", from.display());
-    }
     let (file, ..) = bake(&bytes).with_context(|| from.display().to_string())?;
     std::fs::write(to, file).with_context(|| format!("unable to write {}", to.display()))?;
     Ok(())

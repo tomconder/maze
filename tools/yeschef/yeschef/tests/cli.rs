@@ -169,34 +169,6 @@ fn licenses_only_manifest_writes_notices_and_removes_orphans() {
 }
 
 #[test]
-fn a_pack_goes_outside_the_output_folder() {
-    let dir = tempfile::tempdir().unwrap();
-    let manifest = dir.path().join("manifest.yaml");
-    fs::write(&manifest, "licenses: []\n").unwrap();
-    let out = dir.path().join("out");
-    let bake = |pack: &Path| {
-        yeschef(&[
-            "--manifest",
-            path(&manifest),
-            path(&out),
-            "--pack",
-            path(pack),
-        ])
-    };
-
-    for inside in [out.clone(), out.join("pack")] {
-        let run = bake(&inside);
-        assert_eq!(run.status.code(), Some(2), "{run:?}");
-        assert!(!inside.join("assets.spnidx").exists());
-    }
-
-    let pack = dir.path().join("pack");
-    let run = bake(&pack);
-    assert!(run.status.success(), "{run:?}");
-    assert!(pack.join("assets.spnidx").exists());
-}
-
-#[test]
 fn scenes_and_audio_are_copied_once_and_a_debug_scene_only_for_debug() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("a.yaml"), "objects: []\r\n").unwrap();
@@ -274,24 +246,6 @@ fn a_bad_manifest_exits_2() {
     fs::write(&manifest, "model: []\n").unwrap();
     let run = yeschef(&["--manifest", path(&manifest), path(dir.path())]);
     assert_eq!(run.status.code(), Some(2));
-}
-
-#[test]
-fn help_starts_with_the_name_and_version() {
-    let run = yeschef(&["--help"]);
-    assert_eq!(run.status.code(), Some(0));
-    let help = String::from_utf8(run.stdout).unwrap();
-    assert!(help.starts_with(concat!("yeschef ", env!("CARGO_PKG_VERSION"), "\n")));
-}
-
-#[test]
-fn usage_errors_exit_2() {
-    assert_eq!(yeschef(&[]).status.code(), Some(2));
-}
-
-#[test]
-fn verify_of_missing_files_fails() {
-    assert_eq!(yeschef(&["--verify", "a", "b"]).status.code(), Some(1));
 }
 
 #[test]

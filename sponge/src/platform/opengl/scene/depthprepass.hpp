@@ -8,7 +8,6 @@ namespace sponge::platform::opengl::scene {
 // in one FBO. The prepass writes all three; SSAO, SSR and TAA read them.
 class DepthPrepass {
 public:
-    DepthPrepass() = delete;
     DepthPrepass(uint32_t width, uint32_t height);
     ~DepthPrepass();
 

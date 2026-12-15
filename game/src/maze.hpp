@@ -44,8 +44,6 @@ public:
 
     bool onUserCreate() override;
 
-    bool onUserDestroy() override;
-
     bool onUserUpdate(double elapsedTime) override;
 
     void onEvent(sponge::event::Event& event) override;

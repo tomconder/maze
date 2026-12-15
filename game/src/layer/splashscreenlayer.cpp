@@ -51,10 +51,6 @@ void SplashScreenLayer::onAttach() {
                                           std::string(texturePath));
 
     backgroundQuad = std::make_unique<Quad>();
-
-    for (const auto& shader : { logoSprite->getShader(), Quad::getShader() }) {
-        shader->setMat4("projection", orthoCamera->getProjection());
-    }
 }
 
 void SplashScreenLayer::onDetach() {

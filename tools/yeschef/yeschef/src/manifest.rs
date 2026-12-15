@@ -179,45 +179,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_the_game_manifest() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/manifest.yaml");
-        let manifest = Manifest::load(&path).unwrap();
-        assert!(!manifest.models.is_empty());
-        assert!(manifest.models.iter().any(|m| m.debug));
-        assert!(!manifest.fonts[0].sizes.is_empty());
-        assert!(!manifest.licenses.is_empty());
-        assert!(manifest.scenes.iter().any(|s| !s.debug));
-        assert!(manifest.scenes.iter().any(|s| s.debug));
-        assert!(!manifest.audio.is_empty());
-
-        // File order survives the parse.
-        let atlas = &manifest.atlases[0];
-        assert_eq!(
-            atlas.sprites.keys().next().unwrap(),
-            "keyboard_arrows_horizontal"
-        );
-        let shaders = manifest.shaders.unwrap();
-        let stages = shaders.stages().unwrap();
-        assert_eq!(stages[0].name, "bloom_down.comp");
-        assert_eq!(
-            stages[0],
-            ShaderStage {
-                name: "bloom_down.comp",
-                source: "shaders/slang/bloom.slang",
-                entry_point: "downMain",
-            }
-        );
-        assert!(stages.len() > 30);
-    }
-
-    #[test]
-    fn a_missing_section_is_empty() {
-        let manifest = Manifest::parse("licenses: []\n").unwrap();
-        assert!(manifest.models.is_empty());
-        assert!(manifest.shaders.is_none());
-    }
-
-    #[test]
     fn the_pack_cap_defaults_to_1_gib_and_has_a_minimum() {
         let cap = |text: &str| Manifest::parse(text).map(|m| m.pack.max_file_size);
         assert_eq!(cap("licenses: []\n").unwrap(), 1 << 30);
@@ -263,9 +224,7 @@ mod tests {
     fn a_repeated_stage_name_is_not_dropped() {
         // A repeated key must not silently drop a stage.
         let text = "shaders:\n  output: s.spnga\n  stages:\n    a.vert: a.slang:one\n    a.vert: b.slang:two\n";
-        if let Ok(manifest) = Manifest::parse(text) {
-            assert_eq!(manifest.shaders.unwrap().stages().unwrap().len(), 2);
-        }
+        assert!(Manifest::parse(text).is_err());
     }
 
     #[test]

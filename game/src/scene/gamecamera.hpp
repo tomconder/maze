@@ -14,7 +14,6 @@ struct GameCameraCreateInfo {
 
 class GameCamera final {
 public:
-    GameCamera() = delete;
     explicit GameCamera(const GameCameraCreateInfo& createInfo);
 
     void setViewportSize(uint32_t viewportWidth, uint32_t viewportHeight);
@@ -90,7 +89,6 @@ private:
 
     glm::mat4 projection = glm::mat4(1.F);
     glm::mat4 view       = glm::mat4(1.F);
-    glm::mat4 model      = glm::mat4(1.F);
 
     // mvp = model * view * projection
     glm::mat4 mvp = glm::mat4(1.F);

@@ -7,6 +7,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdlib>
@@ -21,44 +22,29 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
 
     shaderName = createInfo.name;
 
+    std::vector<uint32_t> stages;
     if (!createInfo.computeShader.empty()) {
-        const uint32_t cs = compileStage(GL_COMPUTE_SHADER, "compute",
-                                         createInfo.computeShader);
-        program           = cs != 0 ? linkProgram(cs) : 0;
-        if (program == 0) {
-            SPONGE_GL_CRITICAL("Shader '{}' failed to build; aborting",
-                               shaderName);
-            std::exit(EXIT_FAILURE);
+        stages.push_back(compileStage(GL_COMPUTE_SHADER, "compute",
+                                      createInfo.computeShader));
+    } else {
+        assert(!createInfo.vertexShader.empty());
+        assert(!createInfo.fragmentShader.empty());
+
+        stages.push_back(
+            compileStage(GL_VERTEX_SHADER, "vertex", createInfo.vertexShader));
+        stages.push_back(compileStage(GL_FRAGMENT_SHADER, "fragment",
+                                      createInfo.fragmentShader));
+        if (!createInfo.geometryShader.empty()) {
+            stages.push_back(compileStage(GL_GEOMETRY_SHADER, "geometry",
+                                          createInfo.geometryShader));
         }
-        initUBO();
-        glDetachShader(program, cs);
-        glDeleteShader(cs);
-        return;
     }
 
-    assert(!createInfo.vertexShader.empty());
-    assert(!createInfo.fragmentShader.empty());
-
-    const uint32_t vs =
-        compileStage(GL_VERTEX_SHADER, "vertex", createInfo.vertexShader);
-    const uint32_t fs =
-        compileStage(GL_FRAGMENT_SHADER, "fragment", createInfo.fragmentShader);
-
-    uint32_t gs = 0;
-    if (!createInfo.geometryShader.empty()) {
-        gs = compileStage(GL_GEOMETRY_SHADER, "geometry",
-                          createInfo.geometryShader);
-    }
-
-    // A missing vs/fs/gs id means its compile already logged the error; don't
-    // link a partial program and limp on with glUseProgram(0) rendering
-    // nothing for the rest of the run.
-    const bool stagesOk =
-        vs != 0 && fs != 0 && (createInfo.geometryShader.empty() || gs != 0);
-    program = stagesOk ? (createInfo.geometryShader.empty() ?
-                              linkProgram(vs, fs) :
-                              linkProgram(vs, fs, gs)) :
-                         0;
+    // A stage id of 0 means its compile already logged the error; don't link
+    // a partial program and limp on with glUseProgram(0) rendering nothing
+    // for the rest of the run.
+    program =
+        std::ranges::find(stages, 0U) == stages.end() ? linkProgram(stages) : 0;
     if (program == 0) {
         SPONGE_GL_CRITICAL("Shader '{}' failed to build; aborting", shaderName);
         std::exit(EXIT_FAILURE);
@@ -66,16 +52,9 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
 
     initUBO();
 
-    glDetachShader(program, vs);
-    glDetachShader(program, fs);
-    if (!createInfo.geometryShader.empty()) {
-        glDetachShader(program, gs);
-    }
-
-    glDeleteShader(vs);
-    glDeleteShader(fs);
-    if (!createInfo.geometryShader.empty()) {
-        glDeleteShader(gs);
+    for (const auto stage : stages) {
+        glDetachShader(program, stage);
+        glDeleteShader(stage);
     }
 }
 
@@ -118,29 +97,27 @@ void Shader::dispatch(const uint32_t groupsX, const uint32_t groupsY,
 
 void Shader::setBoolean(const std::string_view name, const bool value) const {
     uint32_t v = value ? 1u : 0u;
-    if (!trySetInUBO(name, &v, sizeof(v), sizeof(v))) {
+    if (!trySetInUBO(name, &v, sizeof(v))) {
         glProgramUniform1ui(program, getUniformLocation(name), v);
     }
 }
 
 void Shader::setFloat(const std::string_view name, const float value) const {
-    if (!trySetInUBO(name, &value, sizeof(value), sizeof(value))) {
+    if (!trySetInUBO(name, &value, sizeof(value))) {
         glProgramUniform1f(program, getUniformLocation(name), value);
     }
 }
 
 void Shader::setFloat2(const std::string_view name,
                        const glm::vec2&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value),
-                     sizeof(value))) {
+    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value))) {
         glProgramUniform2f(program, getUniformLocation(name), value.x, value.y);
     }
 }
 
 void Shader::setFloat3(const std::string_view name,
                        const glm::vec3&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(float) * 3,
-                     sizeof(float) * 3)) {
+    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(float) * 3)) {
         glProgramUniform3f(program, getUniformLocation(name), value.x, value.y,
                            value.z);
     }
@@ -148,23 +125,21 @@ void Shader::setFloat3(const std::string_view name,
 
 void Shader::setFloat4(const std::string_view name,
                        const glm::vec4&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value),
-                     sizeof(value))) {
+    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value))) {
         glProgramUniform4f(program, getUniformLocation(name), value.x, value.y,
                            value.z, value.a);
     }
 }
 
 void Shader::setInteger(const std::string_view name, const int value) const {
-    if (!trySetInUBO(name, &value, sizeof(value), sizeof(value))) {
+    if (!trySetInUBO(name, &value, sizeof(value))) {
         glProgramUniform1i(program, getUniformLocation(name), value);
     }
 }
 
 void Shader::setMat4(const std::string_view name,
                      const glm::mat4&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value),
-                     sizeof(value))) {
+    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value))) {
         glProgramUniformMatrix4fv(program, getUniformLocation(name), 1,
                                   GL_FALSE, value_ptr(value));
     }
@@ -173,8 +148,7 @@ void Shader::setMat4(const std::string_view name,
 void Shader::setMat4Array(const std::string_view           name,
                           const std::span<const glm::mat4> values) const {
     const auto first = std::string(name) + "[0]";
-    if (!trySetInUBO(first, values.data(), values.size_bytes(),
-                     sizeof(glm::mat4))) {
+    if (!trySetInUBO(first, values.data(), values.size_bytes())) {
         glProgramUniformMatrix4fv(program, getUniformLocation(name),
                                   static_cast<GLsizei>(values.size()), GL_FALSE,
                                   glm::value_ptr(values[0]));
@@ -216,17 +190,12 @@ uint32_t Shader::compileStage(const GLenum                      type,
     return compileShader(type, source);
 }
 
-uint32_t Shader::linkProgram(const uint32_t vs, const uint32_t fs,
-                             const std::optional<uint32_t> gs) const {
+uint32_t Shader::linkProgram(const std::span<const uint32_t> stages) const {
     const uint32_t id = glCreateProgram();
     labelObject(GL_PROGRAM, id, shaderName);
 
-    glAttachShader(id, vs);
-    if (fs != 0) {
-        glAttachShader(id, fs);
-    }
-    if (gs) {
-        glAttachShader(id, *gs);
+    for (const auto stage : stages) {
+        glAttachShader(id, stage);
     }
 
     glLinkProgram(id);
@@ -380,8 +349,8 @@ void Shader::writeUBO(const UBOBlock& block, const GLint offset,
     }
 }
 
-bool Shader::trySetInUBO(std::string_view name, const void* data, size_t bytes,
-                         size_t /*typeSize*/) const {
+bool Shader::trySetInUBO(std::string_view name, const void* data,
+                         size_t bytes) const {
     SPONGE_PROFILE_SECTION("Shader::trySetInUBO");
     for (const auto& block : uboBlocks) {
         auto it = block.offsets.find(name);

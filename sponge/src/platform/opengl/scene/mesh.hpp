@@ -79,13 +79,7 @@ public:
 
     // True if a pass that selects `selected` draws this mesh.
     bool drawnIn(const AlphaPass selected) const {
-        const auto own = alphaPass();
-        switch (selected) {
-            case AlphaPass::All:
-                return true;
-            default:
-                return own == selected;
-        }
+        return selected == AlphaPass::All || alphaPass() == selected;
     }
 
     size_t getNumIndices() const {
@@ -122,12 +116,6 @@ public:
     // LOD0 is the first lod0IndexCount indices of this mesh's range.
     uint32_t getLod0IndexCount() const {
         return lod0IndexCount;
-    }
-    int32_t getBaseVertex() const {
-        return baseVertex;
-    }
-    uint32_t getFirstIndex() const {
-        return firstIndex;
     }
 
     // Null until initShader() runs. Every Mesh calls it, so a scene with no

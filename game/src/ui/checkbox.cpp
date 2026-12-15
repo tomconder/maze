@@ -3,21 +3,24 @@
 #include "ui/rowlayout.hpp"
 #include "ui/rowparts.hpp"
 
+#include <glm/glm.hpp>
+
 #include <memory>
 
 namespace game::ui {
 
 namespace {
 constexpr int boxPart = checkboxparts::box;
+
+constexpr float     cornerRadius = 4.F;
+constexpr float     borderWidth  = 2.F;
+constexpr glm::vec4 checkedFill{ 0.0F, 0.85F, 0.4F, 1.0F };
+constexpr glm::vec4 checkedBorder{ 0.85F, 0.85F, 0.85F, 1.0F };
+constexpr glm::vec4 uncheckedFill{ 0.08F, 0.08F, 0.08F, 1.0F };
+constexpr glm::vec4 uncheckedBorder{ 0.5F, 0.5F, 0.5F, 1.0F };
 }  // namespace
 
-Checkbox::Checkbox(const CheckboxCreateInfo& createInfo) :
-    cornerRadius(createInfo.cornerRadius),
-    borderWidth(createInfo.borderWidth),
-    checkedFill(createInfo.checkedFill),
-    checkedBorder(createInfo.checkedBorder),
-    uncheckedFill(createInfo.uncheckedFill),
-    uncheckedBorder(createInfo.uncheckedBorder),
+Checkbox::Checkbox() :
     quad(std::make_unique<sponge::platform::opengl::scene::Quad>()) {}
 
 void Checkbox::attach(const YGNodeRef row) {

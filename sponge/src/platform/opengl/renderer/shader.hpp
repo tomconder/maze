@@ -7,7 +7,6 @@
 
 #include <cstddef>
 #include <functional>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -97,8 +96,7 @@ private:
     uint32_t    compileShader(GLenum type, const std::string& source) const;
     uint32_t    compileStage(GLenum type, std::string_view stageName,
                              const std::string& name) const;
-    uint32_t    linkProgram(uint32_t vs, uint32_t fs = 0,
-                            std::optional<uint32_t> gs = std::nullopt) const;
+    uint32_t    linkProgram(std::span<const uint32_t> stages) const;
     uint32_t    program = 0;
     std::string shaderName;
 
@@ -123,7 +121,7 @@ private:
     void uploadUBO() const;
     void writeUBO(const UBOBlock& block, GLint offset, const void* data,
                   size_t bytes) const;
-    bool trySetInUBO(std::string_view name, const void* data, size_t bytes,
-                     size_t typeSize) const;
+    bool trySetInUBO(std::string_view name, const void* data,
+                     size_t bytes) const;
 };
 }  // namespace sponge::platform::opengl::renderer

@@ -197,10 +197,6 @@ void ShadowMap::bindTexture(const uint8_t unit) const {
     glBindTextureUnit(unit, momentArray);
 }
 
-uint32_t ShadowMap::getDepthMapTextureId() const {
-    return momentArray;
-}
-
 uint32_t ShadowMap::getHeight() const {
     return shadowHeight;
 }

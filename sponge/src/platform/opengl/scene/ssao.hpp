@@ -16,7 +16,6 @@ namespace sponge::platform::opengl::scene {
 // introduces. See ssao.slang for the technique.
 class Ssao {
 public:
-    Ssao() = delete;
     Ssao(uint32_t width, uint32_t height);
     ~Ssao();
 

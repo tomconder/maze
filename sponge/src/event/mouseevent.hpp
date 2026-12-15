@@ -7,16 +7,8 @@ namespace sponge::event {
 
 class MouseMovedEvent final : public Event {
 public:
-    MouseMovedEvent(const float xrel, const float yrel, const float xpos,
-                    const float ypos) :
-        xRelative(xrel), yRelative(yrel), x(xpos), y(ypos) {}
+    MouseMovedEvent(const float xpos, const float ypos) : x(xpos), y(ypos) {}
 
-    float getXRelative() const {
-        return xRelative;
-    }
-    float getYRelative() const {
-        return yRelative;
-    }
     float getX() const {
         return x;
     }
@@ -27,8 +19,6 @@ public:
     EVENT_CLASS_TYPE(MouseMoved)
 
 private:
-    float xRelative;
-    float yRelative;
     float x;
     float y;
 };

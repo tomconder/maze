@@ -98,14 +98,6 @@ bool matchesAspectRatio(const AspectRatioFilter& filter, const uint32_t width,
     return exact;
 }
 
-bool hasMatchingResolution(
-    const AspectRatioFilter&                     filter,
-    const std::vector<sponge::core::Resolution>& resolutions) {
-    return std::ranges::any_of(resolutions, [&](const auto& res) {
-        return matchesAspectRatio(filter, res.width, res.height);
-    });
-}
-
 size_t findAspectRatioIndex(const uint32_t width, const uint32_t height) {
     const auto g  = std::gcd(width, height);
     const auto rw = width / g;
@@ -200,7 +192,9 @@ void OptionMenu::onAttach() {
 
     validAspectRatioFilters.clear();
     for (const auto& f : aspectRatioFilters) {
-        if (hasMatchingResolution(f, availableResolutions)) {
+        if (std::ranges::any_of(availableResolutions, [&](const auto& res) {
+                return matchesAspectRatio(f, res.width, res.height);
+            })) {
             validAspectRatioFilters.push_back(f);
         }
     }
@@ -231,21 +225,13 @@ void OptionMenu::onAttach() {
     shadowQualityList = std::make_unique<ui::SelectList>(selectCreateInfo);
     antiAliasingList  = std::make_unique<ui::SelectList>(selectCreateInfo);
 
-    const ui::CheckboxCreateInfo checkboxCreateInfo{};
-    verticalSyncCheckbox = std::make_unique<ui::Checkbox>(checkboxCreateInfo);
-    frameRateCapCheckbox = std::make_unique<ui::Checkbox>(checkboxCreateInfo);
-    ambientOcclusionCheckbox =
-        std::make_unique<ui::Checkbox>(checkboxCreateInfo);
-    bloomCheckbox = std::make_unique<ui::Checkbox>(checkboxCreateInfo);
-    subsurfaceScatteringCheckbox =
-        std::make_unique<ui::Checkbox>(checkboxCreateInfo);
+    verticalSyncCheckbox         = std::make_unique<ui::Checkbox>();
+    frameRateCapCheckbox         = std::make_unique<ui::Checkbox>();
+    ambientOcclusionCheckbox     = std::make_unique<ui::Checkbox>();
+    bloomCheckbox                = std::make_unique<ui::Checkbox>();
+    subsurfaceScatteringCheckbox = std::make_unique<ui::Checkbox>();
 
-    std::vector<std::string> arItems;
-    arItems.reserve(validAspectRatioFilters.size());
-    for (const auto& f : validAspectRatioFilters) {
-        arItems.emplace_back(f.label);
-    }
-    aspectRatioList->setItems(std::move(arItems));
+    aspectRatioList->setItems({ aspectLabels.begin(), aspectLabels.end() });
 
     displayModeList->setItems(
         { displayModeLabels.begin(), displayModeLabels.end() });
@@ -599,16 +585,12 @@ void OptionMenu::applyFrameRate(const bool save) {
     }
 }
 
-void OptionMenu::syncResolutionDots() {
-    recalculateLayout();
-}
-
 void OptionMenu::filterResolutions() {
     if (validAspectRatioFilters.empty()) {
         filteredResolutions.clear();
         resolutionList->setItems({});
         currentResolutionIndex = std::nullopt;
-        syncResolutionDots();
+        recalculateLayout();
         updateChangeStatus();
         return;
     }
@@ -649,7 +631,7 @@ void OptionMenu::filterResolutions() {
         currentResolutionIndex = std::nullopt;
     }
 
-    syncResolutionDots();
+    recalculateLayout();
     updateChangeStatus();
 }
 
@@ -694,10 +676,8 @@ void OptionMenu::resolveDisplayChange(const ui::ConfirmResult result) {
 
 void OptionMenu::syncPendingCheckboxState() {
     pendingDisplayModeIndex = static_cast<int>(Maze::get().getDisplayMode());
-    if (displayModeList) {
-        displayModeList->setSelectedIndex(
-            static_cast<size_t>(pendingDisplayModeIndex));
-    }
+    displayModeList->setSelectedIndex(
+        static_cast<size_t>(pendingDisplayModeIndex));
     pendingVsync = Maze::get().hasVerticalSync();
     // Settings holds the cap and its value; the slider keeps its own value
     // while the cap is off.
@@ -716,16 +696,12 @@ void OptionMenu::syncPendingCheckboxState() {
     const auto aaIt = std::ranges::find(aaModes, Maze::get().getAntiAliasing());
     pendingAaIndex =
         aaIt != aaModes.end() ? static_cast<int>(aaIt - aaModes.begin()) : 0;
-    if (antiAliasingList) {
-        antiAliasingList->setSelectedIndex(static_cast<size_t>(pendingAaIndex));
-    }
+    antiAliasingList->setSelectedIndex(static_cast<size_t>(pendingAaIndex));
 
     pendingShadowQualityIndex =
         static_cast<int>(Maze::get().getMazeLayer()->getShadowQuality());
-    if (shadowQualityList) {
-        shadowQualityList->setSelectedIndex(
-            static_cast<size_t>(pendingShadowQualityIndex));
-    }
+    shadowQualityList->setSelectedIndex(
+        static_cast<size_t>(pendingShadowQualityIndex));
 }
 
 void OptionMenu::updateChangeStatus() {

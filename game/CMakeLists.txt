@@ -50,23 +50,8 @@ if (ENABLE_PROFILING)
 endif ()
 
 if (WIN32)
-    # accommodate missing version number values
-    string(APPEND VERSION ${PROJECT_VERSION_MAJOR})
-    if (PROJECT_VERSION_MINOR)
-        string(APPEND VERSION ",${PROJECT_VERSION_MINOR}")
-    else ()
-        string(APPEND VERSION ",0")
-    endif ()
-    if (PROJECT_VERSION_PATCH)
-        string(APPEND VERSION ",${PROJECT_VERSION_PATCH}")
-    else ()
-        string(APPEND VERSION ",0")
-    endif ()
-    if (PROJECT_VERSION_TWEAK)
-        string(APPEND VERSION ",${PROJECT_VERSION_TWEAK}")
-    else ()
-        string(APPEND VERSION ",0")
-    endif ()
+    # FILEVERSION takes four comma-separated numbers.
+    set(VERSION "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},0,0")
 
     configure_file(bundle/resources/maze.rc.in maze.rc)
 
@@ -138,39 +123,6 @@ if (NOT WIN32)
 endif ()
 
 set_target_properties(game PROPERTIES OUTPUT_NAME "maze" CXX_STANDARD 23)
-
-# see the implications here: https://stackoverflow.com/q/45685487
-message(STATUS "Applying fast math and SIMD support")
-target_compile_options(game PUBLIC $<$<CONFIG:RELEASE>:-ffast-math>)
-
-# do not omit frame pointers for crash dumps
-target_compile_options(game PUBLIC -fno-omit-frame-pointer)
-
-# enable exception handling
-target_compile_options(game PUBLIC -fexceptions)
-
-# enable warnings as errors
-target_compile_options(game PUBLIC -Wall -Werror)
-
-# disable RTTI
-message(STATUS "Disable RTTI")
-target_compile_options(game PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
-
-# enable separate sections per function and data item
-target_compile_options(game
-        PUBLIC $<$<CONFIG:RELEASE>:-ffunction-sections>)
-target_compile_options(game PUBLIC $<$<CONFIG:RELEASE>:-fdata-sections>)
-
-# discard unused sections; lld-link does this by default in a release link
-if (NOT WIN32)
-    message(STATUS "Discard unused sections")
-    target_link_options(
-            game PUBLIC
-            $<$<CONFIG:RELEASE>:$<$<CXX_COMPILER_ID:Clang,GNU>:-Wl,--gc-sections>>)
-endif ()
-target_link_options(
-        game PUBLIC
-        $<$<CONFIG:RELEASE>:$<$<CXX_COMPILER_ID:AppleClang>:-Wl,-dead_strip>>)
 
 target_include_directories(game PUBLIC src)
 target_include_directories(game PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/include")

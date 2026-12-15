@@ -16,19 +16,11 @@
 
 namespace game::ui {
 
-// handleRadius and handleBorderWidth are pixels at the 32 px menu font; the
-// slider scales them with its font size.
 struct SliderCreateInfo {
     std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
     uint32_t                                                     fontSize;
     glm::vec3                                                    textColor;
     glm::vec3 arrowDisabledColor;
-    float     handleRadius      = 15.F;
-    float     handleBorderWidth = 2.F;
-    glm::vec4 trackColor        = { 1.F, 1.F, 1.F, 0.15F };
-    glm::vec4 fillColor         = { 1.F, 0.84F, 0.2F, 1.F };
-    glm::vec4 handleColor       = { 1.F, 1.F, 1.F, 1.F };
-    glm::vec4 handleBorderColor = { 0.F, 0.F, 0.F, 0.4F };
 };
 
 // A 0..1 value on a horizontal track, drawn as "label < ==track== > 100%",
@@ -91,12 +83,6 @@ private:
     uint32_t                                                     fontSize;
     glm::vec3                                                    textColor;
     glm::vec3 arrowDisabledColor;
-    float     handleRadius;  // pixels at the 32 px font; multiply by scale()
-    float     handleBorderWidth;
-    glm::vec4 trackColor;
-    glm::vec4 fillColor;
-    glm::vec4 handleColor;
-    glm::vec4 handleBorderColor;
 
     float       value    = 1.F;
     bool        disabled = false;

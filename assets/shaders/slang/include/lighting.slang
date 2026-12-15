@@ -143,26 +143,6 @@ float geometrySmith(float NdotV, float NdotL, float rough) {
 // Generic PBR evaluation, resolved at compile time per light type.
 // ---------------------------------------------------------------------------
 
-// Specular lobe only, which evaluatePBR adds to the diffuse term.
-float3 evaluateSpecular<L : ILight>(
-    L      light,
-    float3 worldPos,
-    float3 N,
-    float3 V,
-    float3 F0,
-    float  roughness) {
-    float3 Ldir     = light.getDirection(worldPos);
-    float3 radiance = light.getRadiance(worldPos);
-    float3 H        = halfVector(V, Ldir);
-    float  NdotV    = max(dot(N, V), 1e-5);
-    float  NdotL    = max(dot(N, Ldir), 1e-5);
-    float  NDF      = distributionGGX(N, H, roughness);
-    float  G        = geometrySmith(NdotV, NdotL, roughness);
-    float3 F        = fresnelSchlick(max(dot(H, V), 0.0), F0);
-    float3 specular = (NDF * G * F) / (4.0 * NdotV * NdotL + 1e-5);
-    return specular * radiance * NdotL;
-}
-
 float3 evaluatePBR<L : ILight>(
     L      light,
     float3 worldPos,
@@ -183,7 +163,10 @@ float3 evaluatePBR<L : ILight>(
     float3 F        = fresnelSchlick(max(dot(H, V), 0.0), F0);
     float3 kD       = (float3(1.0) - F) * (1.0 - metallic);
     float3 diffuse  = kD * albedo * (1.0 - transmission) / M_PI * radiance * NdotL;
-    float3 specular = evaluateSpecular(light, worldPos, N, V, F0, roughness);
+    float  NdotV    = max(dot(N, V), 1e-5);
+    float  NDF      = distributionGGX(N, H, roughness);
+    float  G        = geometrySmith(NdotV, NdotL, roughness);
+    float3 specular = (NDF * G * F) / (4.0 * NdotV * NdotL + 1e-5) * radiance * NdotL;
     if (clearcoat <= 0.0) {
         return diffuse + specular;
     }
