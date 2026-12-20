@@ -27,11 +27,10 @@ Ssao::Ssao(const uint32_t width, const uint32_t height) :
     });
 
     createNoiseTexture();
-    createFramebuffers();
+    createTargets();
 }
 
 Ssao::~Ssao() {
-    destroyFramebuffers();
     glDeleteTextures(1, &noiseTexture);
 }
 
@@ -58,21 +57,13 @@ void Ssao::createNoiseTexture() {
     glTextureParameteri(noiseTexture, GL_TEXTURE_WRAP_T, GL_REPEAT);
 }
 
-void Ssao::createFramebuffers() {
-    auto makeAoFbo = [this](uint32_t& fbo, uint32_t& tex) {
-        tex = gpu::createRenderTarget(width, height, GL_R16F, GL_LINEAR);
-        fbo = gpu::createFramebuffer("SSAO", tex);
-    };
-
-    makeAoFbo(rawFbo, rawTexture);
-    makeAoFbo(blurFbo, blurTexture);
-}
-
-void Ssao::destroyFramebuffers() {
-    glDeleteFramebuffers(1, &rawFbo);
-    glDeleteTextures(1, &rawTexture);
-    glDeleteFramebuffers(1, &blurFbo);
-    glDeleteTextures(1, &blurTexture);
+void Ssao::createTargets() {
+    const gpu::RenderTargetInfo info{ .name   = "SSAO",
+                                      .width  = width,
+                                      .height = height,
+                                      .format = gpu::ColorFormat::R16F };
+    rawTarget  = gpu::RenderTarget(info);
+    blurTarget = gpu::RenderTarget(info);
 }
 
 void Ssao::process(const gpu::TextureHandle depthTexId,
@@ -87,7 +78,9 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     // initial contents instead of landing.
     gpu::setBlend(false);
 
-    gpu::beginPass({ .target = { rawFbo }, .width = width, .height = height });
+    gpu::beginPass({ .target = rawTarget.framebuffer(),
+                     .width  = width,
+                     .height = height });
     ssaoShader->bind();
     ssaoShader->setMat4("projection", projection);
     ssaoShader->setMat4("invProjection", invProjection);
@@ -102,12 +95,14 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     ssaoShader->unbind();
     gpu::endPass();
 
-    gpu::beginPass({ .target = { blurFbo }, .width = width, .height = height });
+    gpu::beginPass({ .target = blurTarget.framebuffer(),
+                     .width  = width,
+                     .height = height });
     blurShader->bind();
     blurShader->setFloat2(
         "texelSize",
         1.F / glm::vec2(static_cast<float>(width), static_cast<float>(height)));
-    glBindTextureUnit(0, rawTexture);
+    glBindTextureUnit(0, rawTarget.texture().id);
     glBindTextureUnit(1, depthTexId.id);
     quad.draw();
     blurShader->unbind();
@@ -120,8 +115,7 @@ void Ssao::resize(const uint32_t newWidth, const uint32_t newHeight) {
     }
     width  = newWidth;
     height = newHeight;
-    destroyFramebuffers();
-    createFramebuffers();
+    createTargets();
 }
 
 }  // namespace sponge::render

@@ -52,12 +52,10 @@ TAA::TAA(const uint32_t width, const uint32_t height) :
     resolveShader = makeShader(resolveShaderName, "taa_resolve.frag");
     presentShader = makeShader(presentShaderName, "taa_present.frag");
 
-    createFramebuffers();
+    createTargets();
 }
 
-TAA::~TAA() {
-    destroyFramebuffers();
-}
+TAA::~TAA() = default;
 
 glm::vec2 TAA::haltonJitter(const uint32_t index, const uint32_t width,
                             const uint32_t height) {
@@ -71,38 +69,29 @@ glm::vec2 TAA::haltonJitter(const uint32_t index, const uint32_t width,
                      (halton(i, 3) - 0.5F) * 2.F / static_cast<float>(height));
 }
 
-void TAA::createFramebuffers() {
+void TAA::createTargets() {
     // Receives the tone-mapped image from SceneTarget::resolve(). RGB16F
     // rather than 8-bit so the history accumulates without requantising the
     // input every frame.
-    sceneColorTexture =
-        gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
-
-    sceneFbo = gpu::createFramebuffer("TAA scene", sceneColorTexture);
+    sceneTarget = gpu::RenderTarget({ .name   = "TAA scene",
+                                      .width  = width,
+                                      .height = height,
+                                      .format = gpu::ColorFormat::Rgb16F });
 
     // Float history: with a 0.1 blend factor an 8-bit target quantises every
     // increment below 1/255 to zero and the image never converges.
-    for (uint32_t i = 0; i < historyTextures.size(); i++) {
-        historyTextures[i] =
-            gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
-        historyFbos[i] =
-            gpu::createFramebuffer("TAA history", historyTextures[i]);
+    for (auto& history : historyTargets) {
+        history = gpu::RenderTarget({ .name   = "TAA history",
+                                      .width  = width,
+                                      .height = height,
+                                      .format = gpu::ColorFormat::Rgb16F });
     }
 
     historyValid = false;
 }
 
-void TAA::destroyFramebuffers() {
-    glDeleteFramebuffers(1, &sceneFbo);
-    glDeleteTextures(1, &sceneColorTexture);
-    for (uint32_t i = 0; i < historyTextures.size(); i++) {
-        glDeleteFramebuffers(1, &historyFbos[i]);
-        glDeleteTextures(1, &historyTextures[i]);
-    }
-}
-
 void TAA::begin() const {
-    gpu::beginPass({ .target = { sceneFbo } });
+    gpu::beginPass({ .target = sceneTarget.framebuffer() });
 }
 
 void TAA::end() const {
@@ -121,7 +110,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     historyIndex             = 1U - historyIndex;
 
     // Pass 1: resolve current + reprojected history into the write slot.
-    gpu::beginPass({ .target = { historyFbos[historyIndex] } });
+    gpu::beginPass({ .target = historyTargets[historyIndex].framebuffer() });
 
     resolveShader->bind();
     resolveShader->setFloat2("rcpFrame",
@@ -131,8 +120,8 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     resolveShader->setMat4("invViewProj", invViewProj);
     resolveShader->setMat4("prevViewProj", prevViewProj);
 
-    glBindTextureUnit(0, sceneColorTexture);
-    glBindTextureUnit(1, historyTextures[readIndex]);
+    glBindTextureUnit(0, sceneTarget.texture().id);
+    glBindTextureUnit(1, historyTargets[readIndex].texture().id);
     glBindTextureUnit(2, depthTexId.id);
     glBindTextureUnit(4, velocityTexId.id);
 
@@ -145,7 +134,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
 
     presentShader->bind();
     // Unit 1: the present pass shares historyTex with the resolve pass.
-    glBindTextureUnit(1, historyTextures[historyIndex]);
+    glBindTextureUnit(1, historyTargets[historyIndex].texture().id);
     quad.draw();
     presentShader->unbind();
 
@@ -158,8 +147,7 @@ void TAA::resize(const uint32_t newWidth, const uint32_t newHeight) {
     }
     width  = newWidth;
     height = newHeight;
-    destroyFramebuffers();
-    createFramebuffers();
+    createTargets();
 }
 
 }  // namespace sponge::render

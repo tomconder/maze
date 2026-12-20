@@ -39,9 +39,7 @@ ShadowMap::ShadowMap(const uint32_t res) :
 }
 
 ShadowMap::~ShadowMap() {
-    glDeleteFramebuffers(1, &blurFbo);
     glDeleteFramebuffers(static_cast<GLsizei>(maxCascades), momentFbos.data());
-    glDeleteTextures(1, &blurTexture);
     glDeleteTextures(static_cast<GLsizei>(maxCascades), momentViews.data());
     glDeleteTextures(1, &momentArray);
     glDeleteRenderbuffers(1, &depthRbo);
@@ -81,8 +79,10 @@ void ShadowMap::createTextures() {
     }
 
     // Blur ping-pong texture (same format)
-    blurTexture = gpu::createRenderTarget(shadowWidth, shadowHeight, GL_RGBA32F,
-                                          GL_LINEAR);
+    blurTarget = gpu::RenderTarget({ .name   = "EVSM blur",
+                                     .width  = shadowWidth,
+                                     .height = shadowHeight,
+                                     .format = gpu::ColorFormat::Rgba32F });
 
     // Depth renderbuffer for depth testing during the moment-writing pass,
     // shared by every cascade because only one is drawn at a time
@@ -103,9 +103,6 @@ void ShadowMap::createFramebuffers() {
                                i);
         }
     }
-
-    // Blur FBO: colour = blurTexture (no depth needed)
-    blurFbo = gpu::createFramebuffer("EVSM blur", blurTexture);
 }
 
 void ShadowMap::createShaders() {
@@ -145,20 +142,20 @@ void ShadowMap::createShaders() {
 void ShadowMap::applyBlur(const uint32_t cascade) const {
     gpu::setDepthTest(false);
 
-    // Downsample pass: read the cascade's layer → write blurTexture
+    // Downsample pass: read the cascade's layer → write blurTarget
     blurDownShader->bind();
     blurDownShader->setFloat("offset", 1.F);
-    gpu::beginPass({ .target = { blurFbo } });
+    gpu::beginPass({ .target = blurTarget.framebuffer() });
     glBindTextureUnit(0, momentViews[cascade]);
     quad.draw();
     gpu::endPass();
     blurDownShader->unbind();
 
-    // Upsample pass: read blurTexture → write the cascade's layer
+    // Upsample pass: read blurTarget → write the cascade's layer
     blurUpShader->bind();
     blurUpShader->setFloat("offset", 1.F);
     gpu::beginPass({ .target = { momentFbos[cascade] } });
-    glBindTextureUnit(0, blurTexture);
+    glBindTextureUnit(0, blurTarget.texture().id);
     quad.draw();
     gpu::endPass();
     blurUpShader->unbind();
