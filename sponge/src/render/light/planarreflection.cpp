@@ -35,13 +35,13 @@ void PlanarReflection::begin() const {
                      .width      = width,
                      .height     = height,
                      .clearColor = gpu::defaultClearColor,
-                     .clearDepth = 1.F });
-    gpu::setDepthWrite(true);
-    gpu::setFrontFace(gpu::FrontFace::Clockwise);
+                     .clearDepth = 1.F,
+                     // A mirrored view flips the winding.
+                     .state = gpu::PipelineState{
+                         .frontFace = gpu::FrontFace::Clockwise } });
 }
 
 void PlanarReflection::end() const {
-    gpu::setFrontFace(gpu::FrontFace::CounterClockwise);
     gpu::endPass();
 }
 

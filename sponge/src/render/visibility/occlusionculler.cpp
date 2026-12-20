@@ -49,14 +49,14 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
 
     // Depth-test only: no colour, no depth write, so this can't perturb the
     // depth buffer it tests against.
-    gpu::setColorMask(false);
-    gpu::setDepthWrite(false);
-    gpu::setDepthFunc(gpu::DepthFunc::LessEqual);
-    // Global back-face culling (RendererAPI) would cull every face of a box
-    // the camera is inside — true for any large object's AABB, e.g. sponza's
-    // — leaving the query with nothing to rasterize and the object stuck
-    // permanently "occluded". The proxy has no back faces to hide anyway.
-    gpu::setCullFace(false);
+    // Back-face culling would cull every face of a box the camera is inside
+    // — true for any large object's AABB, e.g. sponza's — leaving the query
+    // with nothing to rasterize and the object stuck permanently "occluded".
+    // The proxy has no back faces to hide anyway.
+    const gpu::StateScope scope(
+        gpu::PipelineState{ .depthWrite = false,
+                            .colorWrite = false,
+                            .cull       = gpu::CullMode::None });
 
     shader->bind();
     vao->bind();
@@ -102,11 +102,6 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
     gpu::disablePolygonOffset();
     vao->unbind();
     shader->unbind();
-
-    gpu::setCullFace(true);
-    gpu::setDepthWrite(true);
-    gpu::setDepthFunc(gpu::DepthFunc::Less);
-    gpu::setColorMask(true);
 }
 
 void OcclusionCuller::pollResults() {

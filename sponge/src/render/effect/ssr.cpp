@@ -23,11 +23,9 @@ void Ssr::apply(const gpu::TextureHandle colorTexId,
     // The shader samples the scene depth, so the depth test would only reject
     // the full-screen quad. Blending stays on: the output alpha is the
     // reflection weight.
-    gpu::setDepthTest(false);
-    gpu::setBlend(true);
-    // The output alpha is the reflection weight, so this pass must not depend
-    // on whatever blend function an earlier pass left set.
-    gpu::setBlendMode(gpu::BlendMode::AlphaOver);
+    // The state sets the blend function too, so this pass does not depend on
+    // whatever an earlier pass left set.
+    const gpu::StateScope scope(gpu::PipelineState{ .depthTest = false });
 
     shader->bind();
     shader->setMat4("projection", projection);
@@ -37,8 +35,6 @@ void Ssr::apply(const gpu::TextureHandle colorTexId,
     glBindTextureUnit(2, normalTexId.id);
     quad.draw();
     shader->unbind();
-
-    gpu::setDepthTest(true);
 }
 
 }  // namespace sponge::render

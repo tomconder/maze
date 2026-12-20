@@ -148,9 +148,12 @@ void Reflectionpass::compositePlanar(const thread::MazeRenderFrame& frame,
                                      const int32_t screenHeight) const {
     SPONGE_PROFILE_SECTION("renderPlanarComposite");
     const auto i = frame.planarIndex;
-    // The global default, set here like Ssr does, so the blend does not
-    // depend on the passes before it.
-    sponge::gpu::setAlphaBlend(true);
+    // The opaque pass's state with the default blend, so the composite does
+    // not depend on the passes before it.
+    const sponge::gpu::StateScope scope(sponge::gpu::PipelineState{
+        .depthFunc  = sponge::gpu::DepthFunc::LessEqual,
+        .depthWrite = false,
+    });
 
     const auto& modelMatrix = frame.objectModelMatrices[i];
     planarShader->bind();

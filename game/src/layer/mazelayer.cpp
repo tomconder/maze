@@ -774,13 +774,18 @@ void MazeLayer::onRender() {
     gpuBegin("opaque");
     {
         SPONGE_PROFILE_SECTION("opaque setup");
-        sceneTarget->begin();
+        // Depth is already in the buffer from the prepass, so the opaque pass
+        // draws with GL_LEQUAL and depth writes off: zero overdraw.
+        constexpr sponge::gpu::PipelineState opaqueState{
+            .depthFunc  = DepthFunc::LessEqual,
+            .depthWrite = false,
+        };
+        sceneTarget->begin(opaqueState);
 
         // Blit prepass depth in so the opaque pass can use GL_LEQUAL (zero
         // overdraw). Both FBOs use GL_DEPTH_COMPONENT24.
         prepass->target().blitDepthToBound();
         sponge::gpu::clearColor();
-        sponge::gpu::setDepth(DepthFunc::LessEqual, false);
     }
 
     [[maybe_unused]] const size_t opaqueIndices = renderGameObjects(frame);
@@ -801,7 +806,6 @@ void MazeLayer::onRender() {
 
     post->renderSsr(frame, *sceneTarget, prepass->target(), gpuTimer);
 
-    sponge::gpu::setDepth(DepthFunc::Less, true);
     {
         SPONGE_PROFILE_SECTION("scene end");
         sceneTarget->end();
@@ -821,8 +825,6 @@ void MazeLayer::onRender() {
 
     Maze::get().getCaptureHooks().afterRender(*this, frame, fxaaActive,
                                               taaActive, bloom.texture);
-
-    sponge::gpu::setDepth(DepthFunc::LessEqual, true);
 }
 
 float MazeLayer::getAmbientStrength() const {

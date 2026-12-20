@@ -70,13 +70,12 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
                    const gpu::TextureHandle normalTexId,
                    const glm::mat4& projection, const glm::mat4& invProjection,
                    const float radius) const {
-    const gpu::StateScope scope;
-    gpu::setDepthTest(false);
-    // The renderer leaves blending on globally, and these targets are
-    // single-channel (GL_R16F, no alpha) with undefined shader alpha output:
-    // left enabled, every write blended toward the framebuffer's zeroed
-    // initial contents instead of landing.
-    gpu::setBlend(false);
+    // Blending is on by default, and these targets are single-channel
+    // (GL_R16F, no alpha) with undefined shader alpha output: left enabled,
+    // every write blended toward the framebuffer's zeroed initial contents
+    // instead of landing.
+    const gpu::StateScope scope(
+        gpu::PipelineState{ .depthTest = false, .blend = false });
 
     gpu::beginPass({ .target = rawTarget.framebuffer(),
                      .width  = width,
