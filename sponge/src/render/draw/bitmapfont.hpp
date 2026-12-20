@@ -36,9 +36,9 @@ public:
                     const glm::vec3& color, bool tabularFigures = false);
     void     endPass();
 
-    std::shared_ptr<gpu::Shader> getShader() const {
-        return shader;
-    }
+    // Sets the projection on the shader every font shares. Does nothing
+    // until a font exists.
+    static void setProjection(const glm::mat4& projection);
 
 private:
     static constexpr std::string_view shaderName = "text";

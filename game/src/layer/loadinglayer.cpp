@@ -2,6 +2,7 @@
 
 #include "gpu/assetmanager.hpp"
 #include "maze.hpp"
+#include "render/draw/projection2d.hpp"
 
 #include <glm/glm.hpp>
 
@@ -209,9 +210,7 @@ void LoadingLayer::buildStep() {
 }
 
 void LoadingLayer::renderProgress() const {
-    for (const auto& shader : { Quad::getShader(), font->getShader() }) {
-        shader->setMat4("projection", orthoCamera->getProjection());
-    }
+    sponge::render::setProjection2D(orthoCamera->getProjection());
 
     const auto width  = static_cast<float>(orthoCamera->getWidth());
     const auto height = static_cast<float>(orthoCamera->getHeight());

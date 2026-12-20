@@ -20,6 +20,12 @@ using gpu::AssetManager;
 
 std::shared_ptr<gpu::Shader> Quad::shader;
 
+void Quad::setProjection(const glm::mat4& projection) {
+    if (shader) {
+        shader->setMat4("projection", projection);
+    }
+}
+
 Quad::Quad() {
     const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName.data(),

@@ -20,9 +20,8 @@ public:
                 float            borderWidth = 0.0f,
                 const glm::vec4& borderColor = glm::vec4(0.0f)) const;
 
-    static std::shared_ptr<gpu::Shader> getShader() {
-        return shader;
-    }
+    // Sets the projection on the shader every Quad shares.
+    static void setProjection(const glm::mat4& projection);
 
 private:
     static constexpr std::string_view shaderName = "quad";
