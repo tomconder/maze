@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/pipelinestate.hpp"
 #include "gpu/texturehandle.hpp"
 
 #include <cstdint>
@@ -7,7 +8,8 @@
 
 namespace sponge::gpu {
 
-enum class DepthFunc : uint8_t { Less, LessEqual };
+// Sets every field of the state, whatever the current state is.
+void apply(const PipelineState& state);
 
 void setViewport(int32_t x, int32_t y, int32_t width, int32_t height);
 
@@ -15,6 +17,26 @@ void setViewport(int32_t x, int32_t y, int32_t width, int32_t height);
 void clearColor();
 
 void setDepth(DepthFunc func, bool write);
+void setDepthFunc(DepthFunc func);
+void setDepthTest(bool enabled);
+void setDepthWrite(bool enabled);
+
+// Plain on and off. setAlphaBlend() also sets the blend function.
+void setBlend(bool enabled);
+
+// The blend function. Text uses the dual source mode between beginPass() and
+// endPass(). Everything else uses source alpha over the destination.
+enum class BlendMode : uint8_t { AlphaOver, DualSourceText };
+void setBlendMode(BlendMode mode);
+
+void setCullFace(bool enabled);
+void setFrontFace(FrontFace frontFace);
+
+// All four colour channels on or off.
+void setColorMask(bool enabled);
+
+void enablePolygonOffset(float factor, float units);
+void disablePolygonOffset();
 
 // On: blend with the global default, source alpha over the destination.
 void setAlphaBlend(bool enabled);

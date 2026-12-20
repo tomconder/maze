@@ -1,5 +1,6 @@
 #include "render/visibility/depthprepass.hpp"
 
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 
 #include <array>
@@ -59,15 +60,15 @@ void DepthPrepass::begin(const bool writeVelocity) const {
     glColorMaski(0, writeVelocity ? GL_TRUE : GL_FALSE,
                  writeVelocity ? GL_TRUE : GL_FALSE, GL_FALSE, GL_FALSE);
     glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_LESS);
+    gpu::setDepthWrite(true);
+    gpu::setDepthFunc(gpu::DepthFunc::Less);
     glClear(GL_DEPTH_BUFFER_BIT);
 
     // Blending is enabled globally (RendererAPI) and never turned off, so the
     // restore in end() is unconditional. Without this, the shader's writes
     // blend against the clear colour instead of landing untouched — wrong for
     // motion vectors and for normals alike.
-    glDisable(GL_BLEND);
+    gpu::setBlend(false);
     if (writeVelocity) {
         // Explicit zero rather than glClear, which would use the global grey
         // clear colour and read back as ~22 pixels of bogus motion.
@@ -81,8 +82,8 @@ void DepthPrepass::begin(const bool writeVelocity) const {
 }
 
 void DepthPrepass::end() const {
-    glEnable(GL_BLEND);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    gpu::setBlend(true);
+    gpu::setColorMask(true);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 

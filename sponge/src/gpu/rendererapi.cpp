@@ -1,5 +1,6 @@
 #include "gpu/rendererapi.hpp"
 
+#include "gpu/commands.hpp"
 #include "gpu/errorhandler.hpp"
 #include "gpu/gl.hpp"
 
@@ -19,18 +20,8 @@ void RendererAPI::init() const {
 
     glEnable(GL_MULTISAMPLE);
 
-    glDepthFunc(GL_LEQUAL);
-    glEnable(GL_DEPTH_TEST);
-
-    glDisable(GL_SCISSOR_TEST);
+    apply(PipelineState{});
     glDisable(GL_STENCIL_TEST);
-
-    glCullFace(GL_BACK);
-    glFrontFace(GL_CCW);
-    glEnable(GL_CULL_FACE);
-
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_BLEND);
 }
 
 void RendererAPI::setClearColor(const glm::vec4& color) const {

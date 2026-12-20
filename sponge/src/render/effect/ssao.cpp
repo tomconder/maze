@@ -1,6 +1,7 @@
 #include "render/effect/ssao.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 
@@ -77,12 +78,12 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
                    const gpu::TextureHandle normalTexId,
                    const glm::mat4& projection, const glm::mat4& invProjection,
                    const float radius) const {
-    glDisable(GL_DEPTH_TEST);
+    gpu::setDepthTest(false);
     // The renderer leaves blending on globally, and these targets are
     // single-channel (GL_R16F, no alpha) with undefined shader alpha output:
     // left enabled, every write blended toward the framebuffer's zeroed
     // initial contents instead of landing.
-    glDisable(GL_BLEND);
+    gpu::setBlend(false);
     glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
 
     glBindFramebuffer(GL_FRAMEBUFFER, rawFbo);
@@ -110,8 +111,8 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     blurShader->unbind();
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND);
+    gpu::setDepthTest(true);
+    gpu::setBlend(true);
 }
 
 void Ssao::resize(const uint32_t newWidth, const uint32_t newHeight) {

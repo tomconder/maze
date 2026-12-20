@@ -1,6 +1,7 @@
 #include "render/light/pointshadowmap.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 #include "render/light/reflectionprobe.hpp"
@@ -72,7 +73,7 @@ void PointShadowMap::bind(const uint32_t light, const uint32_t face) const {
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     // The values are data: blending would mix them with the clear value.
     savedBlend = glIsEnabled(GL_BLEND) != 0;
-    glDisable(GL_BLEND);
+    gpu::setBlend(false);
     // Cleared to the edge of the light's reach, so an empty direction reads
     // as lit. Not glClear, whose colour is the global grey.
     constexpr std::array<float, 4> farDistance = { 1.F, 1.F, 1.F, 1.F };
@@ -84,7 +85,7 @@ void PointShadowMap::bind(const uint32_t light, const uint32_t face) const {
 void PointShadowMap::unbind() const {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (savedBlend) {
-        glEnable(GL_BLEND);
+        gpu::setBlend(true);
     }
     glViewport(savedViewport[0], savedViewport[1],
                static_cast<GLsizei>(savedViewport[2]),

@@ -1,6 +1,7 @@
 #include "render/light/reflectionprobe.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 
@@ -106,7 +107,7 @@ void ReflectionProbe::beginFace(const int face) const {
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glViewport(0, 0, static_cast<GLsizei>(faceSize),
                static_cast<GLsizei>(faceSize));
-    glDepthMask(GL_TRUE);
+    gpu::setDepthWrite(true);
     // Not glClear: the global clear colour is grey, and the sky is data.
     glClearNamedFramebufferfv(fbo, GL_COLOR, 0, flatSky.data());
     const float depth = 1.F;
@@ -116,16 +117,16 @@ void ReflectionProbe::beginFace(const int face) const {
         // After the clears: a clear with a program bound recompiles it on
         // NVIDIA. The image goes in behind the scene, with no depth test, so
         // it neither writes depth nor hides anything drawn after it.
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_BLEND);
+        gpu::setDepthTest(false);
+        gpu::setBlend(false);
         skyShader->bind();
         environment->bind(0);
         skyShader->setInteger("face", face);
         quad.draw();
         skyShader->unbind();
         glBindTextureUnit(0, 0);
-        glEnable(GL_BLEND);
-        glEnable(GL_DEPTH_TEST);
+        gpu::setBlend(true);
+        gpu::setDepthTest(true);
     }
 }
 
@@ -149,8 +150,8 @@ void ReflectionProbe::prefilter() const {
     glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                    0);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_BLEND);
+    gpu::setDepthTest(false);
+    gpu::setBlend(false);
 
     shader->bind();
     glBindTextureUnit(0, captureCube);
@@ -195,8 +196,8 @@ void ReflectionProbe::prefilter() const {
     irradianceShader->unbind();
 
     glBindTextureUnit(0, 0);
-    glEnable(GL_BLEND);
-    glEnable(GL_DEPTH_TEST);
+    gpu::setBlend(true);
+    gpu::setDepthTest(true);
     end();
 }
 

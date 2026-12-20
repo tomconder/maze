@@ -1,6 +1,7 @@
 #include "render/light/shadowmap.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 
@@ -141,7 +142,7 @@ void ShadowMap::createShaders() {
 }
 
 void ShadowMap::applyBlur(const uint32_t cascade) const {
-    glDisable(GL_DEPTH_TEST);
+    gpu::setDepthTest(false);
 
     // Downsample pass: read the cascade's layer → write blurTexture
     blurDownShader->bind();
@@ -160,7 +161,7 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
     blurUpShader->unbind();
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glEnable(GL_DEPTH_TEST);
+    gpu::setDepthTest(true);
 }
 
 void ShadowMap::bind(const uint32_t cascade) const {
@@ -171,7 +172,7 @@ void ShadowMap::bind(const uint32_t cascade) const {
     // The moments are data, not colour: blending would mix them with the
     // clear value and the alpha channel is a moment too.
     savedBlend = glIsEnabled(GL_BLEND) != 0;
-    glDisable(GL_BLEND);
+    gpu::setBlend(false);
     constexpr float farDepth = 1.F;
     glClearNamedFramebufferfv(momentFbos[cascade], GL_COLOR, 0,
                               farMoments.data());
@@ -182,7 +183,7 @@ void ShadowMap::unbind(const uint32_t cascade) const {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     applyBlur(cascade);
     if (savedBlend) {
-        glEnable(GL_BLEND);
+        gpu::setBlend(true);
     }
     glViewport(savedViewport[0], savedViewport[1],
                static_cast<GLsizei>(savedViewport[2]),

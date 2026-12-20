@@ -1,6 +1,7 @@
 #include "render/visibility/occlusionculler.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "render/draw/unitcube.hpp"
 
@@ -48,14 +49,14 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
 
     // Depth-test only: no colour, no depth write, so this can't perturb the
     // depth buffer it tests against.
-    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-    glDepthMask(GL_FALSE);
-    glDepthFunc(GL_LEQUAL);
+    gpu::setColorMask(false);
+    gpu::setDepthWrite(false);
+    gpu::setDepthFunc(gpu::DepthFunc::LessEqual);
     // Global back-face culling (RendererAPI) would cull every face of a box
     // the camera is inside — true for any large object's AABB, e.g. sponza's
     // — leaving the query with nothing to rasterize and the object stuck
     // permanently "occluded". The proxy has no back faces to hide anyway.
-    glDisable(GL_CULL_FACE);
+    gpu::setCullFace(false);
 
     shader->bind();
     vao->bind();
@@ -66,8 +67,7 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
     // built matrices — worst up close, where depth precision stops rounding
     // the noise away. Bias the proxy toward the camera so it reliably reads
     // as visible against its own geometry without masking real occluders.
-    glEnable(GL_POLYGON_OFFSET_FILL);
-    glPolygonOffset(-1.F, -1.F);
+    gpu::enablePolygonOffset(-1.F, -1.F);
 
     const sponge::math::Frustum frustum(viewProj);
 
@@ -99,14 +99,14 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
         issued[i] = 1;
     }
 
-    glDisable(GL_POLYGON_OFFSET_FILL);
+    gpu::disablePolygonOffset();
     vao->unbind();
     shader->unbind();
 
-    glEnable(GL_CULL_FACE);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_LESS);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    gpu::setCullFace(true);
+    gpu::setDepthWrite(true);
+    gpu::setDepthFunc(gpu::DepthFunc::Less);
+    gpu::setColorMask(true);
 }
 
 void OcclusionCuller::pollResults() {
