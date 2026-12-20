@@ -50,6 +50,10 @@ void setFrontFace(FrontFace frontFace);
 
 // All four colour channels on or off.
 void setColorMask(bool enabled);
+// The mask of one colour attachment. It is not tracked: currentState() does
+// not show it, and setColorMask() sets every attachment again.
+void setAttachmentColorMask(uint32_t attachment, bool red, bool green,
+                            bool blue, bool alpha);
 
 void enablePolygonOffset(float factor, float units);
 void disablePolygonOffset();

@@ -58,9 +58,8 @@ void DepthPrepass::begin(const bool writeVelocity) const {
     // Indexed mask: attachment 0 (velocity) follows writeVelocity, attachment
     // 1 (normal) is always live — SSAO and SSR both read it every frame
     // regardless of AA mode.
-    glColorMaski(0, writeVelocity ? GL_TRUE : GL_FALSE,
-                 writeVelocity ? GL_TRUE : GL_FALSE, GL_FALSE, GL_FALSE);
-    glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    gpu::setAttachmentColorMask(0, writeVelocity, writeVelocity, false, false);
+    gpu::setAttachmentColorMask(1, true, true, true, true);
     gpu::setDepthWrite(true);
     gpu::setDepthFunc(gpu::DepthFunc::Less);
     glClear(GL_DEPTH_BUFFER_BIT);
