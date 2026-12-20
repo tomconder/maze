@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
@@ -32,7 +33,7 @@ public:
                  float radius) const;
 
     gpu::TextureHandle getTexture() const {
-        return gpu::TextureHandle{ blurTexture };
+        return blurTarget.texture();
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);
@@ -46,17 +47,14 @@ private:
     // sampling pattern so the blur removes noise instead of banding.
     uint32_t noiseTexture = 0;
 
-    uint32_t rawFbo      = 0;
-    uint32_t rawTexture  = 0;
-    uint32_t blurFbo     = 0;
-    uint32_t blurTexture = 0;
+    gpu::RenderTarget rawTarget;
+    gpu::RenderTarget blurTarget;
 
     uint32_t width  = 0;
     uint32_t height = 0;
 
     void createNoiseTexture();
-    void createFramebuffers();
-    void destroyFramebuffers();
+    void createTargets();
 };
 
 }  // namespace sponge::render

@@ -13,33 +13,25 @@ PlanarReflection::PlanarReflection(const uint32_t width,
     create();
 }
 
-PlanarReflection::~PlanarReflection() {
-    destroy();
-}
+PlanarReflection::~PlanarReflection() = default;
 
 void PlanarReflection::resize(const uint32_t newWidth,
                               const uint32_t newHeight) {
     width  = newWidth;
     height = newHeight;
-    destroy();
     create();
 }
 
 void PlanarReflection::create() {
-    colorTexture = gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
-
-    depthRbo = gpu::createDepthRenderbuffer(width, height);
-    fbo = gpu::createFramebuffer("Planar reflection", colorTexture, depthRbo);
-}
-
-void PlanarReflection::destroy() {
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(1, &colorTexture);
-    glDeleteRenderbuffers(1, &depthRbo);
+    target = gpu::RenderTarget({ .name   = "Planar reflection",
+                                 .width  = width,
+                                 .height = height,
+                                 .format = gpu::ColorFormat::Rgb16F,
+                                 .depth  = true });
 }
 
 void PlanarReflection::begin() const {
-    gpu::beginPass({ .target     = { fbo },
+    gpu::beginPass({ .target     = target.framebuffer(),
                      .width      = width,
                      .height     = height,
                      .clearColor = gpu::defaultClearColor,
