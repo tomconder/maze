@@ -1,4 +1,5 @@
 #include "gpu/scenetarget.hpp"
+#include "gpu/commands.hpp"
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/gl.hpp"
@@ -63,7 +64,8 @@ void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
                           const ToneMapper toneMapper) const {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
-    glDisable(GL_DEPTH_TEST);
+    const StateScope scope;
+    setDepthTest(false);
 
     shader->bind();
     shader->setFloat("bloomIntensity", bloomIntensity);
@@ -76,8 +78,6 @@ void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
     quad.draw();
 
     shader->unbind();
-
-    glEnable(GL_DEPTH_TEST);
 }
 
 void SceneTarget::resize(const uint32_t newWidth, const uint32_t newHeight) {

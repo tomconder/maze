@@ -6,6 +6,10 @@
 namespace sponge::gpu {
 
 namespace {
+
+// Written by every call below, and read by currentState(). Render thread only.
+PipelineState current;
+
 void setEnabled(const GLenum capability, const bool enabled) {
     if (enabled) {
         glEnable(capability);
@@ -13,22 +17,23 @@ void setEnabled(const GLenum capability, const bool enabled) {
         glDisable(capability);
     }
 }
+
 }  // namespace
 
+PipelineState currentState() {
+    return current;
+}
+
 void apply(const PipelineState& state) {
-    setEnabled(GL_DEPTH_TEST, state.depthTest);
-    glDepthFunc(state.depthFunc == DepthFunc::Less ? GL_LESS : GL_LEQUAL);
-    glDepthMask(state.depthWrite ? GL_TRUE : GL_FALSE);
-
-    if (state.blend) {
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    }
-    setEnabled(GL_BLEND, state.blend);
-
-    glCullFace(GL_BACK);
-    setEnabled(GL_CULL_FACE, state.cull == CullMode::Back);
-    glFrontFace(state.frontFace == FrontFace::Clockwise ? GL_CW : GL_CCW);
-
+    setDepthTest(state.depthTest);
+    setDepthFunc(state.depthFunc);
+    setDepthWrite(state.depthWrite);
+    setColorMask(state.colorWrite);
+    setBlend(state.blend);
+    setBlendMode(state.blendMode);
+    setCullFace(state.cull == CullMode::Back);
+    setFrontFace(state.frontFace);
+    current.scissorTest = state.scissorTest;
     setEnabled(GL_SCISSOR_TEST, state.scissorTest);
 }
 
@@ -42,27 +47,32 @@ void clearColor() {
 }
 
 void setDepth(const DepthFunc func, const bool write) {
-    glDepthFunc(func == DepthFunc::Less ? GL_LESS : GL_LEQUAL);
-    glDepthMask(write ? GL_TRUE : GL_FALSE);
+    setDepthFunc(func);
+    setDepthWrite(write);
 }
 
 void setDepthFunc(const DepthFunc func) {
+    current.depthFunc = func;
     glDepthFunc(func == DepthFunc::Less ? GL_LESS : GL_LEQUAL);
 }
 
 void setDepthTest(const bool enabled) {
+    current.depthTest = enabled;
     setEnabled(GL_DEPTH_TEST, enabled);
 }
 
 void setDepthWrite(const bool enabled) {
+    current.depthWrite = enabled;
     glDepthMask(enabled ? GL_TRUE : GL_FALSE);
 }
 
 void setBlend(const bool enabled) {
+    current.blend = enabled;
     setEnabled(GL_BLEND, enabled);
 }
 
 void setBlendMode(const BlendMode mode) {
+    current.blendMode = mode;
     if (mode == BlendMode::DualSourceText) {
         glBlendFunc(GL_SRC1_COLOR, GL_ONE_MINUS_SRC1_COLOR);
     } else {
@@ -71,15 +81,19 @@ void setBlendMode(const BlendMode mode) {
 }
 
 void setCullFace(const bool enabled) {
+    current.cull = enabled ? CullMode::Back : CullMode::None;
+    glCullFace(GL_BACK);
     setEnabled(GL_CULL_FACE, enabled);
 }
 
 void setFrontFace(const FrontFace frontFace) {
+    current.frontFace = frontFace;
     glFrontFace(frontFace == FrontFace::Clockwise ? GL_CW : GL_CCW);
 }
 
 void setColorMask(const bool enabled) {
-    const auto value = enabled ? GL_TRUE : GL_FALSE;
+    current.colorWrite = enabled;
+    const auto value   = enabled ? GL_TRUE : GL_FALSE;
     glColorMask(value, value, value, value);
 }
 
@@ -94,20 +108,20 @@ void disablePolygonOffset() {
 
 void setAlphaBlend(const bool enabled) {
     if (enabled) {
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glEnable(GL_BLEND);
-    } else {
-        glDisable(GL_BLEND);
+        setBlendMode(BlendMode::AlphaOver);
     }
+    setBlend(enabled);
 }
 
 void setScissor(const int32_t x, const int32_t y, const int32_t width,
                 const int32_t height) {
+    current.scissorTest = true;
     glEnable(GL_SCISSOR_TEST);
     glScissor(x, y, width, height);
 }
 
 void disableScissor() {
+    current.scissorTest = false;
     glDisable(GL_SCISSOR_TEST);
 }
 
