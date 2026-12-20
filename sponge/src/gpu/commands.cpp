@@ -97,6 +97,14 @@ void setColorMask(const bool enabled) {
     glColorMask(value, value, value, value);
 }
 
+void setAttachmentColorMask(const uint32_t attachment, const bool red,
+                            const bool green, const bool blue,
+                            const bool alpha) {
+    glColorMaski(attachment, red ? GL_TRUE : GL_FALSE,
+                 green ? GL_TRUE : GL_FALSE, blue ? GL_TRUE : GL_FALSE,
+                 alpha ? GL_TRUE : GL_FALSE);
+}
+
 void enablePolygonOffset(const float factor, const float units) {
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(factor, units);
