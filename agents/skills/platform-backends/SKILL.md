@@ -41,7 +41,9 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   `flush`, `pushGroup`). `gpu/pass.hpp` has `beginPass` and `endPass` for render
   targets. `PassInfo::state` is the full `PipelineState` a pass draws with; a
   pass that needs a state other than the default sets it there, and `endPass`
-  puts back the one it replaced. A texture crosses to game code as a
+  puts back the one it replaced. A `FramebufferHandle` carries the `TargetFormats` of its
+  attachments, so a target built by hand has to fill them in, and a `VertexArray`
+  records its `VertexLayout`. A backend that builds pipelines reads both. A texture crosses to game code as a
   `gpu::TextureHandle` (`gpu/texturehandle.hpp`), never a raw `uint32_t`.
 * `render/` - render features built on the primitives, in namespace
   `sponge::render`. They call GL directly.

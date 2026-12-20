@@ -3,6 +3,7 @@
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 
+#include <cassert>
 #include <vector>
 
 namespace sponge::gpu {
@@ -21,6 +22,9 @@ std::vector<Saved> saved;
 }  // namespace
 
 void beginPass(const PassInfo& info) {
+    // A target made by hand has to say what it holds.
+    assert(info.target.id == 0 || info.target.formats.colorCount > 0);
+
     Saved entry;
     if (info.width != 0 && info.height != 0) {
         entry.viewport = true;

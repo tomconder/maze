@@ -12,6 +12,8 @@ GLenum internalFormat(const ColorFormat format) {
     switch (format) {
         case ColorFormat::R16F:
             return GL_R16F;
+        case ColorFormat::Rg16F:
+            return GL_RG16F;
         case ColorFormat::Rgb16F:
             return GL_RGB16F;
         case ColorFormat::Rgba16F:
@@ -30,7 +32,9 @@ RenderTarget::RenderTarget(const RenderTargetInfo& info) {
     if (info.depth) {
         depthRbo = createDepthRenderbuffer(info.width, info.height);
     }
-    fbo = createFramebuffer(info.name, colorTexture, depthRbo);
+    fbo     = createFramebuffer(info.name, colorTexture, depthRbo);
+    formats = makeFormats({ info.format },
+                          info.depth ? DepthFormat::D24 : DepthFormat::None);
 }
 
 RenderTarget::~RenderTarget() {
@@ -40,7 +44,8 @@ RenderTarget::~RenderTarget() {
 RenderTarget::RenderTarget(RenderTarget&& other) noexcept :
     fbo(std::exchange(other.fbo, 0)),
     colorTexture(std::exchange(other.colorTexture, 0)),
-    depthRbo(std::exchange(other.depthRbo, 0)) {}
+    depthRbo(std::exchange(other.depthRbo, 0)),
+    formats(other.formats) {}
 
 RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept {
     if (this != &other) {
@@ -48,6 +53,7 @@ RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept {
         fbo          = std::exchange(other.fbo, 0);
         colorTexture = std::exchange(other.colorTexture, 0);
         depthRbo     = std::exchange(other.depthRbo, 0);
+        formats      = other.formats;
     }
     return *this;
 }
