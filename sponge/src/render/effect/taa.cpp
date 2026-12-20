@@ -113,6 +113,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
                 const glm::mat4& invViewProj, const glm::mat4& prevViewProj) {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
+    const gpu::StateScope scope;
     gpu::setDepthTest(false);
 
     const uint32_t readIndex = historyIndex;
@@ -148,8 +149,6 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     presentShader->unbind();
 
     historyValid = true;
-
-    gpu::setDepthTest(true);
 }
 
 void TAA::resize(const uint32_t newWidth, const uint32_t newHeight) {

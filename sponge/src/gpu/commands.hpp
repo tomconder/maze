@@ -11,6 +11,25 @@ namespace sponge::gpu {
 // Sets every field of the state, whatever the current state is.
 void apply(const PipelineState& state);
 
+// The state as the calls below and apply() last set it. Only calls made
+// through gpu/ are tracked, and only on the render thread.
+PipelineState currentState();
+
+// Puts the state back on leaving the scope. Use it for a pass that turns
+// something off and has to leave the state as it found it.
+class StateScope final {
+public:
+    StateScope() : saved(currentState()) {}
+    ~StateScope() {
+        apply(saved);
+    }
+    StateScope(const StateScope&)            = delete;
+    StateScope& operator=(const StateScope&) = delete;
+
+private:
+    PipelineState saved;
+};
+
 void setViewport(int32_t x, int32_t y, int32_t width, int32_t height);
 
 // Clears the colour buffer of the bound framebuffer to the clear colour.
@@ -24,9 +43,6 @@ void setDepthWrite(bool enabled);
 // Plain on and off. setAlphaBlend() also sets the blend function.
 void setBlend(bool enabled);
 
-// The blend function. Text uses the dual source mode between beginPass() and
-// endPass(). Everything else uses source alpha over the destination.
-enum class BlendMode : uint8_t { AlphaOver, DualSourceText };
 void setBlendMode(BlendMode mode);
 
 void setCullFace(bool enabled);
