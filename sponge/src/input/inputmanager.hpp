@@ -1,4 +1,4 @@
-// sponge/src/platform/glfw/core/inputmanager.hpp
+// sponge/src/input/inputmanager.hpp
 #pragma once
 #include "input/actionmap.hpp"
 #include "input/devicestate.hpp"
@@ -11,7 +11,7 @@
 #include <atomic>
 #include <string>
 
-namespace sponge::platform::glfw::core {
+namespace sponge::input {
 
 class InputManager {
 public:
@@ -87,4 +87,4 @@ private:
     static void          joystickCallback(int jid, int event);
 };
 
-}  // namespace sponge::platform::glfw::core
+}  // namespace sponge::input

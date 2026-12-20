@@ -21,7 +21,6 @@ ALLOWED = {
     "gpu/shader.hpp",
     "gpu/texturehandle.hpp",
     "platform/glfw/core/application.hpp",
-    "platform/glfw/core/inputmanager.hpp",
 }
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+([<"])([^>"]+)[>"]')

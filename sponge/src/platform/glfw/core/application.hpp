@@ -5,10 +5,10 @@
 #include "gpu/rendererapi.hpp"
 #include "imgui/glfwmanager.hpp"
 #include "imgui/noopmanager.hpp"
+#include "input/inputmanager.hpp"
 #include "layer/layer.hpp"
 #include "layer/layerstack.hpp"
 #include "logging/log.hpp"
-#include "platform/glfw/core/inputmanager.hpp"
 #include "platform/glfw/core/window.hpp"
 #include "thread/worker.hpp"
 
@@ -122,10 +122,10 @@ public:
         return window;
     }
 
-    InputManager& getInputManager() {
+    input::InputManager& getInputManager() {
         return inputManager;
     }
-    const InputManager& getInputManager() const {
+    const input::InputManager& getInputManager() const {
         return inputManager;
     }
     std::pair<float, float> getMousePosition() const;
@@ -192,7 +192,7 @@ private:
     thread::Worker renderThread;
     thread::Worker updateThread;
 
-    InputManager inputManager;
+    input::InputManager inputManager;
 
     // Elapsed time for render-thread layers. The main thread writes it and the
     // render thread reads it.

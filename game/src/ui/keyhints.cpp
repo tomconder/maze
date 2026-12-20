@@ -2,9 +2,9 @@
 
 #include "gpu/shader.hpp"
 #include "input/activedevice.hpp"
+#include "input/inputmanager.hpp"
 #include "input/inputsnapshot.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "platform/glfw/core/inputmanager.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/sprite.hpp"
 #include "render/draw/spriteatlas.hpp"

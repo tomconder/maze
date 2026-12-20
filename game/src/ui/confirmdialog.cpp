@@ -54,8 +54,7 @@ void ConfirmDialog::setFontSize(const uint32_t size) {
     cancelButton->setFontSize(size);
 }
 
-ConfirmResult
-    ConfirmDialog::onInput(sponge::platform::glfw::core::InputManager& mgr) {
+ConfirmResult ConfirmDialog::onInput(sponge::input::InputManager& mgr) {
     using sponge::input::GameAction;
     const auto& input = mgr.getSnapshot();
 
