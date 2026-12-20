@@ -7,9 +7,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace sponge::gpu::debug {
+
+// gputimer.hpp spells these types without glad.
+static_assert(std::is_same_v<uint32_t, GLuint>);
+static_assert(std::is_same_v<uint64_t, GLuint64>);
 
 namespace {
 double median(std::vector<double> v) {
