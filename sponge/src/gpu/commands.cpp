@@ -5,6 +5,33 @@
 
 namespace sponge::gpu {
 
+namespace {
+void setEnabled(const GLenum capability, const bool enabled) {
+    if (enabled) {
+        glEnable(capability);
+    } else {
+        glDisable(capability);
+    }
+}
+}  // namespace
+
+void apply(const PipelineState& state) {
+    setEnabled(GL_DEPTH_TEST, state.depthTest);
+    glDepthFunc(state.depthFunc == DepthFunc::Less ? GL_LESS : GL_LEQUAL);
+    glDepthMask(state.depthWrite ? GL_TRUE : GL_FALSE);
+
+    if (state.blend) {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
+    setEnabled(GL_BLEND, state.blend);
+
+    glCullFace(GL_BACK);
+    setEnabled(GL_CULL_FACE, state.cull == CullMode::Back);
+    glFrontFace(state.frontFace == FrontFace::Clockwise ? GL_CW : GL_CCW);
+
+    setEnabled(GL_SCISSOR_TEST, state.scissorTest);
+}
+
 void setViewport(const int32_t x, const int32_t y, const int32_t width,
                  const int32_t height) {
     glViewport(x, y, width, height);

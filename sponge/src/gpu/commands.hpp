@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/pipelinestate.hpp"
 #include "gpu/texturehandle.hpp"
 
 #include <cstdint>
@@ -7,7 +8,8 @@
 
 namespace sponge::gpu {
 
-enum class DepthFunc : uint8_t { Less, LessEqual };
+// Sets every field of the state, whatever the current state is.
+void apply(const PipelineState& state);
 
 void setViewport(int32_t x, int32_t y, int32_t width, int32_t height);
 
