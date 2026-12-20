@@ -20,8 +20,7 @@ constexpr glm::vec4 uncheckedFill{ 0.08F, 0.08F, 0.08F, 1.0F };
 constexpr glm::vec4 uncheckedBorder{ 0.5F, 0.5F, 0.5F, 1.0F };
 }  // namespace
 
-Checkbox::Checkbox() :
-    quad(std::make_unique<sponge::platform::opengl::scene::Quad>()) {}
+Checkbox::Checkbox() : quad(std::make_unique<sponge::render::Quad>()) {}
 
 void Checkbox::attach(const YGNodeRef row) {
     rowNode = row;

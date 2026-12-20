@@ -32,8 +32,8 @@ namespace game::layer {
 using sponge::input::GameAction;
 using sponge::platform::glfw::core::Application;
 using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::scene::FontCreateInfo;
-using sponge::platform::opengl::scene::Quad;
+using sponge::render::FontCreateInfo;
+using sponge::render::Quad;
 
 FpsLayer::FpsLayer() : Layer("fps") {}
 

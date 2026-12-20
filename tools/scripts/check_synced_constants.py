@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SLANG = "assets/shaders/slang/include/"
-OPENGL = "sponge/src/platform/opengl/scene/"
+LIGHT = "sponge/src/render/light/"
 
 
 def number(path: str, pattern: str) -> float:
@@ -30,29 +30,29 @@ PAIRS = [
     (
         f"TILES_{axis}",
         number(SLANG + "clustered.slang", rf"TILES_{axis}\s*=\s*(\d+)"),
-        number(OPENGL + "clusteredlights.hpp", rf"tiles{axis}\s*=\s*(\d+)"),
+        number(LIGHT + "clusteredlights.hpp", rf"tiles{axis}\s*=\s*(\d+)"),
     )
     for axis in "XYZ"
 ] + [
     (
         "MAX_LIGHTS_PER_CLUSTER",
         number(SLANG + "clustered.slang", r"MAX_LIGHTS_PER_CLUSTER\s*=\s*(\d+)"),
-        number(OPENGL + "clusteredlights.hpp", r"\bmaxLights\s*=\s*(\d+)"),
+        number(LIGHT + "clusteredlights.hpp", r"\bmaxLights\s*=\s*(\d+)"),
     ),
     (
         "maxCascades",
         number(SLANG + "shadows.slang", r"maxCascades\s*=\s*(\d+)"),
-        number(OPENGL + "shadowmap.hpp", r"maxCascades\s*=\s*(\d+)"),
+        number(LIGHT + "shadowmap.hpp", r"maxCascades\s*=\s*(\d+)"),
     ),
     (
         "evsmExponent",
         number(SLANG + "shadows.slang", r"evsmExponent\s*=\s*([\d.]+)"),
-        number(OPENGL + "shadowmap.hpp", r"evsmExponent\s*=\s*([\d.]+)"),
+        number(LIGHT + "shadowmap.hpp", r"evsmExponent\s*=\s*([\d.]+)"),
     ),
     (
         "maxPointShadows",
         number(SLANG + "shadows.slang", r"maxPointShadows\s*=\s*(\d+)"),
-        number(OPENGL + "pointshadowmap.hpp", r"maxLights\s*=\s*(\d+)"),
+        number(LIGHT + "pointshadowmap.hpp", r"maxLights\s*=\s*(\d+)"),
     ),
 ]
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/quad.hpp"
 
 #include <yoga/Yoga.h>
 
@@ -25,7 +25,7 @@ public:
 private:
     YGNodeRef rowNode = nullptr;
 
-    std::unique_ptr<sponge::platform::opengl::scene::Quad> quad;
+    std::unique_ptr<sponge::render::Quad> quad;
 };
 
 }  // namespace game::ui

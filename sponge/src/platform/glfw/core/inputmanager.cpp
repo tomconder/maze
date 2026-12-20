@@ -1,31 +1,24 @@
 #include "platform/glfw/core/inputmanager.hpp"
 
-#include <atomic>
 #include <cctype>
-#include <chrono>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
 #include <string>
 
-#include "core/settings.hpp"
-#include "input/gameaction.hpp"
-#include "input/inputcontext.hpp"
+#include "input/devicestate.hpp"
+#include "input/gamepadcode.hpp"
 #include "input/keycode.hpp"
-#include "input/mousecode.hpp"
 
 namespace sponge::platform::glfw::core {
 
+// The input codes carry GLFW's values, so the raw state indexes by them.
+static_assert(input::keyCount == GLFW_KEY_LAST + 1);
+static_assert(input::mouseButtonCount == GLFW_MOUSE_BUTTON_LAST + 1);
+static_assert(+input::GamepadButton::Count == GLFW_GAMEPAD_BUTTON_LAST + 1);
+static_assert(+input::GamepadButton::DpadLeft == GLFW_GAMEPAD_BUTTON_DPAD_LEFT);
+static_assert(+input::GamepadAxis::Count == GLFW_GAMEPAD_AXIS_LAST + 1);
+static_assert(+input::GamepadAxis::RightTrigger ==
+              GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER);
+
 InputManager* InputManager::instance = nullptr;
-
-namespace {
-std::string bindingSettingsKey(const input::GameAction action) {
-    return "input." + std::string(input::actionNames[+action]);
-}
-}  // namespace
-
-static_assert(+input::InputContext::Menu + 1 == 2,
-              "Update bindingMaps array size to match InputContext values");
 
 void InputManager::onAttach(GLFWwindow* glfwWindow) {
     window = glfwWindow;
@@ -46,7 +39,7 @@ void InputManager::onAttach(GLFWwindow* glfwWindow) {
     instance = this;
     glfwSetJoystickCallback(joystickCallback);
 
-    buildDefaultBindings();
+    actionMap.buildDefaultBindings();
 }
 
 void InputManager::onDetach() {
@@ -55,24 +48,10 @@ void InputManager::onDetach() {
     window   = nullptr;
 }
 
-void InputManager::setActiveContext(const input::InputContext ctx) {
-    // Menu always wins: if any layer requests Menu this frame, Menu is used
-    // for the next resolveActions() call regardless of write order between
-    // concurrent update and render threads. Gameplay writes are skipped
-    // because Gameplay (0) is the value we reset to at the start of each frame.
-    if (ctx == input::InputContext::Menu) {
-        pendingContext.store(1, std::memory_order_release);
-    }
-}
-
-input::InputContext InputManager::activeContext() const {
-    return resolvedContext;
-}
-
 void InputManager::onMouseWarped() {
     glfwGetCursorPos(window, &prevCursorX, &prevCursorY);
-    cursorDeltaX = 0.0;
-    cursorDeltaY = 0.0;
+    state.cursorDeltaX = 0.0;
+    state.cursorDeltaY = 0.0;
 }
 
 void InputManager::recenterCursor() {
@@ -89,6 +68,13 @@ void InputManager::recenterCursor() {
     prevCursorY = centerY;
 }
 
+void InputManager::clearGamepad() {
+    snapshot.gamepadConnected = false;
+    snapshot.gamepadSlot      = -1;
+    state.padButtonDown.fill(false);
+    state.padAxis.fill(0.f);
+}
+
 void InputManager::joystickCallback(const int jid, const int event) {
     if (!instance) {
         return;
@@ -100,34 +86,32 @@ void InputManager::joystickCallback(const int jid, const int event) {
         }
     } else if (event == GLFW_DISCONNECTED) {
         if (jid == instance->snapshot.gamepadSlot) {
-            instance->snapshot.gamepadConnected = false;
-            instance->snapshot.gamepadSlot      = -1;
-            std::memset(&instance->gamepadStateCurrent, 0,
-                        sizeof(instance->gamepadStateCurrent));
+            instance->clearGamepad();
         }
     }
 }
 
 void InputManager::update() {
     // 1. Copy previous state for edge detection
-    keyPrev   = keyDown;
-    mousePrev = mouseDown;
+    state.keyPrev   = state.keyDown;
+    state.mousePrev = state.mouseDown;
 
     // 2. Poll keyboard and mouse button state
     // GLFW has no keys below space; asking for one is an invalid-enum error.
     for (int key = GLFW_KEY_SPACE; key <= GLFW_KEY_LAST; key++) {
-        keyDown[key] = glfwGetKey(window, key) == GLFW_PRESS;
+        state.keyDown[key] = glfwGetKey(window, key) == GLFW_PRESS;
     }
     for (int button = 0; button <= GLFW_MOUSE_BUTTON_LAST; button++) {
-        mouseDown[button] = glfwGetMouseButton(window, button) == GLFW_PRESS;
+        state.mouseDown[button] =
+            glfwGetMouseButton(window, button) == GLFW_PRESS;
     }
 
     // 3. Poll cursor delta (main thread only)
     double cursorX = 0.0;
     double cursorY = 0.0;
     glfwGetCursorPos(window, &cursorX, &cursorY);
-    cursorDeltaX = cursorX - prevCursorX;
-    cursorDeltaY = cursorY - prevCursorY;
+    state.cursorDeltaX = cursorX - prevCursorX;
+    state.cursorDeltaY = cursorY - prevCursorY;
 
     recenterCursor();
     if (!mouseLookActive.load(std::memory_order_acquire)) {
@@ -138,52 +122,8 @@ void InputManager::update() {
     // 4. Poll gamepad
     pollGamepad();
 
-    // 5. Determine which device was used this frame
-    updateActiveDevice();
-
-    // 6. Latch context: read what layers set last frame, reset to Gameplay (0)
-    //    for the next frame. Menu (1) overrides Gameplay due to
-    //    setActiveContext.
-    resolvedContext = static_cast<input::InputContext>(
-        pendingContext.exchange(0, std::memory_order_acq_rel));
-
-    // 7. Map bindings to snapshot. A pending rebind swallows the frame so the
-    //    captured key cannot also fire the action it is being bound to.
-    if (pendingResetBindings.exchange(false, std::memory_order_acq_rel)) {
-        resetBindings();
-        // a reset cancels a capture that never got its key
-        rebindAction.store(-1, std::memory_order_release);
-    }
-    if (captureRebind()) {
-        snapshot.active.fill(false);
-        snapshot.held.fill(false);
-        snapshot.axis.fill(0.f);
-    } else {
-        resolveActions();
-    }
-}
-
-int InputManager::getPrimaryKey(const input::GameAction action) const {
-    for (const auto& map : bindingMaps) {
-        for (const auto& binding : map[+action]) {
-            if (binding.type == input::BindingType::Key) {
-                return binding.rawCode;
-            }
-        }
-    }
-    return 0;
-}
-
-void InputManager::setPrimaryKey(const input::GameAction action,
-                                 const int               rawCode) {
-    for (auto& map : bindingMaps) {
-        for (auto& binding : map[+action]) {
-            if (binding.type == input::BindingType::Key) {
-                binding.rawCode = rawCode;
-                break;
-            }
-        }
-    }
+    // 5. Map the raw state to actions
+    actionMap.resolve(state, snapshot);
 }
 
 std::string InputManager::keyLabel(const int rawCode) {
@@ -262,368 +202,27 @@ std::string InputManager::keyLabel(const int rawCode) {
     return "Key " + std::to_string(rawCode);
 }
 
-// Settings writes happen here, on the main thread, rather than in the menu
-// layer that asked for the rebind: Settings is not thread-safe.
-bool InputManager::captureRebind() {
-    const int pending = rebindAction.load(std::memory_order_acquire);
-    if (pending < 0) {
-        return false;
-    }
-
-    for (int key = 0; key <= GLFW_KEY_LAST; key++) {
-        if (!keyDown[key] || keyPrev[key]) {
-            continue;
-        }
-        // Simplification: no conflict check — the same key may end up on two
-        // actions; add a duplicate scan here if that proves confusing.
-        // Simplification: Escape cancels, so an action cannot be bound back to
-        // Escape by hand; Reset to Defaults restores the ones that had it.
-        if (key != +input::KeyCode::SpongeKey_Escape) {
-            const auto action = static_cast<input::GameAction>(pending);
-            setPrimaryKey(action, key);
-            sponge::core::Settings::set(bindingSettingsKey(action),
-                                        static_cast<uint32_t>(key));
-            sponge::core::Settings::save();
-        }
-        rebindAction.store(-1, std::memory_order_release);
-        break;
-    }
-
-    return true;
-}
-
-void InputManager::resetBindings() {
-    for (int action = 0; action < +input::GameAction::Count; action++) {
-        sponge::core::Settings::set(
-            bindingSettingsKey(static_cast<input::GameAction>(action)),
-            static_cast<uint32_t>(0));
-    }
-    sponge::core::Settings::save();
-    buildDefaultBindings();
-}
-
-// A stored key of 0 means "no override", so defaults survive a reset.
-void InputManager::applyBindingOverrides() {
-    for (int action = 0; action < +input::GameAction::Count; action++) {
-        const auto gameAction = static_cast<input::GameAction>(action);
-        const auto rawCode    = sponge::core::Settings::getUInt32(
-            bindingSettingsKey(gameAction), 0);
-        if (rawCode > 0 && rawCode <= GLFW_KEY_LAST) {
-            setPrimaryKey(gameAction, static_cast<int>(rawCode));
-        }
-    }
-}
-
 void InputManager::pollGamepad() {
-    gamepadStatePrev = gamepadStateCurrent;
+    state.padButtonPrev = state.padButtonDown;
+    state.padAxisPrev   = state.padAxis;
 
     if (snapshot.gamepadSlot < 0) {
         return;
     }
 
-    if (!glfwGetGamepadState(snapshot.gamepadSlot, &gamepadStateCurrent)) {
+    GLFWgamepadstate pad;
+    if (!glfwGetGamepadState(snapshot.gamepadSlot, &pad)) {
         // Slot became invalid — treat as disconnect
-        snapshot.gamepadConnected = false;
-        snapshot.gamepadSlot      = -1;
-        std::memset(&gamepadStateCurrent, 0, sizeof(gamepadStateCurrent));
-    }
-}
-
-void InputManager::updateActiveDevice() {
-    // Gamepad is checked first so that driver-level button aliases (e.g.
-    // Start → Escape, D-pad → arrow keys) cannot force-switch the active device
-    // while a physical gamepad button or axis is held.
-    if (snapshot.gamepadConnected) {
-        for (int axis = 0; axis <= GLFW_GAMEPAD_AXIS_LAST; axis++) {
-            const float axisValue = gamepadStateCurrent.axes[axis];
-            // Trigger axes rest at -1.0 (released) and travel to +1.0
-            // (pressed). Use a midpoint threshold rather than abs() so the
-            // resting position does not falsely register as active input.
-            const bool isTrigger = (axis == GLFW_GAMEPAD_AXIS_LEFT_TRIGGER ||
-                                    axis == GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER);
-            const bool axisActive =
-                isTrigger ? (axisValue > -0.5f) : (std::abs(axisValue) > 0.1f);
-            if (axisActive) {
-                snapshot.activeDevice = input::ActiveDevice::Gamepad;
-                lastGamepadInput      = std::chrono::steady_clock::now();
-                return;
-            }
-        }
-        for (int button = 0; button <= GLFW_GAMEPAD_BUTTON_LAST; button++) {
-            if (gamepadStateCurrent.buttons[button] == GLFW_PRESS) {
-                snapshot.activeDevice = input::ActiveDevice::Gamepad;
-                lastGamepadInput      = std::chrono::steady_clock::now();
-                return;
-            }
-        }
+        clearGamepad();
+        return;
     }
 
-    // Fresh press only. An aliased key stays down for a frame after the
-    // gamepad button releases, and held state would bounce the device back.
-    // inside the grace the gamepad still owns the device, so an aliased key
-    // cannot take it and fire the action again
-    if (std::chrono::steady_clock::now() - lastGamepadInput >= gamepadGrace) {
-        for (int key = 0; key <= GLFW_KEY_LAST; key++) {
-            if (keyDown[key] && !keyPrev[key]) {
-                snapshot.activeDevice = input::ActiveDevice::KeyboardMouse;
-                return;
-            }
-        }
+    for (int button = 0; button <= GLFW_GAMEPAD_BUTTON_LAST; button++) {
+        state.padButtonDown[button] = pad.buttons[button] == GLFW_PRESS;
     }
-    for (int button = 0; button <= GLFW_MOUSE_BUTTON_LAST; button++) {
-        if (mouseDown[button] && !mousePrev[button]) {
-            snapshot.activeDevice = input::ActiveDevice::KeyboardMouse;
-            return;
-        }
+    for (int axis = 0; axis <= GLFW_GAMEPAD_AXIS_LAST; axis++) {
+        state.padAxis[axis] = pad.axes[axis];
     }
-    // Cursor drift is passive — a resting hand clears half a pixel — so it
-    // only takes the device once the gamepad grace has run out. A click above
-    // is deliberate and takes it straight away.
-    if (std::chrono::steady_clock::now() - lastGamepadInput >= gamepadGrace &&
-        (std::abs(cursorDeltaX) > 0.5 || std::abs(cursorDeltaY) > 0.5)) {
-        snapshot.activeDevice = input::ActiveDevice::KeyboardMouse;
-    }
-}
-
-InputManager::BindingState
-    InputManager::evaluateBinding(const input::InputBinding& binding) const {
-    using input::BindingType;
-    const auto& [type, rawCode, axisScale, deadzone] = binding;
-
-    BindingState state;
-
-    // Suppress keyboard and mouse bindings when gamepad is active to prevent
-    // D-pad ghost-firing arrow key events (driver-level aliasing).
-    const bool gamepadActive =
-        snapshot.activeDevice == input::ActiveDevice::Gamepad;
-
-    switch (type) {
-        case BindingType::Key:
-            if (!gamepadActive && rawCode > 0 && rawCode <= GLFW_KEY_LAST) {
-                state.held   = keyDown[rawCode];
-                state.active = keyDown[rawCode] && !keyPrev[rawCode];
-                state.axis   = state.held ? axisScale : 0.f;
-            }
-            break;
-        case BindingType::MouseAxisX:
-        case BindingType::MouseAxisY:
-            if (!gamepadActive) {
-                const double delta = type == BindingType::MouseAxisX ?
-                                         cursorDeltaX :
-                                         cursorDeltaY;
-                state.axis         = static_cast<float>(delta) * axisScale;
-                state.held         = std::abs(state.axis) > deadzone;
-                state.active       = state.held;
-            }
-            break;
-        case BindingType::GamepadButton:
-            if (snapshot.gamepadConnected && rawCode >= 0 &&
-                rawCode <= GLFW_GAMEPAD_BUTTON_LAST) {
-                state.held = gamepadStateCurrent.buttons[rawCode] == GLFW_PRESS;
-                state.active = state.held &&
-                               gamepadStatePrev.buttons[rawCode] != GLFW_PRESS;
-                state.axis   = state.held ? axisScale : 0.f;
-            }
-            break;
-        case BindingType::GamepadAxis:
-            if (snapshot.gamepadConnected && rawCode >= 0 &&
-                rawCode <= GLFW_GAMEPAD_AXIS_LAST) {
-                const auto withDeadzone = [&](const float value) {
-                    const float scaled = value * axisScale;
-                    return std::abs(scaled) < deadzone ? 0.f : scaled;
-                };
-                const float prev = withDeadzone(gamepadStatePrev.axes[rawCode]);
-                state.axis   = withDeadzone(gamepadStateCurrent.axes[rawCode]);
-                state.held   = state.axis > 0.f;
-                state.active = state.held && prev <= 0.f;
-            }
-            break;
-    }
-    return state;
-}
-
-void InputManager::latchAction(const size_t action) {
-    // One action per press. The button bounces on release: the pad reports
-    // a second down/up a few ms later. So the latch is held until the
-    // action has been released for the whole debounce.
-    const auto now = std::chrono::steady_clock::now();
-    if (snapshot.held[action]) {
-        lastHeld[action] = now;
-    } else if (now - lastHeld[action] >= releaseDebounce) {
-        actionLatched[action] = false;
-    }
-
-    if (snapshot.active[action]) {
-        if (actionLatched[action]) {
-            snapshot.active[action] = false;
-        } else {
-            actionLatched[action] = true;
-        }
-    }
-}
-
-void InputManager::resolveActions() {
-    const auto& bindingMap = bindingMaps[static_cast<uint8_t>(activeContext())];
-    snapshot.active.fill(false);
-    snapshot.held.fill(false);
-    snapshot.axis.fill(0.f);
-
-    for (size_t action = 0; action < +input::GameAction::Count; action++) {
-        for (const auto& binding : bindingMap[action]) {
-            const auto [held, active, axis] = evaluateBinding(binding);
-
-            snapshot.held[action]   = snapshot.held[action] || held;
-            snapshot.active[action] = snapshot.active[action] || active;
-            // Highest-magnitude binding wins
-            if (std::abs(axis) > std::abs(snapshot.axis[action])) {
-                snapshot.axis[action] = axis;
-            }
-        }
-        latchAction(action);
-    }
-}
-
-namespace {
-using input::BindingType;
-using input::InputBinding;
-using input::KeyCode;
-
-InputBinding key(const KeyCode code, const float scale = 1.f) {
-    return { .type = BindingType::Key, .rawCode = +code, .axisScale = scale };
-}
-
-InputBinding padButton(const int button) {
-    return { .type = BindingType::GamepadButton, .rawCode = button };
-}
-
-InputBinding padAxis(const int axis, const float scale, const float deadzone) {
-    return { .type      = BindingType::GamepadAxis,
-             .rawCode   = axis,
-             .axisScale = scale,
-             .deadzone  = deadzone };
-}
-
-InputBinding mouseAxisX(const float scale) {
-    return { .type = BindingType::MouseAxisX, .axisScale = scale };
-}
-
-InputBinding mouseAxisY(const float scale) {
-    return { .type = BindingType::MouseAxisY, .axisScale = scale };
-}
-}  // namespace
-
-void InputManager::buildDefaultBindings() {
-    using input::GameAction;
-    using input::InputContext;
-    using input::MouseButton;
-
-    auto& menu     = bindingMaps[+InputContext::Menu];
-    auto& gameplay = bindingMaps[+InputContext::Gameplay];
-
-    constexpr float keyboardSpeed   = 0.075f;  // keyboard movement speed
-    constexpr float mouseSpeed      = 0.125f;  // mouse look sensitivity
-    constexpr float gamepadLook     = 0.5f;    // gamepad look sensitivity
-    constexpr float gamepadDeadZone = 0.2f;    // gamepad axis deadzone
-
-    // ── Menu ──────────────────────────────────────────────────────────────
-    menu[+GameAction::MenuUp] = {
-        key(KeyCode::SpongeKey_Up),
-        key(KeyCode::SpongeKey_KP8),
-        padButton(GLFW_GAMEPAD_BUTTON_DPAD_UP),
-        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, -1.f, gamepadDeadZone),
-    };
-    menu[+GameAction::MenuDown] = {
-        key(KeyCode::SpongeKey_Down),
-        key(KeyCode::SpongeKey_KP2),
-        padButton(GLFW_GAMEPAD_BUTTON_DPAD_DOWN),
-        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, 1.f, gamepadDeadZone),
-    };
-    menu[+GameAction::MenuLeft] = {
-        key(KeyCode::SpongeKey_Left),
-        key(KeyCode::SpongeKey_KP4),
-        padButton(GLFW_GAMEPAD_BUTTON_DPAD_LEFT),
-    };
-    menu[+GameAction::MenuRight] = {
-        key(KeyCode::SpongeKey_Right),
-        key(KeyCode::SpongeKey_KP6),
-        padButton(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT),
-    };
-    menu[+GameAction::MenuConfirm] = {
-        key(KeyCode::SpongeKey_Enter),
-        key(KeyCode::SpongeKey_KPEnter),
-        key(KeyCode::SpongeKey_Space),
-        padButton(GLFW_GAMEPAD_BUTTON_A),
-    };
-    menu[+GameAction::MenuBack] = {
-        key(KeyCode::SpongeKey_Escape),
-        padButton(GLFW_GAMEPAD_BUTTON_B),
-    };
-    // Restores a screen's defaults; only the Keyboard tab reads it.
-    menu[+GameAction::MenuReset] = {
-        key(KeyCode::SpongeKey_R),
-        padButton(GLFW_GAMEPAD_BUTTON_Y),
-    };
-
-    // Category tabs on the menu screens.
-    menu[+GameAction::TabPrev] = {
-        key(KeyCode::SpongeKey_Q),
-        padButton(GLFW_GAMEPAD_BUTTON_LEFT_BUMPER),
-    };
-    menu[+GameAction::TabNext] = {
-        key(KeyCode::SpongeKey_E),
-        padButton(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER),
-    };
-
-    // ── Gameplay ──────────────────────────────────────────────────────────
-    gameplay[+GameAction::MoveForward] = {
-        key(KeyCode::SpongeKey_W, keyboardSpeed),
-        key(KeyCode::SpongeKey_Up, keyboardSpeed),
-        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, -keyboardSpeed, gamepadDeadZone),
-    };
-    gameplay[+GameAction::MoveBack] = {
-        key(KeyCode::SpongeKey_S, keyboardSpeed),
-        key(KeyCode::SpongeKey_Down, keyboardSpeed),
-        padAxis(GLFW_GAMEPAD_AXIS_LEFT_Y, keyboardSpeed, gamepadDeadZone),
-    };
-    gameplay[+GameAction::MoveLeft] = {
-        key(KeyCode::SpongeKey_A, keyboardSpeed),
-        key(KeyCode::SpongeKey_Left, keyboardSpeed),
-        padAxis(GLFW_GAMEPAD_AXIS_LEFT_X, -keyboardSpeed, gamepadDeadZone),
-    };
-    gameplay[+GameAction::MoveRight] = {
-        key(KeyCode::SpongeKey_D, keyboardSpeed),
-        key(KeyCode::SpongeKey_Right, keyboardSpeed),
-        padAxis(GLFW_GAMEPAD_AXIS_LEFT_X, keyboardSpeed, gamepadDeadZone),
-    };
-    gameplay[+GameAction::LookHorizontal] = {
-        mouseAxisX(mouseSpeed),
-        padAxis(GLFW_GAMEPAD_AXIS_RIGHT_X, gamepadLook, gamepadDeadZone),
-    };
-    gameplay[+GameAction::LookVertical] = {
-        mouseAxisY(mouseSpeed),
-        padAxis(GLFW_GAMEPAD_AXIS_RIGHT_Y, gamepadLook, gamepadDeadZone),
-    };
-    gameplay[+GameAction::Pause] = {
-        key(KeyCode::SpongeKey_Escape),
-        padButton(GLFW_GAMEPAD_BUTTON_START),
-        padButton(GLFW_GAMEPAD_BUTTON_BACK),
-    };
-
-    // ── Toggle actions (both contexts) ───────────────────────────────────────
-    menu[+GameAction::ToggleDebugUI] = {
-        key(KeyCode::SpongeKey_GraveAccent),
-    };
-    gameplay[+GameAction::ToggleDebugUI] = {
-        key(KeyCode::SpongeKey_GraveAccent),
-    };
-    menu[+GameAction::ToggleFps] = {
-        key(KeyCode::SpongeKey_F3),
-    };
-    gameplay[+GameAction::ToggleFps] = {
-        key(KeyCode::SpongeKey_F3),
-    };
-
-    applyBindingOverrides();
 }
 
 }  // namespace sponge::platform::glfw::core

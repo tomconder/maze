@@ -1,25 +1,27 @@
 ---
 name: platform-backends
-description: "Use before changing code in sponge/src/platform: GLFW, OpenGL, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src/platform."
+description: "Use before changing code in sponge/src/platform, render, audio or imgui: GLFW, OpenGL, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src."
 ---
 
 # Platform Backends
 
 Everything that talks to the OS, the window, or the GPU directly. Game code
-(`game/src`) and the rest of the engine (`sponge/src/{core,debug,event,input,
-layer,logging,scene,thread}`) should stay platform-agnostic and go through these backends rather
-than calling GLFW/OpenGL/OS APIs directly.
+(`game/src`) and the rest of the engine (`sponge/src/{app,asset,core,debug,
+event,input,layer,logging,math,thread}`) should stay platform-agnostic and go
+through these backends rather than calling GLFW/OpenGL/OS APIs directly.
 
 ## Layout
 
-* `glfw/core/` - `Application` (main loop, layer stack, window/vsync/mouse
-  state), `Window`, `InputManager`. This is the only place that owns the GLFW
-  window and drives the update/render worker threads.
+* `platform/glfw/core/` - `Application` (main loop, layer stack,
+  window/vsync/mouse state), `Window`, `InputManager`. This is the only place
+  that owns the GLFW window and drives the update/render worker threads.
+  `InputManager` only polls GLFW into an `input::DeviceState`. The bindings
+  and the rules that turn a press into an action are in `input/actionmap.*`.
 * `audio/` - miniaudio playback (`Audio::init` / `shutdown` / `play` /
   `setMasterVolume` / `setSfxVolume` / `setMusicVolume`). Init and shutdown
   from `Application`; game code calls `play` and the volume setters.
   `play` takes an asset name, such as `audio/click.wav`. It reads the file
-  through `core::assets::read()`, so a sound must be listed under `audio` in
+  through `asset::read()`, so a sound must be listed under `audio` in
   `assets/manifest.yaml`. The file stays in memory until `shutdown`. A long
   music track would need a miniaudio file system that reads ranges.
   `init` seeds all three volumes from `Settings` (`audio.masterVolume` /
@@ -28,20 +30,24 @@ than calling GLFW/OpenGL/OS APIs directly.
   then. `play` routes through the sfx sound group, not the engine's master
   sound directly, so sfx and music volume can be controlled independently of
   each other and of master.
-* `glfw/imgui/` - `GLFWManager` (real ImGui backend, built when
+* `imgui/` - `GLFWManager` (real ImGui backend, built when
   `ENABLE_IMGUI`) vs `NoopManager` (stub for release builds).
-* `opengl/renderer/` - GL primitives: `Context`, `RendererAPI`, buffers
-  (`vertexbuffer`, `indexbuffer`, `vertexarray`, `ssbo`), `Shader`, `Texture`,
-  `AssetManager`.
-* `opengl/scene/` - render features built on the primitives: `Model`, `Mesh`,
-  `Cube`, `Sprite`, `BitmapFont`, `Quad`, `ClusteredLights`, `ShadowMap`,
-  `PointShadowMap`,
-  `SceneTarget`, `DepthPrepass`, `Ssao`, `Ssr`, `PlanarReflection`,
-  `ReflectionProbe`, `OcclusionCuller`, `Bloom`, `FXAA`, `TAA`.
+* `platform/opengl/renderer/` - GL primitives: `Context`, `RendererAPI`,
+  buffers (`vertexbuffer`, `indexbuffer`, `vertexarray`, `ssbo`), `Shader`,
+  `Texture`, `SceneTarget`, `AssetManager`.
   `RendererAPI` also has the static state calls game code needs between
   passes (`setDepth`, `setAlphaBlend`, `clearColor`, `bindTexture`).
-* `opengl/debug/` - GL diagnostics/profiler, debug-build only.
-* `windows/`, `osx/`, `linux/` `core/*file.*` - the only OS-specific file I/O
+* `render/` - render features built on the primitives, in namespace
+  `sponge::render`. They call GL directly.
+  * `render/draw/` - `Quad`, `Sprite`, `SpriteAtlas`, `BitmapFont`, `Cube`,
+    `ScreenQuad`.
+  * `render/mesh/` - `Mesh`, `Model`.
+  * `render/light/` - `ClusteredLights`, `ShadowMap`, `PointShadowMap`,
+    `ReflectionProbe`, `PlanarReflection`.
+  * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`.
+  * `render/visibility/` - `DepthPrepass`, `OcclusionCuller`.
+* `platform/opengl/debug/` - GL diagnostics/profiler, debug-build only.
+* `platform/{windows,osx,linux}/core/*file.*` - the only OS-specific file I/O
   shims; everything else is GLFW-portable.
 
 ## Contracts & Invariants
@@ -56,10 +62,12 @@ than calling GLFW/OpenGL/OS APIs directly.
   deletes and recreates the texture (`renderer::createRenderTarget`).
 * `Application` owns the GLFW window and the GL context. Anything that must
   run on the thread owning the window/context (vsync, mouse visibility,
-  fullscreen toggle, resolution change, viewport resize) is requested via an
-  atomic pending-flag pair from other threads and applied inside
-  `Application`/`onRender()` — never call the GLFW function directly from a
-  layer's update thread.
+  fullscreen toggle, resolution change, viewport resize) is posted from other
+  threads to one of `Application`'s two `app::RequestQueue`s:
+  `mainThreadRequests` for GLFW window calls and `renderThreadRequests` for
+  calls that need the GL context. Each thread drains its queue once a frame
+  and runs the calls in the order they were posted — never call the GLFW
+  function directly from a layer's update thread.
 * The main loop only paces itself through the blocking swap, which a minimised
   window does not do. So `Application::run()` reads `GLFW_ICONIFIED` and
   `GLFW_FOCUSED` each iteration, once both workers are idle. Minimised: no
@@ -78,8 +86,8 @@ than calling GLFW/OpenGL/OS APIs directly.
   so it still runs at full rate.
 * SSBOs: do not use `row_major mat4` layout for driver-uploaded matrices — it
   is broken on at least one driver in this project's history. Pass matrices
-  as individual float4 rows instead. See `opengl/renderer/ssbo.*` and
-  `opengl/scene/clusteredlights.cpp`.
+  as individual float4 rows instead. See `platform/opengl/renderer/ssbo.*` and
+  `render/light/clusteredlights.cpp`.
 * `ClusteredLights::maxLightsPerCluster` is defined as `= maxLights`
   (currently 128) so per-cluster truncation can never occur; don't split it
   back into its own literal or it silently truncates instead of erroring.
@@ -87,7 +95,7 @@ than calling GLFW/OpenGL/OS APIs directly.
   warp, so four moments in an RGBA32F layer) with a Dual Kawase blur; shadow resolution is a
   discrete quality setting (`video.shadowQuality`), not a continuous slider, and
   FBO rebuilds are deferred to the render thread the same way viewport resize
-  is (pending-flag pattern above) — never rebuild the FBO from the thread
+  is (request queue above) — never rebuild the FBO from the thread
   that requested the change.
 * `PointShadowMap` shadows the first `maxLights` (8) point lights, one cube
   map each, in one `GL_TEXTURE_CUBE_MAP_ARRAY` (R16F, 512 px a face, about

@@ -1,5 +1,5 @@
 language = "C++"
-namespace = "sponge::scene::layout"
+namespace = "sponge::asset::layout"
 pragma_once = true
 no_includes = true
 sys_includes = ["cstdint", "cstddef"]

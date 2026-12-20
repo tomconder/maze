@@ -1,6 +1,6 @@
 #include "capture/fontmetrics.hpp"
 
-#include "core/assetfiles.hpp"
+#include "asset/assetfiles.hpp"
 
 #include <cmath>
 #include <span>
@@ -8,20 +8,20 @@
 namespace game::capture {
 
 FontMetrics::FontMetrics(const std::string_view assetName) {
-    std::string error;
-    const auto  bytes = sponge::core::assets::read(assetName, error);
+    std::string              error;
+    const auto               bytes = sponge::asset::read(assetName, error);
     std::span<const uint8_t> atlas;
-    font = sponge::scene::font::read(bytes, atlas, error);
+    font = sponge::asset::font::read(bytes, atlas, error);
 }
 
 uint32_t FontMetrics::length(const std::string_view text, const uint32_t size,
                              const bool tabularFigures) {
-    const auto* baked = sponge::scene::font::sizeOf(font, size);
+    const auto* baked = sponge::asset::font::sizeOf(font, size);
     if (baked == nullptr) {
         return 0;
     }
 
-    sponge::scene::font::shape(font, *baked, text, tabularFigures, shaped);
+    sponge::asset::font::shape(font, *baked, text, tabularFigures, shaped);
     float penX = 0.F;
     for (const auto& glyph : shaped) {
         penX += glyph.xAdvance;
@@ -30,7 +30,7 @@ uint32_t FontMetrics::length(const std::string_view text, const uint32_t size,
 }
 
 uint32_t FontMetrics::height(const uint32_t size) const {
-    const auto* baked = sponge::scene::font::sizeOf(font, size);
+    const auto* baked = sponge::asset::font::sizeOf(font, size);
     return baked != nullptr ? static_cast<uint32_t>(baked->lineHeight) : size;
 }
 

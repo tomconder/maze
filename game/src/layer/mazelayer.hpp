@@ -10,16 +10,16 @@
 #include "layer/passes/prepass.hpp"
 #include "layer/passes/reflectionpass.hpp"
 #include "layer/passes/shadowpass.hpp"
+#include "math/clustercut.hpp"
+#include "math/frustum.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
+#include "platform/opengl/renderer/scenetarget.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/clusteredlights.hpp"
-#include "platform/opengl/scene/model.hpp"
-#include "platform/opengl/scene/pointshadowmap.hpp"
-#include "platform/opengl/scene/scenetarget.hpp"
-#include "platform/opengl/scene/shadowmap.hpp"
-#include "scene/clustercut.hpp"
-#include "scene/frustum.hpp"
+#include "render/light/clusteredlights.hpp"
+#include "render/light/pointshadowmap.hpp"
+#include "render/light/shadowmap.hpp"
+#include "render/mesh/model.hpp"
 #include "scene/gamecamera.hpp"
 #include "scene/scenefile.hpp"
 #include "thread/mazerenderframe.hpp"
@@ -121,9 +121,8 @@ public:
 
     void setShadowCascades(const uint32_t count) {
         edit([count](auto& s) {
-            s.shadowCascades = std::clamp(
-                count, 1U,
-                sponge::platform::opengl::scene::ShadowMap::maxCascades);
+            s.shadowCascades =
+                std::clamp(count, 1U, sponge::render::ShadowMap::maxCascades);
         });
     }
     void setShadowSplitLambda(const float lambda) {
@@ -186,14 +185,12 @@ public:
     }
 
     // Load requests for LoadingLayer, in the order finishLoading() expects.
-    std::vector<sponge::platform::opengl::scene::ModelCreateInfo>
-        getModelLoadRequests() const;
+    std::vector<sponge::render::ModelCreateInfo> getModelLoadRequests() const;
 
     // Finishes sync setup (camera/shader/shadow map/FXAA/bloom/clustered
     // lights) from LoadingLayer's built models and activates the layer.
     void finishLoading(
-        std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
-            builtModels);
+        std::vector<std::shared_ptr<sponge::render::Model>> builtModels);
 
     // Re-activates an already-loaded layer without going through LoadingLayer.
     void activate();
@@ -217,39 +214,37 @@ private:
     std::vector<glm::vec3>             objectEmissives;
     std::vector<float>                 objectReflectivity;
     // Index of the one object drawn with planar reflection, if any.
-    std::optional<size_t> planarObject;
-    std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
-        objectModels;
+    std::optional<size_t>                               planarObject;
+    std::vector<std::shared_ptr<sponge::render::Model>> objectModels;
     // World-space per-mesh AABB, index-locked with objectModels/[mesh index].
     // Objects never move after finishLoading(), so this is computed once
     // there rather than every frame like the visibility test that reads it.
-    std::vector<std::vector<sponge::scene::AABB>> objectMeshWorldBounds;
+    std::vector<std::vector<sponge::math::AABB>> objectMeshWorldBounds;
     // Per-object union of objectMeshWorldBounds, index-locked with
     // objectModels — the box occlusionCuller tests each object against. Same
     // one-time computation, same reason: objects never move.
-    std::vector<sponge::scene::AABB> objectWorldBounds;
+    std::vector<sponge::math::AABB> objectWorldBounds;
     // Every cluster of every mesh, with its spheres and errors in world
     // units, built once in finishLoading. objectMeshClusters[i][m] is the
     // slice of worldClusters that holds mesh m of object i.
-    std::vector<sponge::scene::MeshCluster>          worldClusters;
-    std::vector<std::vector<sponge::scene::MeshCut>> objectMeshClusters;
+    std::vector<sponge::asset::MeshCluster>         worldClusters;
+    std::vector<std::vector<sponge::math::MeshCut>> objectMeshClusters;
     // The last shadow cut of each cascade, and the texel size it was made
     // for. Update thread only.
-    std::array<std::shared_ptr<const sponge::scene::ClusterCut>,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        shadowCuts;
-    std::array<float, sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        shadowCutTexel{};
+    std::array<std::shared_ptr<const sponge::math::ClusterCut>,
+               sponge::render::ShadowMap::maxCascades>
+                                                              shadowCuts;
+    std::array<float, sponge::render::ShadowMap::maxCascades> shadowCutTexel{};
     // Union of objectMeshWorldBounds, for fitting the shadow frustum to the
     // scene. Same one-time computation as above, same reason.
-    sponge::scene::AABB sceneBounds;
-    std::unique_ptr<sponge::platform::opengl::scene::ClusteredLights>
-                                      clusteredLights;
-    std::unique_ptr<passes::Prepass>  prepass;
-    std::unique_ptr<passes::Postpass> post;
-    std::unique_ptr<sponge::platform::opengl::scene::SceneTarget> sceneTarget;
-    std::unique_ptr<passes::Shadowpass>                           shadows;
-    std::unique_ptr<passes::Reflectionpass>                       reflections;
+    sponge::math::AABB                               sceneBounds;
+    std::unique_ptr<sponge::render::ClusteredLights> clusteredLights;
+    std::unique_ptr<passes::Prepass>                 prepass;
+    std::unique_ptr<passes::Postpass>                post;
+    std::unique_ptr<sponge::platform::opengl::renderer::SceneTarget>
+                                            sceneTarget;
+    std::unique_ptr<passes::Shadowpass>     shadows;
+    std::unique_ptr<passes::Reflectionpass> reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;

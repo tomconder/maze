@@ -21,7 +21,7 @@ namespace {
 using sponge::platform::opengl::debug::GpuTimer;
 using sponge::platform::opengl::renderer::readBackBuffer;
 using sponge::platform::opengl::renderer::readTexture;
-using sponge::platform::opengl::scene::ClusteredLights;
+using sponge::render::ClusteredLights;
 
 template <typename T>
 void parseNumber(const std::string_view value, T& out) {

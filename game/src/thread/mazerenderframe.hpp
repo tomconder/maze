@@ -1,11 +1,11 @@
 #pragma once
 
-#include "platform/opengl/scene/clusteredlights.hpp"
-#include "platform/opengl/scene/model.hpp"
-#include "platform/opengl/scene/scenetarget.hpp"
-#include "platform/opengl/scene/shadowmap.hpp"
-#include "scene/clustercut.hpp"
-#include "scene/frustum.hpp"
+#include "math/clustercut.hpp"
+#include "math/frustum.hpp"
+#include "platform/opengl/renderer/scenetarget.hpp"
+#include "render/light/clusteredlights.hpp"
+#include "render/light/shadowmap.hpp"
+#include "render/mesh/model.hpp"
 #include "thread/livesettings.hpp"
 
 #include <glm/glm.hpp>
@@ -61,13 +61,12 @@ struct MazeRenderFrame {
 
     // Directional light / shadow
     // One matrix per cascade in use; the last one covers the whole scene.
-    std::array<glm::mat4,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
+    std::array<glm::mat4, sponge::render::ShadowMap::maxCascades>
              lightSpaceMatrices{};
     uint32_t cascadeCount{ 1 };
 
-    static constexpr size_t maxLights = static_cast<size_t>(
-        sponge::platform::opengl::scene::ClusteredLights::maxLights);
+    static constexpr size_t maxLights =
+        static_cast<size_t>(sponge::render::ClusteredLights::maxLights);
 
     // Point lights (one attenuation index shared by all)
     std::array<glm::vec3, maxLights> lightPositions{};
@@ -84,13 +83,12 @@ struct MazeRenderFrame {
     // reflection; the depth prepass writes it into the normal alpha.
     std::vector<float> objectReflectivity;
 
-    std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
-        objectModels;
+    std::vector<std::shared_ptr<sponge::render::Model>> objectModels;
 
     // World-space bounds of each mesh, index-locked with objectModels. Static
     // after load, and shared by both snapshot slots. The point shadow pass
     // culls each cube face with it. Null until the scene loads.
-    std::shared_ptr<const std::vector<std::vector<sponge::scene::AABB>>>
+    std::shared_ptr<const std::vector<std::vector<sponge::math::AABB>>>
         objectMeshWorldBounds;
 
     // Per-mesh camera-frustum visibility, index-locked with objectModels:
@@ -103,22 +101,22 @@ struct MazeRenderFrame {
     // The clusters each visible mesh draws in the camera passes, made once
     // per frame in captureRenderFrame(). The depth prepass and every pass
     // that tests against its depth must draw this same cut.
-    sponge::scene::ClusterCut cameraCut;
+    sponge::math::ClusterCut cameraCut;
 
     // Same shape as objectMeshVisible, but tested against each cascade's
     // frustum (lightSpaceMatrices) instead of the camera's. Only rebuilt when
     // the shadow pass will actually run; stale otherwise since it goes
     // unread.
     std::array<std::vector<std::vector<uint8_t>>,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
+               sponge::render::ShadowMap::maxCascades>
         objectMeshVisibleLight;
 
     // Per cascade: the clusters each mesh draws into that cascade, made from
     // the cascade's texel size only, so a cached cascade stays correct.
     // Shared and never changed after it is made: the update thread makes a
     // new one when the texel size changes. Null draws LOD0.
-    std::array<std::shared_ptr<const sponge::scene::ClusterCut>,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
+    std::array<std::shared_ptr<const sponge::math::ClusterCut>,
+               sponge::render::ShadowMap::maxCascades>
         shadowCuts;
 
     // settings.probeEnabled is false when the scene has no probe; the render

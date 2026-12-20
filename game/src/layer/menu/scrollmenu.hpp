@@ -5,8 +5,8 @@
 #include "event/mouseevent.hpp"
 #include "input/inputsnapshot.hpp"
 #include "layer/layer.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
 #include "ui/confirmgate.hpp"
 #include "ui/keyhints.hpp"
@@ -143,8 +143,7 @@ protected:
 
     void clearHoveredItems();
 
-    const std::shared_ptr<sponge::platform::opengl::scene::BitmapFont>&
-        menuFont() const {
+    const std::shared_ptr<sponge::render::BitmapFont>& menuFont() const {
         return font;
     }
 
@@ -155,11 +154,11 @@ protected:
 private:
     ScrollMenuStyle menuStyle;
 
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    std::shared_ptr<scene::OrthoCamera>                          camera;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad>       quad;
-    std::unique_ptr<ui::MenuLayout>                              layout;
-    ui::MenuScroll                                               scroll;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    std::shared_ptr<scene::OrthoCamera>         camera;
+    std::unique_ptr<sponge::render::Quad>       quad;
+    std::unique_ptr<ui::MenuLayout>             layout;
+    ui::MenuScroll                              scroll;
 
     uint32_t fontSize = 0;
 

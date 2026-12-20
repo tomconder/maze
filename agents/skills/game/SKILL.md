@@ -73,7 +73,7 @@ the `engine-core` and `platform-backends` skills.
   `InputManager::requestRebind()`; the key capture and the settings write both
   happen on the main thread, never in the layer. `AudioMenu`'s volume rows
   are `ui::Slider` (drag, click-to-jump, clicks on the arrows, and
-  keyboard/gamepad step), applied live to `sponge::platform::audio::Audio` and
+  keyboard/gamepad step), applied live to `sponge::audio::Audio` and
   written to `Settings` on every change, but only flushed to disk on
   drag-release or a discrete step, not on every mouse-move frame of a drag.
   The parts of a row are Yoga nodes, built and sized by the functions in
@@ -121,7 +121,7 @@ the `engine-core` and `platform-backends` skills.
   `ENABLE_IMGUI`. `layer/imgui/noopimguilayer.hpp` defines an inert
   `ImGuiLayer` with the same name for release builds, picked by the single
   `#ifdef` in `maze.hpp`, so no other file needs one. Mirrors
-  `GLFWManager`/`NoopManager` in `sponge/src/platform/glfw/imgui/`.
+  `GLFWManager`/`NoopManager` in `sponge/src/imgui/`.
   Never link imgui into release: keep the `imgui::imgui` link and the
   `layer/imgui/*.cpp` glob behind `ENABLE_IMGUI`.
 * `layer/fpslayer.hpp` / `.cpp` - the FPS counter in the upper right corner,
@@ -133,7 +133,7 @@ the `engine-core` and `platform-backends` skills.
   `Scene`: camera, lighting and the object list. Parsed with fkYAML in the
   `MazeLayer` constructor, which `startupCore()` guarantees runs after
   logging and settings are up. It reads the file through
-  `core::assets::read()`, so a scene must be listed under `scenes` in
+  `asset::read()`, so a scene must be listed under `scenes` in
   `assets/manifest.yaml`. The game reads the baked copy, so build after an
   edit.
   A scene object can carry `grid: { x, z, spacing }`: `loadScene()` expands it

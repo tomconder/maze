@@ -3,7 +3,7 @@
 //! asset pack (see [`archive`]).
 //!
 //! This crate owns the layout. `cbindgen` turns it into
-//! `sponge/src/scene/format/assetlayout.generated.hpp`, which the C++ readers
+//! `sponge/src/asset/format/assetlayout.generated.hpp`, which the C++ readers
 //! include, so the converter and the engine cannot disagree.
 //! Every struct is `repr(C)` and little endian. All offsets are absolute from
 //! the start of the file.

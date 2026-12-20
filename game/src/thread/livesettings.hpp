@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/scene/scenetarget.hpp"
+#include "platform/opengl/renderer/scenetarget.hpp"
 #include "scene/light.hpp"
 
 #include <cstdint>
@@ -22,8 +22,8 @@ enum class AntiAliasing : uint8_t {
 // per frame, never field by field.
 struct LiveSettings {
     AntiAliasing antiAliasing = AntiAliasing::Taa;
-    sponge::platform::opengl::scene::ToneMapper toneMapper =
-        sponge::platform::opengl::scene::ToneMapper::Agx;
+    sponge::platform::opengl::renderer::ToneMapper toneMapper =
+        sponge::platform::opengl::renderer::ToneMapper::Agx;
 
     bool  bloomEnabled   = true;
     float bloomThreshold = 0.8F;

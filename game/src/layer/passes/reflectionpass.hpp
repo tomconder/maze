@@ -2,8 +2,8 @@
 
 #include "layer/passes/shadowpass.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/planarreflection.hpp"
-#include "platform/opengl/scene/reflectionprobe.hpp"
+#include "render/light/planarreflection.hpp"
+#include "render/light/reflectionprobe.hpp"
 #include "scene/scenefile.hpp"
 #include "thread/mazerenderframe.hpp"
 
@@ -55,12 +55,11 @@ public:
 private:
     // The scene seen in the planar mirror, and the shader that draws it on
     // the mirror.
-    std::unique_ptr<sponge::platform::opengl::scene::PlanarReflection>
-        planarReflection;
+    std::unique_ptr<sponge::render::PlanarReflection> planarReflection;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader> planarShader;
     // The scene captured once from the scene file's probe position.
-    std::unique_ptr<sponge::platform::opengl::scene::ReflectionProbe> probe;
-    scene::SceneProbe                                                 probeDesc;
-    bool probeCaptured{ false };
+    std::unique_ptr<sponge::render::ReflectionProbe> probe;
+    scene::SceneProbe                                probeDesc;
+    bool                                             probeCaptured{ false };
 };
 }  // namespace game::layer::passes

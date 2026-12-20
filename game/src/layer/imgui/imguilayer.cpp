@@ -16,6 +16,7 @@
 #include "layer/layer.hpp"
 #include "layer/layerstack.hpp"
 #include "logging/log.hpp"
+#include "logging/messagebuffer.hpp"
 #include "maze.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"
 #include "scene/light.hpp"
@@ -313,7 +314,8 @@ void ImGuiLayer::showToneMapControls() {
                              static_cast<int>(names.size()))) {
                 mazeLayer->edit([current](auto& s) {
                     s.toneMapper = static_cast<
-                        sponge::platform::opengl::scene::ToneMapper>(current);
+                        sponge::platform::opengl::renderer::ToneMapper>(
+                        current);
                 });
                 sponge::core::Settings::set("video.toneMapper",
                                             static_cast<uint32_t>(current));
@@ -336,9 +338,9 @@ void ImGuiLayer::showSsaoControls() {
             sponge::core::Settings::save();
         }
 
-        auto lodTint = sponge::platform::opengl::scene::Mesh::getLodTint();
+        auto lodTint = sponge::render::Mesh::getLodTint();
         if (checkboxRow("LOD tint", "##lodtint", lodTint)) {
-            sponge::platform::opengl::scene::Mesh::setLodTint(lodTint);
+            sponge::render::Mesh::setLodTint(lodTint);
         }
 
         auto radius = mazeLayer->settings().ssaoRadius;
@@ -691,13 +693,15 @@ void ImGuiLayer::showLogMessages(const ImGuiTextFilter&          filter,
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4, 1));
 
-    Maze::get().forEachMessage([&](const sponge::logging::LogItem& item) {
-        const auto level = static_cast<spdlog::level::level_enum>(item.level);
-        if (shouldShowLogMessage(item.message, item.loggerName, level, filter,
-                                 activeLogLevel, activeCategory)) {
-            renderLogMessage(item.message, level);
-        }
-    });
+    sponge::logging::MessageBuffer::get().forEach(
+        [&](const sponge::logging::LogItem& item) {
+            const auto level =
+                static_cast<spdlog::level::level_enum>(item.level);
+            if (shouldShowLogMessage(item.message, item.loggerName, level,
+                                     filter, activeLogLevel, activeCategory)) {
+                renderLogMessage(item.message, level);
+            }
+        });
 
     ImGui::PopStyleVar();
 

@@ -1,10 +1,10 @@
 #pragma once
 
+#include "math/clustercut.hpp"
 #include "platform/opengl/debug/gputimer.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/pointshadowmap.hpp"
-#include "platform/opengl/scene/shadowmap.hpp"
-#include "scene/clustercut.hpp"
+#include "render/light/pointshadowmap.hpp"
+#include "render/light/shadowmap.hpp"
 #include "thread/mazerenderframe.hpp"
 
 #include <glm/glm.hpp>
@@ -82,25 +82,22 @@ private:
     void cullFace(const thread::MazeRenderFrame& frame,
                   const glm::mat4&               viewProj);
 
-    std::unique_ptr<sponge::platform::opengl::scene::ShadowMap>      map;
-    std::unique_ptr<sponge::platform::opengl::scene::PointShadowMap> pointMap =
-        std::make_unique<sponge::platform::opengl::scene::PointShadowMap>();
+    std::unique_ptr<sponge::render::ShadowMap>      map;
+    std::unique_ptr<sponge::render::PointShadowMap> pointMap =
+        std::make_unique<sponge::render::PointShadowMap>();
 
-    sponge::platform::opengl::scene::ShadowMap::Matrices cachedMatrices{};
-    std::array<bool, sponge::platform::opengl::scene::ShadowMap::maxCascades>
-        cached{};
+    sponge::render::ShadowMap::Matrices                      cachedMatrices{};
+    std::array<bool, sponge::render::ShadowMap::maxCascades> cached{};
     // The cut each cached cascade was drawn with. It also depends on the map
     // resolution, which the matrix does not show. Held as shared_ptr so a
     // freed cut's address cannot be reused by a new one.
-    std::array<std::shared_ptr<const sponge::scene::ClusterCut>,
-               sponge::platform::opengl::scene::ShadowMap::maxCascades>
+    std::array<std::shared_ptr<const sponge::math::ClusterCut>,
+               sponge::render::ShadowMap::maxCascades>
         cachedCuts;
 
-    std::array<glm::vec3,
-               sponge::platform::opengl::scene::PointShadowMap::maxLights>
+    std::array<glm::vec3, sponge::render::PointShadowMap::maxLights>
         cachedPositions{};
-    std::array<bool, sponge::platform::opengl::scene::PointShadowMap::maxLights>
-          pointCached{};
+    std::array<bool, sponge::render::PointShadowMap::maxLights> pointCached{};
     float cachedRange = 0.F;
 
     // Scratch for cullFace(), kept to avoid an allocation per face. An empty

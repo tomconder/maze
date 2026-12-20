@@ -17,8 +17,9 @@ Return macOS support. macOS stops at OpenGL 4.1, and the renderer needs 4.5
 ## Current state
 
 * GL is contained. `game/src` and engine core make no raw GL calls. All GL is
-  in `sponge/src/platform/opengl` (about 4,000 lines in the `.cpp` files).
-* Game code includes `platform/opengl/...` types directly (`quad.hpp`,
+  in `sponge/src/platform/opengl` and `sponge/src/render` (about 4,000 lines in
+  the `.cpp` files).
+* Game code includes `platform/opengl/...` and `render/...` types directly (`quad.hpp`,
   `bitmapfont.hpp`, `shader.hpp`, `rendererapi.hpp`, and others).
 * Slang sources already use `[[vk::binding(n)]]`. No geometry shaders,
   atomics, wave operations or clip distances are used. Storage use is one
@@ -152,7 +153,7 @@ and the MoltenVK version. This phase needs a Mac.
 * EVSM precision and TAA behavior can change between drivers. Compare against
   golden captures on every target.
 * Swapchain recreation (resize, fullscreen, vsync) moves into the render
-  thread and replaces the current pending flag pattern.
+  thread and replaces the current `RequestQueue` posts.
 
 ## Open decisions
 

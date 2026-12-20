@@ -1,6 +1,6 @@
 #include "scene/scenefile.hpp"
 
-#include "core/assetfiles.hpp"
+#include "asset/assetfiles.hpp"
 #include "logging/log.hpp"
 
 #include <fkYAML/node.hpp>
@@ -235,7 +235,7 @@ Scene loadScene(const std::string& path) {
     Scene scene;
 
     std::string error;
-    const auto  bytes = sponge::core::assets::read(path, error);
+    const auto  bytes = sponge::asset::read(path, error);
     if (!error.empty()) {
         SPONGE_ERROR("Unable to open scene file: {}", error);
         return scene;

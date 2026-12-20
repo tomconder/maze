@@ -2,7 +2,7 @@
 
 #include "debug/profiler.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/scene/mesh.hpp"
+#include "render/mesh/mesh.hpp"
 
 #include <glm/glm.hpp>
 
@@ -11,10 +11,10 @@
 
 namespace game::layer::passes {
 using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::scene::AlphaPass;
-using sponge::platform::opengl::scene::Cube;
-using sponge::platform::opengl::scene::DepthPrepass;
-using sponge::platform::opengl::scene::OcclusionCuller;
+using sponge::render::AlphaPass;
+using sponge::render::Cube;
+using sponge::render::DepthPrepass;
+using sponge::render::OcclusionCuller;
 using thread::AntiAliasing;
 
 Prepass::Prepass(const uint32_t width, const uint32_t height,
@@ -139,8 +139,8 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
 }
 
 void Prepass::queryOcclusion(
-    const thread::MazeRenderFrame&          frame,
-    const std::vector<sponge::scene::AABB>& bounds) const {
+    const thread::MazeRenderFrame&         frame,
+    const std::vector<sponge::math::AABB>& bounds) const {
     SPONGE_PROFILE_SECTION("renderOcclusionQueries");
     // Test every object's AABB against the depth prepass just rasterized.
     // The query writes no depth, so it can't perturb the buffer the opaque

@@ -45,8 +45,8 @@ using sponge::event::MouseScrolledEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::platform::glfw::core::Application;
 using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::scene::FontCreateInfo;
-using sponge::platform::opengl::scene::Quad;
+using sponge::render::FontCreateInfo;
+using sponge::render::Quad;
 
 ScrollMenu::ScrollMenu(ScrollMenuStyle style) :
     Layer(style.name),

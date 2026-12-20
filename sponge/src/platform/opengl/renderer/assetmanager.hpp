@@ -2,8 +2,8 @@
 
 #include "platform/opengl/renderer/shader.hpp"
 #include "platform/opengl/renderer/texture.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/model.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/mesh/model.hpp"
 
 #include <cassert>
 #include <memory>
@@ -44,8 +44,8 @@ private:
 
 class AssetManager {
 public:
-    static std::shared_ptr<scene::BitmapFont>
-        createFont(const scene::FontCreateInfo& createInfo) {
+    static std::shared_ptr<render::BitmapFont>
+        createFont(const render::FontCreateInfo& createInfo) {
         return fontHandler.load(createInfo);
     }
     static auto& getFonts() {
@@ -54,8 +54,8 @@ public:
 
     // Registers a Model built via Model(ModelData&&) (background-parsed), so it
     // shows up in getModels() (the ImGui debug table).
-    static void registerModel(const std::string&            name,
-                              std::shared_ptr<scene::Model> model) {
+    static void registerModel(const std::string&             name,
+                              std::shared_ptr<render::Model> model) {
         modelHandler.insert(name, std::move(model));
     }
 
@@ -84,9 +84,9 @@ private:
 
     inline static AssetHandler<Shader, ShaderCreateInfo>   shaderHandler;
     inline static AssetHandler<Texture, TextureCreateInfo> textureHandler;
-    inline static AssetHandler<scene::BitmapFont, scene::FontCreateInfo>
+    inline static AssetHandler<render::BitmapFont, render::FontCreateInfo>
         fontHandler;
-    inline static AssetHandler<scene::Model, scene::ModelCreateInfo>
+    inline static AssetHandler<render::Model, render::ModelCreateInfo>
         modelHandler;
 };
 }  // namespace sponge::platform::opengl::renderer

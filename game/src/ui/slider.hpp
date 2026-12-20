@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 #include "ui/layouttypes.hpp"
 #include "ui/rowlayout.hpp"
 
@@ -17,10 +17,10 @@
 namespace game::ui {
 
 struct SliderCreateInfo {
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    uint32_t                                                     fontSize;
-    glm::vec3                                                    textColor;
-    glm::vec3 arrowDisabledColor;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    uint32_t                                    fontSize;
+    glm::vec3                                   textColor;
+    glm::vec3                                   arrowDisabledColor;
 };
 
 // A 0..1 value on a horizontal track, drawn as "label < ==track== > 100%",
@@ -79,16 +79,16 @@ private:
         return static_cast<float>(fontSize) / referenceFontSize;
     }
 
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    uint32_t                                                     fontSize;
-    glm::vec3                                                    textColor;
-    glm::vec3 arrowDisabledColor;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    uint32_t                                    fontSize;
+    glm::vec3                                   textColor;
+    glm::vec3                                   arrowDisabledColor;
 
     float       value    = 1.F;
     bool        disabled = false;
     std::string valueText;
 
-    std::unique_ptr<sponge::platform::opengl::scene::Quad> quad;
+    std::unique_ptr<sponge::render::Quad> quad;
 
     YGNodeRef rowNode = nullptr;
 };

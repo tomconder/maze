@@ -2,8 +2,8 @@
 
 #include "debug/profiler.hpp"
 #include "layer/passes/gpupass.hpp"
-#include "platform/opengl/scene/mesh.hpp"
-#include "scene/frustum.hpp"
+#include "math/frustum.hpp"
+#include "render/mesh/mesh.hpp"
 #include "scene/light.hpp"
 
 #include <algorithm>
@@ -12,9 +12,9 @@
 namespace game::layer::passes {
 using sponge::platform::opengl::debug::GpuTimer;
 using sponge::platform::opengl::renderer::Shader;
-using sponge::platform::opengl::scene::AlphaPass;
-using sponge::platform::opengl::scene::PointShadowMap;
-using sponge::platform::opengl::scene::ShadowMap;
+using sponge::render::AlphaPass;
+using sponge::render::PointShadowMap;
+using sponge::render::ShadowMap;
 
 Shadowpass::Shadowpass(const uint32_t resolution) :
     map(std::make_unique<ShadowMap>(resolution)) {}
@@ -118,9 +118,9 @@ void Shadowpass::drawCascade(const thread::MazeRenderFrame& frame,
             frame.objectModels[i]->render(
                 shader, frame.objectMeshVisibleLight[cascade][i], pass,
                 cut != nullptr ? std::span(cut->meshes[i]) :
-                                 std::span<const sponge::scene::MeshCut>{},
+                                 std::span<const sponge::math::MeshCut>{},
                 cut != nullptr ? std::span(cut->ranges) :
-                                 std::span<const sponge::scene::IndexRange>{});
+                                 std::span<const sponge::math::IndexRange>{});
         }
         shader->unbind();
     };
@@ -139,7 +139,7 @@ void Shadowpass::cullFace(const thread::MazeRenderFrame& frame,
     faceMeshVisible.resize(count);
     faceObjectVisible.resize(count);
 
-    const sponge::scene::Frustum frustum(viewProj);
+    const sponge::math::Frustum frustum(viewProj);
     for (size_t i = 0; i < count; i++) {
         const auto& boxes = (*frame.objectMeshWorldBounds)[i];
         auto&       mask  = faceMeshVisible[i];

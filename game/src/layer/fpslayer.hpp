@@ -1,8 +1,8 @@
 #pragma once
 
 #include "layer/layer.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
 
 #include <array>
@@ -33,9 +33,9 @@ private:
     double                          sum     = 0.;
     bool                            visible = false;
 
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    std::shared_ptr<game::scene::OrthoCamera>                    orthoCamera;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad>       quad;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    std::shared_ptr<game::scene::OrthoCamera>   orthoCamera;
+    std::unique_ptr<sponge::render::Quad>       quad;
 
     void sample(double elapsedTime);
 

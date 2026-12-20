@@ -36,8 +36,8 @@ using sponge::event::MouseButtonPressedEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::input::GameAction;
 using sponge::platform::glfw::core::Application;
-using sponge::platform::opengl::scene::Quad;
-using sponge::platform::opengl::scene::Sprite;
+using sponge::render::Quad;
+using sponge::render::Sprite;
 
 SplashScreenLayer::SplashScreenLayer() : Layer("splash-screen") {}
 

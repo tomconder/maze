@@ -1,6 +1,6 @@
 #pragma once
 
-#include "scene/format/font.hpp"
+#include "asset/format/font.hpp"
 #include "ui/layouttypes.hpp"
 
 #include <cstdint>
@@ -27,8 +27,8 @@ public:
     ui::TextMeasure measure();
 
 private:
-    sponge::scene::font::Font                     font;
-    std::vector<sponge::scene::font::ShapedGlyph> shaped;
+    sponge::asset::font::Font                     font;
+    std::vector<sponge::asset::font::ShapedGlyph> shaped;
 };
 
 }  // namespace game::capture

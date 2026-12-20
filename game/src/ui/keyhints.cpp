@@ -5,9 +5,9 @@
 #include "platform/glfw/core/application.hpp"
 #include "platform/glfw/core/inputmanager.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/sprite.hpp"
-#include "platform/opengl/scene/spriteatlas.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/sprite.hpp"
+#include "render/draw/spriteatlas.hpp"
 #include "ui/menufontsize.hpp"
 
 #include <glm/glm.hpp>
@@ -61,15 +61,12 @@ bool isLeft(const game::ui::KeyHint& hint) {
 }  // namespace
 
 namespace game::ui {
-using sponge::platform::opengl::scene::BitmapFont;
+using sponge::render::BitmapFont;
 
-const sponge::platform::opengl::scene::Sprite&
-    promptSprite(const std::string_view name) {
+const sponge::render::Sprite& promptSprite(const std::string_view name) {
     // The baked UI sprite sheet: the input prompt icons. Built on first use,
     // which needs a current GL context.
-    static const sponge::platform::opengl::scene::SpriteAtlas atlas{
-        "ui", "textures/ui.ktx2"
-    };
+    static const sponge::render::SpriteAtlas atlas{ "ui", "textures/ui.ktx2" };
     return atlas.sprite(name);
 }
 

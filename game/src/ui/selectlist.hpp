@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 
 #include <yoga/Yoga.h>
 
@@ -18,10 +18,10 @@
 namespace game::ui {
 
 struct SelectListCreateInfo {
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    uint32_t                                                     fontSize;
-    glm::vec3                                                    textColor;
-    glm::vec3 arrowDisabledColor;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    uint32_t                                    fontSize;
+    glm::vec3                                   textColor;
+    glm::vec3                                   arrowDisabledColor;
     // fixed-width digits for the selected value; see font::shape()
     bool tabularFigures = false;
 };
@@ -67,12 +67,12 @@ public:
     bool isInsideRight(float mouseX) const;
 
 private:
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    uint32_t                                                     fontSize;
-    glm::vec3                                                    textColor;
-    glm::vec3 arrowDisabledColor;
-    bool      tabularFigures;
-    bool      disabled = false;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    uint32_t                                    fontSize;
+    glm::vec3                                   textColor;
+    glm::vec3                                   arrowDisabledColor;
+    bool                                        tabularFigures;
+    bool                                        disabled = false;
 
     std::vector<std::string> items;
     size_t                   selectedIndex = 0;
@@ -81,7 +81,7 @@ private:
 
     std::optional<size_t> appliedIndex;
 
-    std::unique_ptr<sponge::platform::opengl::scene::Quad> quad;
+    std::unique_ptr<sponge::render::Quad> quad;
 
     void renderDots(float y) const;
 };

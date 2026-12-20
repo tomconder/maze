@@ -7,9 +7,9 @@
 #include <memory>
 #include <string_view>
 
+#include "audio/audio.hpp"
 #include "core/settings.hpp"
 #include "input/gameaction.hpp"
-#include "platform/audio/audio.hpp"
 #include "ui/keyhints.hpp"
 #include "ui/slider.hpp"
 
@@ -30,9 +30,9 @@ constexpr std::array<const char*, rowCount> volumeKeys = {
 };
 
 constexpr std::array<void (*)(float), rowCount> volumeSetters = {
-    sponge::platform::audio::Audio::setMasterVolume,
-    sponge::platform::audio::Audio::setSfxVolume,
-    sponge::platform::audio::Audio::setMusicVolume,
+    sponge::audio::Audio::setMasterVolume,
+    sponge::audio::Audio::setSfxVolume,
+    sponge::audio::Audio::setMusicVolume,
 };
 
 game::layer::menu::ScrollMenuStyle audioStyle() {
