@@ -1,5 +1,6 @@
 #include "gpu/scenetarget.hpp"
 #include "gpu/commands.hpp"
+#include "gpu/pass.hpp"
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/gl.hpp"
@@ -45,11 +46,11 @@ void SceneTarget::destroyFramebuffer() {
 }
 
 void SceneTarget::begin() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    beginPass({ .target = { fbo } });
 }
 
 void SceneTarget::end() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    endPass();
 }
 
 TextureHandle SceneTarget::copyColor() const {

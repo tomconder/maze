@@ -69,9 +69,8 @@ private:
     std::shared_ptr<gpu::Shader> irradianceShader;
     std::shared_ptr<gpu::Shader> skyShader;
     // Null when there is no usable environment image.
-    std::shared_ptr<gpu::Texture>  environment;
-    ScreenQuad                     quad;
-    mutable std::array<int32_t, 4> savedViewport{};
+    std::shared_ptr<gpu::Texture> environment;
+    ScreenQuad                    quad;
 };
 
 }  // namespace sponge::render

@@ -3,6 +3,7 @@
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 #include <glm/glm.hpp>
@@ -101,11 +102,11 @@ void TAA::destroyFramebuffers() {
 }
 
 void TAA::begin() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+    gpu::beginPass({ .target = { sceneFbo } });
 }
 
 void TAA::end() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gpu::endPass();
 }
 
 void TAA::apply(const gpu::TextureHandle depthTexId,
@@ -120,7 +121,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     historyIndex             = 1U - historyIndex;
 
     // Pass 1: resolve current + reprojected history into the write slot.
-    glBindFramebuffer(GL_FRAMEBUFFER, historyFbos[historyIndex]);
+    gpu::beginPass({ .target = { historyFbos[historyIndex] } });
 
     resolveShader->bind();
     resolveShader->setFloat2("rcpFrame",
@@ -140,7 +141,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
 
     // Pass 2: present the resolved history. A blit would skip the dither the
     // rest of the pipeline applies when writing an 8-bit target.
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gpu::endPass();
 
     presentShader->bind();
     // Unit 1: the present pass shares historyTex with the resolve pass.

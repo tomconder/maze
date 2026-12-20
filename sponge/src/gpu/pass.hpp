@@ -1,0 +1,31 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+
+namespace sponge::gpu {
+
+// A framebuffer as the passes see it. Id 0 is the default framebuffer.
+struct FramebufferHandle {
+    uint32_t id = 0;
+};
+
+struct PassInfo {
+    FramebufferHandle target;
+    // The viewport for the pass. Zero leaves it as it is.
+    uint32_t width  = 0;
+    uint32_t height = 0;
+    // Clear values for the whole target, set before the pass draws. The clear
+    // ignores the colour and depth write masks.
+    std::optional<std::array<float, 4>> clearColor;
+    std::optional<float>                clearDepth;
+};
+
+// Binds the target, sets the viewport if the pass has one and clears. Passes
+// nest. endPass() ends the latest one: it binds the default framebuffer and
+// puts back the viewport it replaced.
+void beginPass(const PassInfo& info);
+void endPass();
+
+}  // namespace sponge::gpu

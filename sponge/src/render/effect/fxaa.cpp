@@ -3,6 +3,7 @@
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 #include <glm/glm.hpp>
@@ -47,11 +48,11 @@ void FXAA::destroyFramebuffer() {
 }
 
 void FXAA::begin() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    gpu::beginPass({ .target = { fbo } });
 }
 
 void FXAA::end() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gpu::endPass();
 }
 
 void FXAA::apply() const {

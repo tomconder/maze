@@ -62,7 +62,6 @@ private:
     uint32_t depthRbo  = 0;
     uint32_t fbo       = 0;
 
-    mutable std::array<int, 4> savedViewport{};
-    mutable bool               savedBlend = false;
+    mutable bool savedBlend = false;
 };
 }  // namespace sponge::render
