@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gpu/pipelinestate.hpp"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -25,9 +27,14 @@ struct PassInfo {
     // ignores the colour and depth write masks.
     std::optional<std::array<float, 4>> clearColor;
     std::optional<float>                clearDepth;
+    // The state the pass draws with, every field set. Left out, the pass
+    // draws with the state it finds. endPass() puts back the state that
+    // beginPass() replaced.
+    std::optional<PipelineState> state;
 };
 
-// Binds the target, sets the viewport if the pass has one and clears. Passes
+// Binds the target, sets the viewport and the state if the pass has them, and
+// clears. Passes
 // nest. endPass() ends the latest one: it binds the default framebuffer and
 // puts back the viewport it replaced.
 void beginPass(const PassInfo& info);

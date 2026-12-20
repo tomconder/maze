@@ -61,7 +61,5 @@ private:
     uint32_t cubeArray = 0;
     uint32_t depthRbo  = 0;
     uint32_t fbo       = 0;
-
-    mutable bool savedBlend = false;
 };
 }  // namespace sponge::render

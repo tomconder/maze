@@ -39,7 +39,9 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   `gpu/commands.hpp` has the free functions game code calls between passes
   (`setDepth`, `setAlphaBlend`, `clearColor`, `bindTexture`, `setScissor`,
   `flush`, `pushGroup`). `gpu/pass.hpp` has `beginPass` and `endPass` for render
-  targets. A texture crosses to game code as a
+  targets. `PassInfo::state` is the full `PipelineState` a pass draws with; a
+  pass that needs a state other than the default sets it there, and `endPass`
+  puts back the one it replaced. A texture crosses to game code as a
   `gpu::TextureHandle` (`gpu/texturehandle.hpp`), never a raw `uint32_t`.
 * `render/` - render features built on the primitives, in namespace
   `sponge::render`. They call GL directly.

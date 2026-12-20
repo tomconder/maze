@@ -108,8 +108,6 @@ private:
     uint32_t                          depthRbo = 0;
     gpu::RenderTarget                 blurTarget;
 
-    mutable bool savedBlend = false;
-
     uint32_t shadowHeight;
     uint32_t shadowWidth;
 
