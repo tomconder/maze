@@ -1,11 +1,11 @@
 #include "layer/menu/buttonmenu.hpp"
 
+#include "app/application.hpp"
 #include "gpu/assetmanager.hpp"
 #include "input/gameaction.hpp"
 #include "input/inputcontext.hpp"
 #include "input/mousecode.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/draw/drawlist.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menuselection.hpp"
@@ -22,13 +22,13 @@ constexpr glm::vec3        textColor = { 1.F, 1.F, 1.F };
 }  // namespace
 
 namespace game::layer::menu {
+using sponge::app::Application;
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
 using sponge::event::MouseMovedEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::gpu::AssetManager;
-using sponge::platform::glfw::core::Application;
 using sponge::render::FontCreateInfo;
 using sponge::render::Quad;
 

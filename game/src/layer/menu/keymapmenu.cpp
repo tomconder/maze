@@ -5,10 +5,10 @@
 #include <string>
 #include <string_view>
 
+#include "app/application.hpp"
 #include "input/gameaction.hpp"
 #include "input/inputmanager.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "ui/keyhints.hpp"
 #include "ui/rowlayout.hpp"
 #include "ui/rowparts.hpp"
@@ -36,7 +36,7 @@ game::layer::menu::ScrollMenuStyle keyMapStyle() {
 }
 
 sponge::input::InputManager& inputManager() {
-    return sponge::platform::glfw::core::Application::get().getInputManager();
+    return sponge::app::Application::get().getInputManager();
 }
 }  // namespace
 

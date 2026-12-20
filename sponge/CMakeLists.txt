@@ -29,6 +29,7 @@ file(
         GLOB SOURCE_FILES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
+        src/app/*.cpp
         src/asset/*.cpp
         src/asset/format/*.cpp
         src/audio/*.cpp

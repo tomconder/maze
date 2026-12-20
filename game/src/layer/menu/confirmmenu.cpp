@@ -1,8 +1,8 @@
 #include "layer/menu/confirmmenu.hpp"
 
+#include "app/application.hpp"
 #include "gpu/assetmanager.hpp"
 #include "input/inputcontext.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
@@ -24,6 +24,7 @@ std::shared_ptr<game::scene::OrthoCamera>   orthoCamera;
 }  // namespace
 
 namespace game::layer::menu {
+using sponge::app::Application;
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
@@ -31,7 +32,6 @@ using sponge::event::MouseMovedEvent;
 using sponge::event::MouseScrolledEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::gpu::AssetManager;
-using sponge::platform::glfw::core::Application;
 using sponge::render::FontCreateInfo;
 using sponge::render::Quad;
 

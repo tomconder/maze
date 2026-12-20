@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace sponge::platform::glfw::core {
+namespace sponge::app {
 struct ApplicationSpecification {
     std::string_view          name   = "Sponge";
     uint32_t                  width  = 1600;
@@ -118,7 +118,7 @@ public:
         return *instance;
     }
 
-    std::shared_ptr<Window> getWindow() const {
+    std::shared_ptr<platform::glfw::core::Window> getWindow() const {
         return window;
     }
 
@@ -173,7 +173,7 @@ private:
     std::unique_ptr<gpu::Context>     graphics;
     std::unique_ptr<gpu::RendererAPI> renderer;
 
-    std::shared_ptr<Window> window;
+    std::shared_ptr<platform::glfw::core::Window> window;
 
     sponge::core::DisplayMode displayMode = sponge::core::DisplayMode::Windowed;
     // The mode the OS window is in; only the main loop writes it.
@@ -227,4 +227,4 @@ private:
 // implemented by the client
 std::unique_ptr<Application> createApplication(int argc, char** argv);
 
-}  // namespace sponge::platform::glfw::core
+}  // namespace sponge::app

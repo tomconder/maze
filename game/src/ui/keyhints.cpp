@@ -1,10 +1,10 @@
 #include "ui/keyhints.hpp"
 
+#include "app/application.hpp"
 #include "gpu/shader.hpp"
 #include "input/activedevice.hpp"
 #include "input/inputmanager.hpp"
 #include "input/inputsnapshot.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/sprite.hpp"
 #include "render/draw/spriteatlas.hpp"
@@ -84,7 +84,7 @@ float keyHintGap(const float windowWidth) {
 }
 
 bool usingGamepad() {
-    return sponge::platform::glfw::core::Application::get()
+    return sponge::app::Application::get()
                .getInputManager()
                .getSnapshot()
                .activeDevice == sponge::input::ActiveDevice::Gamepad;
