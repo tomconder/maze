@@ -35,7 +35,9 @@ public:
     SceneTarget(const SceneTarget&)            = delete;
     SceneTarget& operator=(const SceneTarget&) = delete;
 
-    void begin() const;
+    // Draws into the target with the given state. end() puts back the state
+    // that begin() replaced.
+    void begin(const PipelineState& state) const;
     void end() const;
 
     // Linear HDR scene colour. Valid after end().

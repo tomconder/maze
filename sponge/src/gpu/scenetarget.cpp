@@ -41,8 +41,8 @@ void SceneTarget::createTarget() {
                             .depth  = true });
 }
 
-void SceneTarget::begin() const {
-    beginPass({ .target = target.framebuffer() });
+void SceneTarget::begin(const PipelineState& state) const {
+    beginPass({ .target = target.framebuffer(), .state = state });
 }
 
 void SceneTarget::end() const {
