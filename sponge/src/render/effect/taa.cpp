@@ -1,6 +1,7 @@
 #include "render/effect/taa.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 
@@ -112,7 +113,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
                 const glm::mat4& invViewProj, const glm::mat4& prevViewProj) {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
-    glDisable(GL_DEPTH_TEST);
+    gpu::setDepthTest(false);
 
     const uint32_t readIndex = historyIndex;
     historyIndex             = 1U - historyIndex;
@@ -148,7 +149,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
 
     historyValid = true;
 
-    glEnable(GL_DEPTH_TEST);
+    gpu::setDepthTest(true);
 }
 
 void TAA::resize(const uint32_t newWidth, const uint32_t newHeight) {

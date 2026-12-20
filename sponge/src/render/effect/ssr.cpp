@@ -1,6 +1,7 @@
 #include "render/effect/ssr.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 
 namespace sponge::render {
@@ -22,11 +23,11 @@ void Ssr::apply(const gpu::TextureHandle colorTexId,
     // The shader samples the scene depth, so the depth test would only reject
     // the full-screen quad. Blending stays on: the output alpha is the
     // reflection weight.
-    glDisable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND);
+    gpu::setDepthTest(false);
+    gpu::setBlend(true);
     // The output alpha is the reflection weight, so this pass must not depend
     // on whatever blend function an earlier pass left set.
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gpu::setBlendMode(gpu::BlendMode::AlphaOver);
 
     shader->bind();
     shader->setMat4("projection", projection);
@@ -37,7 +38,7 @@ void Ssr::apply(const gpu::TextureHandle colorTexId,
     quad.draw();
     shader->unbind();
 
-    glEnable(GL_DEPTH_TEST);
+    gpu::setDepthTest(true);
 }
 
 }  // namespace sponge::render

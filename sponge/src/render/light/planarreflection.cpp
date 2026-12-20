@@ -1,5 +1,6 @@
 #include "render/light/planarreflection.hpp"
 
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 
@@ -40,13 +41,13 @@ void PlanarReflection::begin() const {
     glGetIntegerv(GL_VIEWPORT, savedViewport.data());
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
-    glDepthMask(GL_TRUE);
+    gpu::setDepthWrite(true);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glFrontFace(GL_CW);
+    gpu::setFrontFace(gpu::FrontFace::Clockwise);
 }
 
 void PlanarReflection::end() const {
-    glFrontFace(GL_CCW);
+    gpu::setFrontFace(gpu::FrontFace::CounterClockwise);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(savedViewport[0], savedViewport[1], savedViewport[2],
                savedViewport[3]);

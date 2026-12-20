@@ -1,6 +1,7 @@
 #include "render/effect/fxaa.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "logging/log.hpp"
 
@@ -56,7 +57,7 @@ void FXAA::end() const {
 void FXAA::apply() const {
     // Depth testing would discard full-screen quad fragments behind anything
     // left in the depth buffer from the scene pass — disable for this blit.
-    glDisable(GL_DEPTH_TEST);
+    gpu::setDepthTest(false);
 
     shader->bind();
     shader->setFloat2("rcpFrame", glm::vec2(1.0f / static_cast<float>(width),
@@ -68,7 +69,7 @@ void FXAA::apply() const {
 
     shader->unbind();
 
-    glEnable(GL_DEPTH_TEST);
+    gpu::setDepthTest(true);
 }
 
 void FXAA::resize(const uint32_t newWidth, const uint32_t newHeight) {

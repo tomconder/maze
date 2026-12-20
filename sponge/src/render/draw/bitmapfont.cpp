@@ -3,6 +3,7 @@
 #include "asset/assetfiles.hpp"
 #include "asset/format/font.hpp"
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
 #include "gpu/texture.hpp"
 #include "logging/log.hpp"
@@ -134,7 +135,7 @@ void BitmapFont::beginPass(const uint32_t size) {
     vao->bind();
     shader->bind();
     texture->bind(0);
-    glBlendFunc(GL_SRC1_COLOR, GL_ONE_MINUS_SRC1_COLOR);
+    gpu::setBlendMode(gpu::BlendMode::DualSourceText);
 }
 
 void BitmapFont::render(const std::string_view text, const glm::vec2& position,
@@ -217,7 +218,7 @@ void BitmapFont::render(const std::string_view text, const glm::vec2& position,
 
 void BitmapFont::endPass() {
     passTargetSize = 0;
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gpu::setBlendMode(gpu::BlendMode::AlphaOver);
     shader->unbind();
     vao->unbind();
 }

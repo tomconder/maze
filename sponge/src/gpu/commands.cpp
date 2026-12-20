@@ -46,6 +46,52 @@ void setDepth(const DepthFunc func, const bool write) {
     glDepthMask(write ? GL_TRUE : GL_FALSE);
 }
 
+void setDepthFunc(const DepthFunc func) {
+    glDepthFunc(func == DepthFunc::Less ? GL_LESS : GL_LEQUAL);
+}
+
+void setDepthTest(const bool enabled) {
+    setEnabled(GL_DEPTH_TEST, enabled);
+}
+
+void setDepthWrite(const bool enabled) {
+    glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+}
+
+void setBlend(const bool enabled) {
+    setEnabled(GL_BLEND, enabled);
+}
+
+void setBlendMode(const BlendMode mode) {
+    if (mode == BlendMode::DualSourceText) {
+        glBlendFunc(GL_SRC1_COLOR, GL_ONE_MINUS_SRC1_COLOR);
+    } else {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
+}
+
+void setCullFace(const bool enabled) {
+    setEnabled(GL_CULL_FACE, enabled);
+}
+
+void setFrontFace(const FrontFace frontFace) {
+    glFrontFace(frontFace == FrontFace::Clockwise ? GL_CW : GL_CCW);
+}
+
+void setColorMask(const bool enabled) {
+    const auto value = enabled ? GL_TRUE : GL_FALSE;
+    glColorMask(value, value, value, value);
+}
+
+void enablePolygonOffset(const float factor, const float units) {
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(factor, units);
+}
+
+void disablePolygonOffset() {
+    glDisable(GL_POLYGON_OFFSET_FILL);
+}
+
 void setAlphaBlend(const bool enabled) {
     if (enabled) {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

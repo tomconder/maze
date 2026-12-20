@@ -4,6 +4,7 @@
 #include "asset/format/assetformat.hpp"
 #include "debug/profiler.hpp"
 #include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/debug/gpuprofiler.hpp"
 #include "logging/log.hpp"
 
@@ -24,11 +25,7 @@ void setCulling(bool& current, const bool wanted) {
     if (current == wanted) {
         return;
     }
-    if (wanted) {
-        glEnable(GL_CULL_FACE);
-    } else {
-        glDisable(GL_CULL_FACE);
-    }
+    sponge::gpu::setCullFace(wanted);
     current = wanted;
 }
 
