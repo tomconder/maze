@@ -43,7 +43,8 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
 * `render/` - render features built on the primitives, in namespace
   `sponge::render`. They call GL directly.
   * `render/draw/` - `Quad`, `Sprite`, `SpriteAtlas`, `BitmapFont`, `Cube`,
-    `ScreenQuad`.
+    `ScreenQuad`, and `DrawList`. `Quad`, `Sprite` and `BitmapFont` draw only
+    through a `DrawList`; their render calls are private.
   * `render/mesh/` - `Mesh`, `Model`.
   * `render/light/` - `ClusteredLights`, `ShadowMap`, `PointShadowMap`,
     `ReflectionProbe`, `PlanarReflection`.

@@ -39,9 +39,12 @@ void PlanarReflection::destroy() {
 }
 
 void PlanarReflection::begin() const {
-    gpu::beginPass({ .target = { fbo }, .width = width, .height = height });
+    gpu::beginPass({ .target     = { fbo },
+                     .width      = width,
+                     .height     = height,
+                     .clearColor = gpu::defaultClearColor,
+                     .clearDepth = 1.F });
     gpu::setDepthWrite(true);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     gpu::setFrontFace(gpu::FrontFace::Clockwise);
 }
 

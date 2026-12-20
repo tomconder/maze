@@ -11,6 +11,11 @@ struct FramebufferHandle {
     uint32_t id = 0;
 };
 
+// The clear colour of the window, and of passes that show it where nothing is
+// drawn.
+inline constexpr std::array<float, 4> defaultClearColor{ 0.36F, 0.36F, 0.36F,
+                                                         1.0F };
+
 struct PassInfo {
     FramebufferHandle target;
     // The viewport for the pass. Zero leaves it as it is.

@@ -54,7 +54,7 @@ void DepthPrepass::destroyFramebuffer() {
 }
 
 void DepthPrepass::begin(const bool writeVelocity) const {
-    gpu::beginPass({ .target = { fbo } });
+    gpu::beginPass({ .target = { fbo }, .clearDepth = 1.F });
     // Indexed mask: attachment 0 (velocity) follows writeVelocity, attachment
     // 1 (normal) is always live — SSAO and SSR both read it every frame
     // regardless of AA mode.
@@ -62,7 +62,6 @@ void DepthPrepass::begin(const bool writeVelocity) const {
     gpu::setAttachmentColorMask(1, true, true, true, true);
     gpu::setDepthWrite(true);
     gpu::setDepthFunc(gpu::DepthFunc::Less);
-    glClear(GL_DEPTH_BUFFER_BIT);
 
     // Blending is enabled globally (RendererAPI) and never turned off, so the
     // restore in end() is unconditional. Without this, the shader's writes

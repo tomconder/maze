@@ -8,6 +8,7 @@
 #include "gpu/context.hpp"
 #include "gpu/debug/diagnostics.hpp"
 #include "gpu/debug/gpuprofiler.hpp"
+#include "gpu/pass.hpp"
 #include "gpu/rendererapi.hpp"
 #include "logging/log.hpp"
 #include "logging/messagesink.hpp"
@@ -206,7 +207,8 @@ bool Application::start() {
 
     renderer = std::make_unique<gpu::RendererAPI>();
     renderer->init();
-    renderer->setClearColor(glm::vec4{ 0.36F, 0.36F, 0.36F, 1.0F });
+    const auto& clear = gpu::defaultClearColor;
+    renderer->setClearColor({ clear[0], clear[1], clear[2], clear[3] });
 
     window->setEventCallback([this](event::Event& e) { onEvent(e); });
 
