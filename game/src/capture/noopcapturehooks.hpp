@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gpu/texturehandle.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -52,7 +54,7 @@ public:
     }
     void checkLod(size_t, size_t) const {}
     void afterRender(layer::MazeLayer&, const thread::MazeRenderFrame&, bool,
-                     bool, uint32_t) {}
+                     bool, sponge::gpu::TextureHandle) {}
 };
 
 }  // namespace game::capture
