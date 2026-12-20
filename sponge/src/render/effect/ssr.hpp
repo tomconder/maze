@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -30,8 +30,8 @@ public:
                const glm::mat4& invProjection) const;
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> shader;
+    ScreenQuad                   quad;
 };
 
 }  // namespace sponge::render

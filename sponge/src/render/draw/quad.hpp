@@ -1,9 +1,9 @@
 #pragma once
 
-#include "platform/opengl/renderer/indexbuffer.hpp"
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/vertexarray.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
+#include "gpu/indexbuffer.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/vertexarray.hpp"
+#include "gpu/vertexbuffer.hpp"
 
 #include <glm/glm.hpp>
 
@@ -20,18 +20,18 @@ public:
                 float            borderWidth = 0.0f,
                 const glm::vec4& borderColor = glm::vec4(0.0f)) const;
 
-    static std::shared_ptr<platform::opengl::renderer::Shader> getShader() {
+    static std::shared_ptr<gpu::Shader> getShader() {
         return shader;
     }
 
 private:
     static constexpr std::string_view shaderName = "quad";
 
-    static std::shared_ptr<platform::opengl::renderer::Shader> shader;
+    static std::shared_ptr<gpu::Shader> shader;
 
-    std::unique_ptr<platform::opengl::renderer::VertexBuffer> vbo;
-    std::unique_ptr<platform::opengl::renderer::IndexBuffer>  ebo;
-    std::unique_ptr<platform::opengl::renderer::VertexArray>  vao;
+    std::unique_ptr<gpu::VertexBuffer> vbo;
+    std::unique_ptr<gpu::IndexBuffer>  ebo;
+    std::unique_ptr<gpu::VertexArray>  vao;
 };
 
 }  // namespace sponge::render

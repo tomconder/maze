@@ -1,9 +1,9 @@
-#include "platform/opengl/renderer/texture.hpp"
+#include "gpu/texture.hpp"
 
 #include "asset/assetfiles.hpp"
 #include "asset/format/ktx2.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -39,7 +39,7 @@ GlFormat glFormatOf(const sponge::asset::ktx2::Format format) {
 }
 }  // namespace
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 Texture::Texture(const TextureCreateInfo& createInfo) {
     glCreateTextures(GL_TEXTURE_2D, 1, &id);
     labelObject(GL_TEXTURE, id, createInfo.name);
@@ -136,4 +136,4 @@ void Texture::bind(const uint8_t unit) const {
     glBindTextureUnit(unit, id);
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

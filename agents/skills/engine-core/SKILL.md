@@ -1,6 +1,6 @@
 ---
 name: engine-core
-description: "Use before changing code in sponge/src outside platform/, render/, audio/ and imgui/: layers, events, input, settings, logging, Worker, math, asset reading. Paths are relative to sponge/src."
+description: "Use before changing code in sponge/src outside platform/, gpu/, render/, audio/ and imgui/: layers, events, input, settings, logging, Worker, math, asset reading. Paths are relative to sponge/src."
 ---
 
 # Engine Core
@@ -22,7 +22,7 @@ Does NOT own maze gameplay — see the `game` skill.
 * `logging/messagebuffer.hpp` — `MessageBuffer::get()`: every log line since startup, for the debug UI. `MessageSink` feeds it.
 * `app/requestqueue.hpp` — `RequestQueue`: calls posted from any thread and run by the thread that owns the queue.
 
-`asset/format/` is CPU-side (font atlas, mesh data), and `math/` holds `Frustum` and the cluster LOD cut. GPU types live in `render/` and `platform/opengl/renderer/`.
+`asset/format/` is CPU-side (font atlas, mesh data), and `math/` holds `Frustum` and the cluster LOD cut. GPU types live in `render/` and `gpu/`.
 
 ## Contracts & Invariants
 

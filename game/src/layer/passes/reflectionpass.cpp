@@ -1,9 +1,9 @@
 #include "layer/passes/reflectionpass.hpp"
 
 #include "debug/profiler.hpp"
+#include "gpu/assetmanager.hpp"
+#include "gpu/rendererapi.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/rendererapi.hpp"
 #include "render/mesh/mesh.hpp"
 
 #include <glm/ext/matrix_clip_space.hpp>
@@ -11,8 +11,8 @@
 #include <chrono>
 
 namespace game::layer::passes {
-using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::renderer::RendererAPI;
+using sponge::gpu::AssetManager;
+using sponge::gpu::RendererAPI;
 using sponge::render::AlphaPass;
 using sponge::render::Mesh;
 using sponge::render::PlanarReflection;

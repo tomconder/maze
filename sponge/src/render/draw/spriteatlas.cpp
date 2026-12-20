@@ -2,8 +2,8 @@
 
 #include "asset/assetfiles.hpp"
 #include "asset/format/ktx2.hpp"
+#include "gpu/assetmanager.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 
 #include <glm/glm.hpp>
 
@@ -20,7 +20,7 @@ constexpr std::string_view rectTableKey = "spongeAtlas";
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 SpriteAtlas::SpriteAtlas(const std::string& name, const std::string& path) {
     std::string error;
@@ -36,7 +36,7 @@ SpriteAtlas::SpriteAtlas(const std::string& name, const std::string& path) {
         return;
     }
 
-    const platform::opengl::renderer::TextureCreateInfo textureCreateInfo{
+    const gpu::TextureCreateInfo textureCreateInfo{
         .name = name,
         .path = "",
         .ktx2 = bytes,

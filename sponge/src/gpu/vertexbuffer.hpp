@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 class VertexBuffer final {
 public:
@@ -25,4 +25,4 @@ private:
     mutable uint32_t id = 0;
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

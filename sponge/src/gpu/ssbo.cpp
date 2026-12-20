@@ -1,8 +1,8 @@
-#include "platform/opengl/renderer/ssbo.hpp"
+#include "gpu/ssbo.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 SSBO::SSBO(const std::size_t bytes) {
     glCreateBuffers(1, &id);
@@ -22,4 +22,4 @@ void SSBO::bindBase(const uint32_t binding) const {
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, binding, id);
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

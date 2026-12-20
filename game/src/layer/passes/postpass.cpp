@@ -9,8 +9,8 @@
 #include <ranges>
 
 namespace game::layer::passes {
-using sponge::platform::opengl::debug::GpuTimer;
-using sponge::platform::opengl::renderer::SceneTarget;
+using sponge::gpu::SceneTarget;
+using sponge::gpu::debug::GpuTimer;
 using sponge::render::Bloom;
 using sponge::render::DepthPrepass;
 using sponge::render::FXAA;

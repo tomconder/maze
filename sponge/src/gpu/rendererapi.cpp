@@ -1,10 +1,10 @@
-#include "platform/opengl/renderer/rendererapi.hpp"
+#include "gpu/rendererapi.hpp"
 
 #include "debug/profiler.hpp"
-#include "platform/opengl/renderer/errorhandler.hpp"
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/errorhandler.hpp"
+#include "gpu/gl.hpp"
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 void RendererAPI::init() const {
     // Release builds have no debug context, and synchronous output can cost
@@ -93,4 +93,4 @@ void RendererAPI::popGroup() {
     glPopDebugGroup();
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

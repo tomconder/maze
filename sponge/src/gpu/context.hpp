@@ -2,7 +2,7 @@
 
 struct GLFWwindow;
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 class Context final {
 public:
@@ -19,4 +19,4 @@ public:
     void flip(void* window) const;
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

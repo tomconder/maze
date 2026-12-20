@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -62,9 +62,9 @@ private:
     // convergence — enough to resolve the jitter pattern without visible lag.
     static constexpr float currentWeight = 0.1F;
 
-    std::shared_ptr<platform::opengl::renderer::Shader> resolveShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> presentShader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> resolveShader;
+    std::shared_ptr<gpu::Shader> presentShader;
+    ScreenQuad                   quad;
 
     // Raw GL handles, as in FXAA: the Texture class has no colour-buffer
     // creation path and these are rebuilt on every resize.

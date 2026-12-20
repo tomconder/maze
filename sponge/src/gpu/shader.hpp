@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/transparentstringhash.hpp"
+#include "gpu/transparentstringhash.hpp"
 
 #include <glad/gl.h>
 #include <glm/glm.hpp>
@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 struct ShaderCreateInfo {
     std::string name;
@@ -124,4 +124,4 @@ private:
     bool trySetInUBO(std::string_view name, const void* data,
                      size_t bytes) const;
 };
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

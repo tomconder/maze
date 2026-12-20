@@ -4,12 +4,12 @@
 #include "core/timer.hpp"
 #include "debug/profiler.hpp"
 #include "event/applicationevent.hpp"
+#include "gpu/context.hpp"
+#include "gpu/debug/diagnostics.hpp"
+#include "gpu/debug/gpuprofiler.hpp"
+#include "gpu/rendererapi.hpp"
 #include "logging/log.hpp"
 #include "logging/messagesink.hpp"
-#include "platform/opengl/debug/diagnostics.hpp"
-#include "platform/opengl/debug/profiler.hpp"
-#include "platform/opengl/renderer/context.hpp"
-#include "platform/opengl/renderer/rendererapi.hpp"
 
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -118,9 +118,9 @@ void enterWindowed(GLFWwindow* window, const MonitorMode& mm,
 
 namespace sponge::platform::glfw::core {
 using audio::Audio;
-using opengl::debug::Diagnostics;
-using opengl::renderer::Context;
-using opengl::renderer::RendererAPI;
+using gpu::Context;
+using gpu::RendererAPI;
+using gpu::debug::Diagnostics;
 
 namespace {
 // GLFW otherwise fails silently, for example when glfwSetWindowMonitor rejects

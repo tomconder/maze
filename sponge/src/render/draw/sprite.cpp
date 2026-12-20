@@ -1,6 +1,6 @@
 #include "render/draw/sprite.hpp"
 
-#include "platform/opengl/renderer/assetmanager.hpp"
+#include "gpu/assetmanager.hpp"
 
 #include <glm/glm.hpp>
 
@@ -16,39 +16,38 @@ constexpr uint32_t                vertexCount = 8;
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 inline const std::string Sprite::shaderName = "sprite";
 
 Sprite::Sprite(const std::string& name, const std::string& texturePath) {
     createBuffers();
 
-    const platform::opengl::renderer::TextureCreateInfo textureCreateInfo{
+    const gpu::TextureCreateInfo textureCreateInfo{
         .name = name,
         .path = texturePath,
     };
     tex = AssetManager::createTexture(textureCreateInfo);
 }
 
-Sprite::Sprite(std::shared_ptr<platform::opengl::renderer::Texture> texture,
-               const glm::vec2& uvOffset, const glm::vec2& uvScale) :
+Sprite::Sprite(std::shared_ptr<gpu::Texture> texture, const glm::vec2& uvOffset,
+               const glm::vec2& uvScale) :
     tex(std::move(texture)), uvOffset(uvOffset), uvScale(uvScale) {
     createBuffers();
 }
 
 void Sprite::createBuffers() {
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName,
         .vertexShader   = "sprite.vert",
         .fragmentShader = "sprite.frag",
     };
     shader = AssetManager::createShader(shaderCreateInfo);
 
-    vao = std::make_unique<platform::opengl::renderer::VertexArray>();
-    vbo = std::make_unique<platform::opengl::renderer::VertexBuffer>(
-        nullptr, vertexCount * sizeof(glm::vec2));
-    ebo = std::make_unique<platform::opengl::renderer::IndexBuffer>(
-        indices.data(), sizeof(indices));
+    vao = std::make_unique<gpu::VertexArray>();
+    vbo = std::make_unique<gpu::VertexBuffer>(nullptr,
+                                              vertexCount * sizeof(glm::vec2));
+    ebo = std::make_unique<gpu::IndexBuffer>(indices.data(), sizeof(indices));
     vao->setVertexBuffer(*vbo, 4 * sizeof(float));
     vao->setIndexBuffer(*ebo);
 

@@ -1,7 +1,7 @@
 #include "render/light/planarreflection.hpp"
 
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 namespace sponge::render {
 
@@ -24,13 +24,10 @@ void PlanarReflection::resize(const uint32_t newWidth,
 }
 
 void PlanarReflection::create() {
-    colorTexture = platform::opengl::renderer::createRenderTarget(
-        width, height, GL_RGB16F, GL_LINEAR);
+    colorTexture = gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
 
-    depthRbo =
-        platform::opengl::renderer::createDepthRenderbuffer(width, height);
-    fbo = platform::opengl::renderer::createFramebuffer("Planar reflection",
-                                                        colorTexture, depthRbo);
+    depthRbo = gpu::createDepthRenderbuffer(width, height);
+    fbo = gpu::createFramebuffer("Planar reflection", colorTexture, depthRbo);
 }
 
 void PlanarReflection::destroy() {

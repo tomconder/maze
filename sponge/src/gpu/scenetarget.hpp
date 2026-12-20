@@ -1,13 +1,13 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <cstdint>
 #include <memory>
 #include <string_view>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 // Order must match the `tone*` constants in tonemap.slang.
 enum class ToneMapper : uint8_t {
@@ -58,8 +58,8 @@ public:
 private:
     static constexpr std::string_view shaderName = "tonemap";
 
-    std::shared_ptr<renderer::Shader> shader;
-    render::ScreenQuad                quad;
+    std::shared_ptr<Shader> shader;
+    render::ScreenQuad      quad;
 
     // Raw GL handles, as in the other post-processing classes: the Texture
     // class has no colour-buffer creation path and these are rebuilt on resize.
@@ -75,4 +75,4 @@ private:
     void destroyFramebuffer();
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

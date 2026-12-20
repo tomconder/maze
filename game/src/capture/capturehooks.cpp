@@ -3,10 +3,10 @@
 #include "capture/menucapturelayer.hpp"
 #include "capture/menudump.hpp"
 #include "debug/profiler.hpp"
+#include "gpu/readback.hpp"
 #include "layer/mazelayer.hpp"
 #include "logging/log.hpp"
 #include "maze.hpp"
-#include "platform/opengl/renderer/readback.hpp"
 #include "thread/mazerenderframe.hpp"
 
 #include <algorithm>
@@ -18,9 +18,9 @@
 
 namespace game::capture {
 namespace {
-using sponge::platform::opengl::debug::GpuTimer;
-using sponge::platform::opengl::renderer::readBackBuffer;
-using sponge::platform::opengl::renderer::readTexture;
+using sponge::gpu::readBackBuffer;
+using sponge::gpu::readTexture;
+using sponge::gpu::debug::GpuTimer;
 using sponge::render::ClusteredLights;
 
 template <typename T>

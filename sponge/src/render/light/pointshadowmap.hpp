@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 
 #include <glm/glm.hpp>
 
@@ -47,18 +47,16 @@ public:
     static glm::mat4 faceViewProj(const glm::vec3& position, uint32_t face,
                                   float range);
 
-    std::shared_ptr<platform::opengl::renderer::Shader> getShader() const {
+    std::shared_ptr<gpu::Shader> getShader() const {
         return shader;
     }
-    std::shared_ptr<platform::opengl::renderer::Shader>
-        getMaskedShader() const {
+    std::shared_ptr<gpu::Shader> getMaskedShader() const {
         return maskedShader;
     }
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
-    std::shared_ptr<platform::opengl::renderer::Shader>
-        maskedShader;  // alpha-tested meshes
+    std::shared_ptr<gpu::Shader> shader;
+    std::shared_ptr<gpu::Shader> maskedShader;  // alpha-tested meshes
 
     uint32_t cubeArray = 0;
     uint32_t depthRbo  = 0;

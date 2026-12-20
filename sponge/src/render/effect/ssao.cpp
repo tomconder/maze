@@ -1,30 +1,28 @@
 #include "render/effect/ssao.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <array>
 #include <cstdint>
 #include <random>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 Ssao::Ssao(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    ssaoShader =
-        AssetManager::createShader(platform::opengl::renderer::ShaderCreateInfo{
-            .name           = "ssao",
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = "ssao.frag",
-        });
-    blurShader =
-        AssetManager::createShader(platform::opengl::renderer::ShaderCreateInfo{
-            .name           = "ssao_blur",
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = "ssao_blur.frag",
-        });
+    ssaoShader = AssetManager::createShader(gpu::ShaderCreateInfo{
+        .name           = "ssao",
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "ssao.frag",
+    });
+    blurShader = AssetManager::createShader(gpu::ShaderCreateInfo{
+        .name           = "ssao_blur",
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "ssao_blur.frag",
+    });
 
     createNoiseTexture();
     createFramebuffers();
@@ -60,9 +58,8 @@ void Ssao::createNoiseTexture() {
 
 void Ssao::createFramebuffers() {
     auto makeAoFbo = [this](uint32_t& fbo, uint32_t& tex) {
-        tex = platform::opengl::renderer::createRenderTarget(
-            width, height, GL_R16F, GL_LINEAR);
-        fbo = platform::opengl::renderer::createFramebuffer("SSAO", tex);
+        tex = gpu::createRenderTarget(width, height, GL_R16F, GL_LINEAR);
+        fbo = gpu::createFramebuffer("SSAO", tex);
     };
 
     makeAoFbo(rawFbo, rawTexture);

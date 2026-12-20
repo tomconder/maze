@@ -20,7 +20,7 @@ Read the matching skill before you change code in its directory:
 
 ## Global Invariants
 
-* `sponge/src/{app,asset,core,debug,event,input,layer,logging,math,thread}` must not call GLFW/GL/OS APIs — those go through `sponge/src/platform/`. `sponge/src/render/` calls GL, `sponge/src/imgui/` calls GLFW and GL, and `sponge/src/audio/` calls miniaudio.
+* `sponge/src/{app,asset,core,debug,event,input,layer,logging,math,thread}` must not call GLFW/GL/OS APIs — those go through `sponge/src/platform/`. `sponge/src/gpu/` and `sponge/src/render/` call GL, `sponge/src/imgui/` calls GLFW and GL, and `sponge/src/audio/` calls miniaudio.
 * No tool or persona names in code comments (`ponytail:`, agent names, etc.) — tag deliberate simplifications in plain words.
 * Constants that C++, Slang and `assets/manifest.yaml` both define (cluster grid, max lights, cascades, EVSM exponent, point shadows, baked font sizes) are checked by `tools/scripts/check_synced_constants.py`, a pre-commit hook. Add a new shared constant to that script.
 * Don't edit generated files in `out/` or 3rd-party files in `sponge/deps`.

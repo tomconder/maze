@@ -1,7 +1,7 @@
 #pragma once
 
+#include "gpu/shader.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -59,11 +59,10 @@ public:
     // Binds the whole array, for the sampler2DArray in the lit shaders.
     void bindTexture(uint8_t unit) const;
 
-    std::shared_ptr<platform::opengl::renderer::Shader>
-        getMaskedShader() const {
+    std::shared_ptr<gpu::Shader> getMaskedShader() const {
         return maskedShader;
     }
-    std::shared_ptr<platform::opengl::renderer::Shader> getShader() const {
+    std::shared_ptr<gpu::Shader> getShader() const {
         return shader;
     }
 
@@ -94,12 +93,11 @@ private:
     static constexpr std::string_view blurDownShaderName = "blur_down";
     static constexpr std::string_view blurUpShaderName   = "blur_up";
 
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
-    std::shared_ptr<platform::opengl::renderer::Shader>
-        maskedShader;  // alpha-tested meshes
-    std::shared_ptr<platform::opengl::renderer::Shader> blurDownShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> blurUpShader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> shader;
+    std::shared_ptr<gpu::Shader> maskedShader;  // alpha-tested meshes
+    std::shared_ptr<gpu::Shader> blurDownShader;
+    std::shared_ptr<gpu::Shader> blurUpShader;
+    ScreenQuad                   quad;
 
     // momentViews[i] is a 2D view of layer i: the blur reads it as a plain
     // sampler2D. The lit shaders sample momentArray itself.

@@ -10,7 +10,7 @@
 #include <spng.h>
 
 namespace game::capture {
-using sponge::platform::opengl::renderer::Image;
+using sponge::gpu::Image;
 
 namespace {
 struct SpngDeleter {

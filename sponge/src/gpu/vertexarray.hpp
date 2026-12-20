@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 class IndexBuffer;
 class VertexBuffer;
@@ -33,4 +33,4 @@ private:
     mutable uint32_t id = 0;
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

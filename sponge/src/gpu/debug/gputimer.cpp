@@ -1,6 +1,6 @@
-#include "platform/opengl/debug/gputimer.hpp"
+#include "gpu/debug/gputimer.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace sponge::platform::opengl::debug {
+namespace sponge::gpu::debug {
 
 namespace {
 double median(std::vector<double> v) {
@@ -146,4 +146,4 @@ GpuTimer::Summary GpuTimer::summary(const uint32_t warmupFrames) const {
     return result;
 }
 
-}  // namespace sponge::platform::opengl::debug
+}  // namespace sponge::gpu::debug

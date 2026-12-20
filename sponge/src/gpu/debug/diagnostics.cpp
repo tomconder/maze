@@ -1,7 +1,7 @@
-#include "platform/opengl/debug/diagnostics.hpp"
+#include "gpu/debug/diagnostics.hpp"
 
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <fmt/format.h>
 
@@ -9,7 +9,7 @@
 #include <sstream>
 #include <string>
 
-namespace sponge::platform::opengl::debug {
+namespace sponge::gpu::debug {
 void Diagnostics::log() {
     auto minorVersion = 0;
     auto majorVersion = 0;
@@ -59,4 +59,4 @@ void Diagnostics::log() {
         SPONGE_GL_DEBUG("{}", ss.str());
     }
 }
-}  // namespace sponge::platform::opengl::debug
+}  // namespace sponge::gpu::debug

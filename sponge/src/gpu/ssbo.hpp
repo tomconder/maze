@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 class SSBO final {
 public:
@@ -24,4 +24,4 @@ private:
     mutable uint32_t id = 0;
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

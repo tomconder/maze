@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -37,9 +37,9 @@ public:
     void resize(uint32_t newWidth, uint32_t newHeight);
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Shader> ssaoShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> blurShader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> ssaoShader;
+    std::shared_ptr<gpu::Shader> blurShader;
+    ScreenQuad                   quad;
 
     // 4x4 tiling texture of random rotation vectors, breaking up the kernel's
     // sampling pattern so the blur removes noise instead of banding.

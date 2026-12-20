@@ -1,7 +1,7 @@
 #include "layer/passes/prepass.hpp"
 
 #include "debug/profiler.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
+#include "gpu/assetmanager.hpp"
 #include "render/mesh/mesh.hpp"
 
 #include <glm/glm.hpp>
@@ -10,7 +10,7 @@
 #include <array>
 
 namespace game::layer::passes {
-using sponge::platform::opengl::renderer::AssetManager;
+using sponge::gpu::AssetManager;
 using sponge::render::AlphaPass;
 using sponge::render::Cube;
 using sponge::render::DepthPrepass;

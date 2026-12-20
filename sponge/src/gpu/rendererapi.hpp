@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 enum class DepthFunc : uint8_t { Less, LessEqual };
 
@@ -45,4 +45,4 @@ public:
     static void popGroup();
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

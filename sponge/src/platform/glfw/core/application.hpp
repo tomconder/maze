@@ -1,6 +1,8 @@
 #pragma once
 
 #include "app/requestqueue.hpp"
+#include "gpu/context.hpp"
+#include "gpu/rendererapi.hpp"
 #include "imgui/glfwmanager.hpp"
 #include "imgui/noopmanager.hpp"
 #include "layer/layer.hpp"
@@ -8,8 +10,6 @@
 #include "logging/log.hpp"
 #include "platform/glfw/core/inputmanager.hpp"
 #include "platform/glfw/core/window.hpp"
-#include "platform/opengl/renderer/context.hpp"
-#include "platform/opengl/renderer/rendererapi.hpp"
 #include "thread/worker.hpp"
 
 #include <atomic>
@@ -169,9 +169,9 @@ private:
     bool runFrame(GLFWwindow*                            glfwWindow,
                   std::chrono::steady_clock::time_point& lastFrameStart);
 
-    std::string_view                               appName = "undefined";
-    std::unique_ptr<opengl::renderer::Context>     graphics;
-    std::unique_ptr<opengl::renderer::RendererAPI> renderer;
+    std::string_view                  appName = "undefined";
+    std::unique_ptr<gpu::Context>     graphics;
+    std::unique_ptr<gpu::RendererAPI> renderer;
 
     std::shared_ptr<Window> window;
 

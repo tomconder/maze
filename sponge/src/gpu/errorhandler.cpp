@@ -1,4 +1,4 @@
-#include "platform/opengl/renderer/errorhandler.hpp"
+#include "gpu/errorhandler.hpp"
 
 #include "glad/gl.h"
 #include "logging/log.hpp"

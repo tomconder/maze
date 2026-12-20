@@ -1,9 +1,9 @@
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 
 #include "debug/profiler.hpp"
+#include "gpu/gl.hpp"
+#include "gpu/shaderutils.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/gl.hpp"
-#include "platform/opengl/renderer/shaderutils.hpp"
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 Shader::Shader(const ShaderCreateInfo& createInfo) {
     assert(!createInfo.name.empty());
@@ -419,4 +419,4 @@ void Shader::setMat4(const UniformHandle handle, const glm::mat4& value) const {
     }
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

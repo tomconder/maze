@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 // Linear float RGB, rows bottom to top as GL returns them.
 struct Image {
@@ -23,4 +23,4 @@ Image readBackBuffer();
 // Portable float map. Keeps NaN and Inf bit for bit.
 bool writePfm(const Image& image, const char* path);
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

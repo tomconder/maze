@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <cstdint>
@@ -31,8 +31,8 @@ public:
 private:
     static constexpr std::string_view shaderName = "fxaa";
 
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> shader;
+    ScreenQuad                   quad;
 
     // Raw GL handles — managed here because the Texture class has no
     // color-buffer creation path, and the framebuffer must be recreated on

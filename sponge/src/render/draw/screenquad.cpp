@@ -1,6 +1,6 @@
 #include "render/draw/screenquad.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
 #include <array>
 #include <cstdint>
@@ -22,9 +22,9 @@ constexpr uint32_t stride      = 4 * sizeof(float);
 namespace sponge::render {
 
 ScreenQuad::ScreenQuad() {
-    vao = std::make_unique<platform::opengl::renderer::VertexArray>();
-    vbo = std::make_unique<platform::opengl::renderer::VertexBuffer>(
-        vertices.data(), sizeof(vertices));
+    vao = std::make_unique<gpu::VertexArray>();
+    vbo =
+        std::make_unique<gpu::VertexBuffer>(vertices.data(), sizeof(vertices));
     vao->setVertexBuffer(*vbo, stride);
 
     constexpr uint32_t positionLoc = 0;

@@ -1,8 +1,8 @@
 #include "render/light/shadowmap.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
@@ -16,7 +16,7 @@
 #include <string>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 inline const std::string ShadowMap::shaderName = "shadowmap_evsm";
 
@@ -79,13 +79,12 @@ void ShadowMap::createTextures() {
     }
 
     // Blur ping-pong texture (same format)
-    blurTexture = platform::opengl::renderer::createRenderTarget(
-        shadowWidth, shadowHeight, GL_RGBA32F, GL_LINEAR);
+    blurTexture = gpu::createRenderTarget(shadowWidth, shadowHeight, GL_RGBA32F,
+                                          GL_LINEAR);
 
     // Depth renderbuffer for depth testing during the moment-writing pass,
     // shared by every cascade because only one is drawn at a time
-    depthRbo = platform::opengl::renderer::createDepthRenderbuffer(
-        shadowWidth, shadowHeight);
+    depthRbo = gpu::createDepthRenderbuffer(shadowWidth, shadowHeight);
 }
 
 void ShadowMap::createFramebuffers() {
@@ -104,13 +103,12 @@ void ShadowMap::createFramebuffers() {
     }
 
     // Blur FBO: colour = blurTexture (no depth needed)
-    blurFbo =
-        platform::opengl::renderer::createFramebuffer("EVSM blur", blurTexture);
+    blurFbo = gpu::createFramebuffer("EVSM blur", blurTexture);
 }
 
 void ShadowMap::createShaders() {
     // EVSM moment-writing shader (reuses shadowmap.vert)
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName,
         .vertexShader   = "shadowmap.vert",
         .fragmentShader = "shadowmap_evsm.frag",
@@ -126,16 +124,15 @@ void ShadowMap::createShaders() {
     });
 
     // Dual Kawase downsample shader
-    const auto blurDownShaderInfo =
-        platform::opengl::renderer::ShaderCreateInfo{
-            .name           = std::string(blurDownShaderName),
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = "blur.frag",
-        };
+    const auto blurDownShaderInfo = gpu::ShaderCreateInfo{
+        .name           = std::string(blurDownShaderName),
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "blur.frag",
+    };
     blurDownShader = AssetManager::createShader(blurDownShaderInfo);
 
     // Dual Kawase upsample shader
-    const auto blurUpShaderInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto blurUpShaderInfo = gpu::ShaderCreateInfo{
         .name           = std::string(blurUpShaderName),
         .vertexShader   = "screenquad.vert",
         .fragmentShader = "blur_up.frag",

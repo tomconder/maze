@@ -50,14 +50,14 @@ file(
         GLOB OPENGL_HEADERS
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        src/platform/opengl/debug/*.hpp src/platform/opengl/renderer/*.hpp)
+        src/gpu/debug/*.hpp src/gpu/*.hpp)
 list(APPEND HEADER_FILES ${OPENGL_HEADERS})
 file(
         GLOB OPENGL_SOURCES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        deps/glad2/src/gl.c src/platform/opengl/debug/*.cpp
-        src/platform/opengl/renderer/*.cpp)
+        deps/glad2/src/gl.c src/gpu/debug/*.cpp
+        src/gpu/*.cpp)
 list(APPEND SOURCE_FILES ${OPENGL_SOURCES})
 
 # glfw

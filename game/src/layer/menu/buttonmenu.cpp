@@ -1,11 +1,11 @@
 #include "layer/menu/buttonmenu.hpp"
 
+#include "gpu/assetmanager.hpp"
 #include "input/gameaction.hpp"
 #include "input/inputcontext.hpp"
 #include "input/mousecode.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menuselection.hpp"
 
@@ -26,8 +26,8 @@ using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
 using sponge::event::MouseMovedEvent;
 using sponge::event::WindowResizeEvent;
+using sponge::gpu::AssetManager;
 using sponge::platform::glfw::core::Application;
-using sponge::platform::opengl::renderer::AssetManager;
 using sponge::render::FontCreateInfo;
 using sponge::render::Quad;
 

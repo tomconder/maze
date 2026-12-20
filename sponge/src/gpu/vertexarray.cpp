@@ -1,10 +1,10 @@
-#include "platform/opengl/renderer/vertexarray.hpp"
+#include "gpu/vertexarray.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
-#include "platform/opengl/renderer/indexbuffer.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
+#include "gpu/gl.hpp"
+#include "gpu/indexbuffer.hpp"
+#include "gpu/vertexbuffer.hpp"
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 VertexArray::VertexArray() {
     glCreateVertexArrays(1, &id);
@@ -47,4 +47,4 @@ void VertexArray::unbind() const {
     glBindVertexArray(0);
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

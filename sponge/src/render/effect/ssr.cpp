@@ -1,18 +1,17 @@
 #include "render/effect/ssr.hpp"
 
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 Ssr::Ssr() {
-    shader =
-        AssetManager::createShader(platform::opengl::renderer::ShaderCreateInfo{
-            .name           = "ssr",
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = "ssr.frag",
-        });
+    shader = AssetManager::createShader(gpu::ShaderCreateInfo{
+        .name           = "ssr",
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "ssr.frag",
+    });
 }
 
 void Ssr::apply(const uint32_t colorTexId, const uint32_t depthTexId,

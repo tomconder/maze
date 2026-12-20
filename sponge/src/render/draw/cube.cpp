@@ -1,7 +1,7 @@
 #include "render/draw/cube.hpp"
 
+#include "gpu/assetmanager.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 #include "render/draw/unitcube.hpp"
 
 #include <glm/glm.hpp>
@@ -11,19 +11,19 @@
 #include <memory>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 Cube::Cube() :
     instances(static_cast<std::size_t>(maxInstances) * sizeof(Instance)) {
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "cube.vert",
         .fragmentShader = "cube.frag",
     };
     shader = AssetManager::createShader(shaderCreateInfo);
-    vao    = std::make_unique<platform::opengl::renderer::VertexArray>();
-    vbo    = std::make_unique<platform::opengl::renderer::VertexBuffer>(
-        unitCubeVertices.data(), sizeof(unitCubeVertices));
+    vao    = std::make_unique<gpu::VertexArray>();
+    vbo    = std::make_unique<gpu::VertexBuffer>(unitCubeVertices.data(),
+                                                 sizeof(unitCubeVertices));
     vao->setVertexBuffer(*vbo, sizeof(glm::vec3));
 
     constexpr uint32_t positionLoc = 0;

@@ -1,18 +1,17 @@
-#include "platform/opengl/renderer/scenetarget.hpp"
+#include "gpu/scenetarget.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <array>
 #include <cstdint>
 
-namespace sponge::platform::opengl::renderer {
-using renderer::AssetManager;
+namespace sponge::gpu {
 
 SceneTarget::SceneTarget(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    shader = AssetManager::createShader(renderer::ShaderCreateInfo{
+    shader = AssetManager::createShader(ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "screenquad.vert",
         .fragmentShader = "tonemap.frag",
@@ -28,15 +27,13 @@ SceneTarget::~SceneTarget() {
 void SceneTarget::createFramebuffer() {
     // RGB16F, not RGB8: the whole point of this target is that radiance above
     // 1.0 survives as far as the bloom extract and the tone map.
-    colorTexture =
-        renderer::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
-    colorCopy =
-        renderer::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
+    colorTexture = createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
+    colorCopy    = createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
 
     // GL_DEPTH_COMPONENT24 to match the prepass FBO — blitDepthToCurrentFbo()
     // requires identical depth formats.
-    depthRbo = renderer::createDepthRenderbuffer(width, height);
-    fbo      = renderer::createFramebuffer("Scene", colorTexture, depthRbo);
+    depthRbo = createDepthRenderbuffer(width, height);
+    fbo      = gpu::createFramebuffer("Scene", colorTexture, depthRbo);
 }
 
 void SceneTarget::destroyFramebuffer() {
@@ -93,4 +90,4 @@ void SceneTarget::resize(const uint32_t newWidth, const uint32_t newHeight) {
     createFramebuffer();
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

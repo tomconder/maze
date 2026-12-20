@@ -1,9 +1,9 @@
 #pragma once
 
+#include "gpu/shader.hpp"
+#include "gpu/vertexarray.hpp"
+#include "gpu/vertexbuffer.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/vertexarray.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
 
 #include <glm/glm.hpp>
 
@@ -64,11 +64,11 @@ public:
     }
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Shader>       shader;
-    std::unique_ptr<platform::opengl::renderer::VertexArray>  vao;
-    std::unique_ptr<platform::opengl::renderer::VertexBuffer> vbo;
-    std::vector<uint32_t>                                     queries;
-    std::vector<uint8_t>                                      visible;
+    std::shared_ptr<gpu::Shader>       shader;
+    std::unique_ptr<gpu::VertexArray>  vao;
+    std::unique_ptr<gpu::VertexBuffer> vbo;
+    std::vector<uint32_t>              queries;
+    std::vector<uint8_t>               visible;
     // A query that has never run has no result to read, so pollResults()
     // marks any index query() hasn't issued visible.
     std::vector<uint8_t> issued;

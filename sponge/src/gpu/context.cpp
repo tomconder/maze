@@ -1,8 +1,8 @@
-#include "platform/opengl/renderer/context.hpp"
+#include "gpu/context.hpp"
 
+#include "gpu/debug/gpuprofiler.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/debug/profiler.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <GLFW/glfw3.h>
 #include <fmt/format.h>
@@ -15,7 +15,7 @@ constexpr int minGLMajor = 4;
 constexpr int minGLMinor = 5;
 }  // namespace
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 Context::Context() {
     glfwWindowHint(GLFW_SRGB_CAPABLE, GLFW_TRUE);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -78,4 +78,4 @@ void Context::flip(void* window) const {
     glfwSwapBuffers(static_cast<GLFWwindow*>(window));
     SPONGE_PROFILE_GPU_COLLECT;
 }
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

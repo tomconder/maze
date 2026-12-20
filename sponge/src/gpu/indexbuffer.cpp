@@ -1,8 +1,8 @@
-#include "platform/opengl/renderer/indexbuffer.hpp"
+#include "gpu/indexbuffer.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 IndexBuffer::IndexBuffer(const uint32_t* indices, const std::size_t size) {
     glCreateBuffers(1, &id);
@@ -13,4 +13,4 @@ IndexBuffer::~IndexBuffer() {
     glDeleteBuffers(1, &id);
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 // Transparent hash so string-keyed maps can be searched with a string_view
 // without allocating a std::string. Pair it with std::equal_to<>.
@@ -15,4 +15,4 @@ struct TransparentStringHash {
     }
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

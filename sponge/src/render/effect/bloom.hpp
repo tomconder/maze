@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
 
 #include <array>
 #include <cstdint>
@@ -34,9 +34,9 @@ private:
     static constexpr std::string_view upShaderName      = "bloom_up";
     static constexpr int              numLevels         = 5;
 
-    std::shared_ptr<platform::opengl::renderer::Shader> extractShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> downShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> upShader;
+    std::shared_ptr<gpu::Shader> extractShader;
+    std::shared_ptr<gpu::Shader> downShader;
+    std::shared_ptr<gpu::Shader> upShader;
 
     // RGBA16F: image stores cannot write RGB16F. Level i is
     // (width >> (i+1)) x (height >> (i+1)).

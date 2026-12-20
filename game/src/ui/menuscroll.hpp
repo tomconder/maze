@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstddef>
 
-#include "platform/opengl/renderer/rendererapi.hpp"
+#include "gpu/rendererapi.hpp"
 #include "render/draw/quad.hpp"
 #include "ui/menulayout.hpp"
 
@@ -118,7 +118,7 @@ public:
     void beginClip(const float windowHeight) const {
         if (overflows()) {
             // GL counts from the bottom edge
-            sponge::platform::opengl::renderer::RendererAPI::setScissor(
+            sponge::gpu::RendererAPI::setScissor(
                 0,
                 static_cast<int32_t>(
                     std::round(windowHeight - trackY - trackH)),
@@ -129,7 +129,7 @@ public:
 
     void endClip() const {
         if (overflows()) {
-            sponge::platform::opengl::renderer::RendererAPI::disableScissor();
+            sponge::gpu::RendererAPI::disableScissor();
         }
     }
 

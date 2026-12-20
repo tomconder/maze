@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
 #include <array>
 #include <cstddef>
@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace sponge::platform::opengl::debug {
+namespace sponge::gpu::debug {
 
 // GPU time per named pass, from GL_TIME_ELAPSED queries, and the GPU time of
 // the whole frame, from GL_TIMESTAMP queries. Passes must not nest: GL allows
@@ -98,4 +98,4 @@ private:
     std::vector<FrameSample>      frameSamples;
 };
 
-}  // namespace sponge::platform::opengl::debug
+}  // namespace sponge::gpu::debug

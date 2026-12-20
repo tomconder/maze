@@ -1,8 +1,8 @@
-#include "platform/opengl/renderer/vertexbuffer.hpp"
+#include "gpu/vertexbuffer.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 VertexBuffer::VertexBuffer(const void* vertices, const std::size_t size) {
     glCreateBuffers(1, &id);
@@ -18,4 +18,4 @@ void VertexBuffer::update(const void* vertices, const std::size_t size) const {
     glNamedBufferSubData(id, 0, static_cast<GLsizeiptr>(size), vertices);
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

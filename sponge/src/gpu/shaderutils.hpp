@@ -1,4 +1,4 @@
-// sponge/src/platform/opengl/renderer/shaderutils.hpp
+// sponge/src/gpu/shaderutils.hpp
 #pragma once
 
 #include "asset/assetfiles.hpp"
@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 // GLSL for one baked stage, by its manifest name. The pack loads on first use
 // and stays for the life of the process; it is about 50 KB.
@@ -35,4 +35,4 @@ inline std::string loadGlslSource(const std::string_view name) {
     return {};
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

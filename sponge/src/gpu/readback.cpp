@@ -1,11 +1,11 @@
-#include "platform/opengl/renderer/readback.hpp"
+#include "gpu/readback.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
 #include <array>
 #include <fstream>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 namespace {
 // A readback is a deliberate sync point, so the driver's warning that the
@@ -71,4 +71,4 @@ bool writePfm(const Image& image, const char* path) {
     return file.good();
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

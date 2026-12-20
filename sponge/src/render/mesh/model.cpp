@@ -3,9 +3,9 @@
 #include "asset/assetfiles.hpp"
 #include "asset/format/assetformat.hpp"
 #include "debug/profiler.hpp"
+#include "gpu/assetmanager.hpp"
+#include "gpu/debug/gpuprofiler.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/debug/profiler.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 
 #include <cassert>
 #include <cstddef>
@@ -40,7 +40,7 @@ constexpr uint32_t tangentLoc  = 3;
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes) {
     for (const auto& mesh : builtMeshes) {
@@ -72,11 +72,11 @@ void Model::packMeshes() {
         mesh->freeGeometry();
     }
 
-    vbo = std::make_unique<platform::opengl::renderer::VertexBuffer>(
+    vbo = std::make_unique<gpu::VertexBuffer>(
         vertices.data(), vertices.size() * sizeof(sponge::asset::PackedVertex));
-    ebo = std::make_unique<platform::opengl::renderer::IndexBuffer>(
-        indices.data(), indices.size() * sizeof(uint32_t));
-    vao = std::make_unique<platform::opengl::renderer::VertexArray>();
+    ebo = std::make_unique<gpu::IndexBuffer>(indices.data(),
+                                             indices.size() * sizeof(uint32_t));
+    vao = std::make_unique<gpu::VertexArray>();
     vao->setVertexBuffer(*vbo, sizeof(sponge::asset::PackedVertex));
     vao->setIndexBuffer(*ebo);
     vao->addAttribute(positionLoc, 3,
@@ -128,7 +128,7 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
     const auto indexCount  = parsedMesh.indices.size();
     auto       clusters    = std::move(parsedMesh.clusters);
 
-    std::vector<std::shared_ptr<platform::opengl::renderer::Texture>> textures;
+    std::vector<std::shared_ptr<gpu::Texture>> textures;
     if (auto albedo = buildTexture(parsedMesh.albedo, images)) {
         textures.emplace_back(std::move(albedo));
     }
@@ -150,7 +150,7 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
     return mesh;
 }
 
-std::shared_ptr<platform::opengl::renderer::Texture>
+std::shared_ptr<gpu::Texture>
     Model::buildTexture(const std::optional<uint32_t>      image,
                         const std::span<const ParsedImage> images) {
     if (!image) {
@@ -160,7 +160,7 @@ std::shared_ptr<platform::opengl::renderer::Texture>
     const auto& parsed = images[*image];
 
     // Every image in a baked model is a whole KTX2 file.
-    const platform::opengl::renderer::TextureCreateInfo textureCreateInfo{
+    const gpu::TextureCreateInfo textureCreateInfo{
         .name = parsed.name,
         .path = "",
         .ktx2 = parsed.ktx2,
@@ -168,14 +168,13 @@ std::shared_ptr<platform::opengl::renderer::Texture>
     return AssetManager::createTexture(textureCreateInfo);
 }
 
-size_t Model::render(
-    const std::shared_ptr<platform::opengl::renderer::Shader>& shader,
-    const AlphaPass                                            pass) const {
+size_t Model::render(const std::shared_ptr<gpu::Shader>& shader,
+                     const AlphaPass                     pass) const {
     return render(shader, {}, pass);
 }
 
 size_t Model::render(
-    const std::shared_ptr<platform::opengl::renderer::Shader>& shader,
+    const std::shared_ptr<gpu::Shader>& shader,
     const std::span<const uint8_t> meshVisible, const AlphaPass pass,
     const std::span<const sponge::math::MeshCut>    meshCuts,
     const std::span<const sponge::math::IndexRange> ranges) const {

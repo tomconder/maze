@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/texture.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texture.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/mesh/model.hpp"
 
@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 // Asset cache. create*() returns a shared_ptr handle; callers retain it and
 // reuse it directly — there is no by-name lookup at runtime.
@@ -89,4 +89,4 @@ private:
     inline static AssetHandler<render::Model, render::ModelCreateInfo>
         modelHandler;
 };
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

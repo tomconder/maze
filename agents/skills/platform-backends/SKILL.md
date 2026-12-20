@@ -1,6 +1,6 @@
 ---
 name: platform-backends
-description: "Use before changing code in sponge/src/platform, render, audio or imgui: GLFW, OpenGL, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src."
+description: "Use before changing code in sponge/src/platform, gpu, render, audio or imgui: GLFW, OpenGL, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src."
 ---
 
 # Platform Backends
@@ -32,7 +32,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   each other and of master.
 * `imgui/` - `GLFWManager` (real ImGui backend, built when
   `ENABLE_IMGUI`) vs `NoopManager` (stub for release builds).
-* `platform/opengl/renderer/` - GL primitives: `Context`, `RendererAPI`,
+* `gpu/` - GL primitives: `Context`, `RendererAPI`,
   buffers (`vertexbuffer`, `indexbuffer`, `vertexarray`, `ssbo`), `Shader`,
   `Texture`, `SceneTarget`, `AssetManager`.
   `RendererAPI` also has the static state calls game code needs between
@@ -46,7 +46,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
     `ReflectionProbe`, `PlanarReflection`.
   * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`.
   * `render/visibility/` - `DepthPrepass`, `OcclusionCuller`.
-* `platform/opengl/debug/` - GL diagnostics/profiler, debug-build only.
+* `gpu/debug/` - GL diagnostics/profiler, debug-build only.
 * `platform/{windows,osx,linux}/core/*file.*` - the only OS-specific file I/O
   shims; everything else is GLFW-portable.
 
@@ -86,7 +86,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   so it still runs at full rate.
 * SSBOs: do not use `row_major mat4` layout for driver-uploaded matrices — it
   is broken on at least one driver in this project's history. Pass matrices
-  as individual float4 rows instead. See `platform/opengl/renderer/ssbo.*` and
+  as individual float4 rows instead. See `gpu/ssbo.*` and
   `render/light/clusteredlights.cpp`.
 * `ClusteredLights::maxLightsPerCluster` is defined as `= maxLights`
   (currently 128) so per-cluster truncation can never occur; don't split it

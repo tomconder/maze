@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 // Names a GL object for RenderDoc, Nsight and driver messages. `identifier` is
 // GL_TEXTURE, GL_FRAMEBUFFER, GL_RENDERBUFFER, GL_PROGRAM and so on. Does
@@ -79,4 +79,4 @@ inline uint32_t createFramebuffer(const std::string_view name,
     return fbo;
 }
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

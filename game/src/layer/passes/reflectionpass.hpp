@@ -1,7 +1,7 @@
 #pragma once
 
+#include "gpu/shader.hpp"
 #include "layer/passes/shadowpass.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/light/planarreflection.hpp"
 #include "render/light/reflectionprobe.hpp"
 #include "scene/scenefile.hpp"
@@ -56,7 +56,7 @@ private:
     // The scene seen in the planar mirror, and the shader that draws it on
     // the mirror.
     std::unique_ptr<sponge::render::PlanarReflection> planarReflection;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader> planarShader;
+    std::shared_ptr<sponge::gpu::Shader>              planarShader;
     // The scene captured once from the scene file's probe position.
     std::unique_ptr<sponge::render::ReflectionProbe> probe;
     scene::SceneProbe                                probeDesc;

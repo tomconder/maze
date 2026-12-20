@@ -1,8 +1,8 @@
 #pragma once
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/ssbo.hpp"
-#include "platform/opengl/renderer/vertexarray.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/ssbo.hpp"
+#include "gpu/vertexarray.hpp"
+#include "gpu/vertexbuffer.hpp"
 
 #include <glm/glm.hpp>
 
@@ -33,18 +33,18 @@ public:
     // to SSBO binding 8.
     void renderInstanced(int count) const;
 
-    std::shared_ptr<platform::opengl::renderer::Shader> getShader() const {
+    std::shared_ptr<gpu::Shader> getShader() const {
         return shader;
     }
 
 private:
     static constexpr std::string_view shaderName = "cube";
 
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
+    std::shared_ptr<gpu::Shader> shader;
 
-    std::unique_ptr<platform::opengl::renderer::VertexBuffer> vbo;
-    std::unique_ptr<platform::opengl::renderer::VertexArray>  vao;
-    platform::opengl::renderer::SSBO                          instances;
+    std::unique_ptr<gpu::VertexBuffer> vbo;
+    std::unique_ptr<gpu::VertexArray>  vao;
+    gpu::SSBO                          instances;
 };
 
 }  // namespace sponge::render

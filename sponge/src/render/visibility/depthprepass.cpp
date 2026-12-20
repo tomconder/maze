@@ -1,6 +1,6 @@
 #include "render/visibility/depthprepass.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
 #include <array>
 
@@ -16,19 +16,19 @@ DepthPrepass::~DepthPrepass() {
 }
 
 void DepthPrepass::createFramebuffer() {
-    depthTexture = platform::opengl::renderer::createRenderTarget(
-        width, height, GL_DEPTH_COMPONENT24, GL_NEAREST);
+    depthTexture = gpu::createRenderTarget(width, height, GL_DEPTH_COMPONENT24,
+                                           GL_NEAREST);
 
     // RG16F holds a UV delta, not an absolute UV: at 1920 wide a one-pixel
     // motion is ~5e-4, which a half float carries accurately as a delta and
     // would quantise to worse than a pixel as an absolute coordinate.
-    velocityTexture = platform::opengl::renderer::createRenderTarget(
-        width, height, GL_RG16F, GL_NEAREST);
+    velocityTexture =
+        gpu::createRenderTarget(width, height, GL_RG16F, GL_NEAREST);
 
     // RGBA16F: RGB carries signed unit components directly, no [0,1]
     // encode/decode needed; alpha carries the SSR reflection strength.
-    normalTexture = platform::opengl::renderer::createRenderTarget(
-        width, height, GL_RGBA16F, GL_NEAREST);
+    normalTexture =
+        gpu::createRenderTarget(width, height, GL_RGBA16F, GL_NEAREST);
 
     glCreateFramebuffers(1, &fbo);
     glNamedFramebufferTexture(fbo, GL_DEPTH_ATTACHMENT, depthTexture, 0);

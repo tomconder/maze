@@ -3,6 +3,10 @@
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "event/mouseevent.hpp"
+#include "gpu/debug/gputimer.hpp"
+#include "gpu/rendererapi.hpp"
+#include "gpu/scenetarget.hpp"
+#include "gpu/shader.hpp"
 #include "input/inputsnapshot.hpp"
 #include "layer/layer.hpp"
 #include "layer/passes/gpupass.hpp"
@@ -12,10 +16,6 @@
 #include "layer/passes/shadowpass.hpp"
 #include "math/clustercut.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/debug/gputimer.hpp"
-#include "platform/opengl/renderer/rendererapi.hpp"
-#include "platform/opengl/renderer/scenetarget.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/light/clusteredlights.hpp"
 #include "render/light/pointshadowmap.hpp"
 #include "render/light/shadowmap.hpp"
@@ -241,10 +241,9 @@ private:
     std::unique_ptr<sponge::render::ClusteredLights> clusteredLights;
     std::unique_ptr<passes::Prepass>                 prepass;
     std::unique_ptr<passes::Postpass>                post;
-    std::unique_ptr<sponge::platform::opengl::renderer::SceneTarget>
-                                            sceneTarget;
-    std::unique_ptr<passes::Shadowpass>     shadows;
-    std::unique_ptr<passes::Reflectionpass> reflections;
+    std::unique_ptr<sponge::gpu::SceneTarget>        sceneTarget;
+    std::unique_ptr<passes::Shadowpass>              shadows;
+    std::unique_ptr<passes::Reflectionpass>          reflections;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
@@ -336,7 +335,7 @@ private:
 
     // Capture runs only; null otherwise, which turns gpuBegin and gpuEnd into
     // no-ops.
-    mutable std::optional<sponge::platform::opengl::debug::GpuTimer> gpuTimer;
+    mutable std::optional<sponge::gpu::debug::GpuTimer> gpuTimer;
 
     void onWindowFocus(const sponge::event::WindowFocusEvent& event);
 
@@ -356,9 +355,8 @@ private:
     // What a draw with the lit (PBR) program reads that is the same for the
     // whole frame: light grid, camera, shadow map, SSAO and probe. The program
     // must be bound.
-    void bindLitShader(const std::shared_ptr<
-                           sponge::platform::opengl::renderer::Shader>& shader,
-                       const thread::MazeRenderFrame& frame) const;
+    void bindLitShader(const std::shared_ptr<sponge::gpu::Shader>& shader,
+                       const thread::MazeRenderFrame&              frame) const;
     // Names a pass in the GPU timer and in RenderDoc / Nsight captures.
     void gpuBegin(std::string_view name) const {
         passes::gpuBegin(gpuTimer, name);

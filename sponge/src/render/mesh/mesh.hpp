@@ -2,10 +2,10 @@
 
 #include "asset/format/modeldata.hpp"
 #include "asset/format/vertex.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texture.hpp"
 #include "math/clustercut.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/texture.hpp"
 
 #include <glm/glm.hpp>
 
@@ -30,19 +30,13 @@ class Mesh {
 public:
     Mesh(std::vector<sponge::asset::PackedVertex>&& vertices,
          std::size_t numVertices, std::vector<uint32_t>&& indices,
-         std::size_t numIndices,
-         std::vector<std::shared_ptr<platform::opengl::renderer::Texture>>&&
-                                                              textures,
-         std::shared_ptr<platform::opengl::renderer::Texture> normalTexture =
-             nullptr,
-         std::shared_ptr<platform::opengl::renderer::Texture> occlusionTexture =
-             nullptr,
-         std::shared_ptr<platform::opengl::renderer::Texture> emissiveTexture =
-             nullptr,
-         std::shared_ptr<platform::opengl::renderer::Texture>
-             metallicRoughnessTexture = nullptr,
-         std::shared_ptr<platform::opengl::renderer::Texture>
-               diffuseTransmissionTexture = nullptr,
+         std::size_t                                  numIndices,
+         std::vector<std::shared_ptr<gpu::Texture>>&& textures,
+         std::shared_ptr<gpu::Texture>                normalTexture = nullptr,
+         std::shared_ptr<gpu::Texture> occlusionTexture             = nullptr,
+         std::shared_ptr<gpu::Texture> emissiveTexture              = nullptr,
+         std::shared_ptr<gpu::Texture> metallicRoughnessTexture     = nullptr,
+         std::shared_ptr<gpu::Texture> diffuseTransmissionTexture   = nullptr,
          float metallicFactor = 0.F, float roughnessFactor = .5F,
          float clearcoatFactor = 0.F, float clearcoatRoughnessFactor = 0.F,
          const glm::vec4&         diffuseTransmission = { 1.F, 1.F, 1.F, 0.F },
@@ -57,10 +51,9 @@ public:
     // prepass and shadow programs use it, so their discards match the PBR
     // pass. ranges are the clusters to draw, relative to this mesh. Empty
     // draws LOD0. Returns the number of indices drawn.
-    size_t
-        draw(const std::shared_ptr<platform::opengl::renderer::Shader>& shader,
-             bool                                      alphaTest = false,
-             std::span<const sponge::math::IndexRange> ranges    = {}) const;
+    size_t draw(const std::shared_ptr<gpu::Shader>&       shader,
+                bool                                      alphaTest = false,
+                std::span<const sponge::math::IndexRange> ranges    = {}) const;
 
     // Debug view: the PBR program colors each range by its cluster depth.
     // Render thread only.
@@ -128,7 +121,7 @@ public:
     // models has to call it itself. GL thread only.
     static void initShader();
 
-    static std::shared_ptr<platform::opengl::renderer::Shader> getShader() {
+    static std::shared_ptr<gpu::Shader> getShader() {
         return defaultShader;
     }
 
@@ -147,14 +140,14 @@ private:
     std::vector<sponge::asset::MeshCluster> clusters;
     uint32_t                                lod0IndexCount = 0;
 
-    static constexpr std::string_view shaderName = "mesh";
-    static uint32_t                   meshProgramId;
-    static inline bool                lodTint = false;
-    static std::shared_ptr<platform::opengl::renderer::Shader> defaultShader;
+    static constexpr std::string_view   shaderName = "mesh";
+    static uint32_t                     meshProgramId;
+    static inline bool                  lodTint = false;
+    static std::shared_ptr<gpu::Shader> defaultShader;
 
     // The material uniforms draw() sets on every draw, found once.
     struct MaterialUniforms {
-        using Handle = platform::opengl::renderer::Shader::UniformHandle;
+        using Handle = gpu::Shader::UniformHandle;
         Handle hasNoTexture;
         Handle albedoUV;
         Handle hasNormalMap;
@@ -181,25 +174,23 @@ private:
     int32_t  baseVertex = 0;
     uint32_t firstIndex = 0;
 
-    std::vector<std::shared_ptr<platform::opengl::renderer::Texture>> textures;
-    std::shared_ptr<platform::opengl::renderer::Texture> normalTexture;
-    std::shared_ptr<platform::opengl::renderer::Texture> occlusionTexture;
-    std::shared_ptr<platform::opengl::renderer::Texture> emissiveTexture;
-    std::shared_ptr<platform::opengl::renderer::Texture>
-        metallicRoughnessTexture;
-    std::shared_ptr<platform::opengl::renderer::Texture>
-                             diffuseTransmissionTexture;
-    float                    metallicFactor;
-    float                    roughnessFactor;
-    float                    clearcoatFactor;
-    float                    clearcoatRoughnessFactor;
-    glm::vec4                diffuseTransmission;
-    glm::vec4                baseColorFactor;
-    sponge::asset::AlphaMode alphaMode;
-    float                    alphaCutoff;
-    bool                     doubleSided;
-    MeshUVTransforms         uvTransforms;
-    sponge::math::AABB       bounds;
+    std::vector<std::shared_ptr<gpu::Texture>> textures;
+    std::shared_ptr<gpu::Texture>              normalTexture;
+    std::shared_ptr<gpu::Texture>              occlusionTexture;
+    std::shared_ptr<gpu::Texture>              emissiveTexture;
+    std::shared_ptr<gpu::Texture>              metallicRoughnessTexture;
+    std::shared_ptr<gpu::Texture>              diffuseTransmissionTexture;
+    float                                      metallicFactor;
+    float                                      roughnessFactor;
+    float                                      clearcoatFactor;
+    float                                      clearcoatRoughnessFactor;
+    glm::vec4                                  diffuseTransmission;
+    glm::vec4                                  baseColorFactor;
+    sponge::asset::AlphaMode                   alphaMode;
+    float                                      alphaCutoff;
+    bool                                       doubleSided;
+    MeshUVTransforms                           uvTransforms;
+    sponge::math::AABB                         bounds;
 };
 
 }  // namespace sponge::render

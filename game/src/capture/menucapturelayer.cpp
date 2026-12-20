@@ -1,8 +1,8 @@
 #include "capture/menucapturelayer.hpp"
 
 #include "capture/capturepng.hpp"
+#include "gpu/readback.hpp"
 #include "maze.hpp"
-#include "platform/opengl/renderer/readback.hpp"
 
 #include <format>
 #include <utility>
@@ -22,7 +22,7 @@ bool MenuCaptureLayer::onUpdate(const double elapsedTime) {
         return true;
     }
     written = true;
-    writePng(sponge::platform::opengl::renderer::readBackBuffer(),
+    writePng(sponge::gpu::readBackBuffer(),
              std::format("capture_menu_{}.png", screen).c_str());
     Maze::get().exit();
     return true;

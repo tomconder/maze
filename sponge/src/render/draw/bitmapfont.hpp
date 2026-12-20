@@ -1,11 +1,11 @@
 #pragma once
 
 #include "asset/format/font.hpp"
-#include "platform/opengl/renderer/indexbuffer.hpp"
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/texture.hpp"
-#include "platform/opengl/renderer/vertexarray.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
+#include "gpu/indexbuffer.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texture.hpp"
+#include "gpu/vertexarray.hpp"
+#include "gpu/vertexbuffer.hpp"
 
 #include <glm/glm.hpp>
 
@@ -36,7 +36,7 @@ public:
                     const glm::vec3& color, bool tabularFigures = false);
     void     endPass();
 
-    std::shared_ptr<platform::opengl::renderer::Shader> getShader() const {
+    std::shared_ptr<gpu::Shader> getShader() const {
         return shader;
     }
 
@@ -49,12 +49,12 @@ private:
     // thread-safe: every layer that draws text does so on the render thread.
     std::vector<sponge::asset::font::ShapedGlyph> shaped;
 
-    sponge::asset::font::Font                                 font;
-    std::unique_ptr<platform::opengl::renderer::Texture>      texture;
-    std::shared_ptr<platform::opengl::renderer::Shader>       shader;
-    std::unique_ptr<platform::opengl::renderer::VertexBuffer> vbo;
-    std::unique_ptr<platform::opengl::renderer::VertexArray>  vao;
-    std::unique_ptr<platform::opengl::renderer::IndexBuffer>  ebo;
+    sponge::asset::font::Font          font;
+    std::unique_ptr<gpu::Texture>      texture;
+    std::shared_ptr<gpu::Shader>       shader;
+    std::unique_ptr<gpu::VertexBuffer> vbo;
+    std::unique_ptr<gpu::VertexArray>  vao;
+    std::unique_ptr<gpu::IndexBuffer>  ebo;
 };
 
 }  // namespace sponge::render

@@ -6,7 +6,7 @@
 #include <span>
 #include <string>
 
-namespace sponge::platform::opengl::renderer {
+namespace sponge::gpu {
 
 enum LoadFlag : uint8_t {
     None = 0,
@@ -51,4 +51,4 @@ private:
     void loadFromKtx2(std::span<const uint8_t> bytes, uint8_t flag);
 };
 
-}  // namespace sponge::platform::opengl::renderer
+}  // namespace sponge::gpu

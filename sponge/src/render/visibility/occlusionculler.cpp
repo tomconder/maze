@@ -1,13 +1,13 @@
 #include "render/visibility/occlusionculler.hpp"
 
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "render/draw/unitcube.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 OcclusionCuller::OcclusionCuller(const size_t objectCount) :
     queries(objectCount, 0), visible(objectCount, 1), issued(objectCount, 0) {
@@ -23,9 +23,9 @@ OcclusionCuller::OcclusionCuller(const size_t objectCount) :
         .vertexShader   = "occlusionbox.vert",
         .fragmentShader = "occlusionbox.frag",
     });
-    vao    = std::make_unique<platform::opengl::renderer::VertexArray>();
-    vbo    = std::make_unique<platform::opengl::renderer::VertexBuffer>(
-        unitCubeVertices.data(), sizeof(unitCubeVertices));
+    vao    = std::make_unique<gpu::VertexArray>();
+    vbo    = std::make_unique<gpu::VertexBuffer>(unitCubeVertices.data(),
+                                                 sizeof(unitCubeVertices));
     vao->setVertexBuffer(*vbo, sizeof(glm::vec3));
 
     constexpr uint32_t positionLoc = 0;
