@@ -69,3 +69,10 @@ repos:
         language: system
         pass_filenames: false
         files: \.(slang|hpp)$|manifest\.yaml$
+
+      - id: game-includes
+        name: Game code includes no new GPU or platform headers
+        entry: python tools/scripts/check_game_includes.py
+        language: system
+        pass_filenames: false
+        files: ^game/src/.*\.(cpp|hpp)$|^tools/scripts/check_game_includes\.py$
