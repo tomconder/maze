@@ -109,23 +109,21 @@ void ReflectionProbe::beginFace(const int face) const {
                      .width      = faceSize,
                      .height     = faceSize,
                      .clearColor = flatSky,
-                     .clearDepth = 1.F });
-    gpu::setDepthWrite(true);
+                     .clearDepth = 1.F,
+                     .state      = gpu::PipelineState{} });
 
     if (environment) {
         // After the clears: a clear with a program bound recompiles it on
         // NVIDIA. The image goes in behind the scene, with no depth test, so
         // it neither writes depth nor hides anything drawn after it.
-        gpu::setDepthTest(false);
-        gpu::setBlend(false);
+        const gpu::StateScope scope;
+        gpu::apply({ .depthTest = false, .blend = false });
         skyShader->bind();
         environment->bind(0);
         skyShader->setInteger("face", face);
         quad.draw();
         skyShader->unbind();
         glBindTextureUnit(0, 0);
-        gpu::setBlend(true);
-        gpu::setDepthTest(true);
     }
 }
 
@@ -146,9 +144,10 @@ void ReflectionProbe::prefilter() const {
     glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                    0);
     gpu::beginPass(
-        { .target = { fbo }, .width = faceSize, .height = faceSize });
-    gpu::setDepthTest(false);
-    gpu::setBlend(false);
+        { .target = { fbo },
+          .width  = faceSize,
+          .height = faceSize,
+          .state  = gpu::PipelineState{ .depthTest = false, .blend = false } });
 
     shader->bind();
     glBindTextureUnit(0, captureCube);
@@ -193,8 +192,6 @@ void ReflectionProbe::prefilter() const {
     irradianceShader->unbind();
 
     glBindTextureUnit(0, 0);
-    gpu::setBlend(true);
-    gpu::setDepthTest(true);
     end();
 }
 
