@@ -20,7 +20,6 @@ ALLOWED = {
     "gpu/scenetarget.hpp",
     "gpu/shader.hpp",
     "gpu/texturehandle.hpp",
-    "platform/glfw/core/application.hpp",
 }
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+([<"])([^>"]+)[>"]')

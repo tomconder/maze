@@ -13,6 +13,7 @@ namespace {
 struct Saved {
     bool                         viewport = false;
     std::array<GLint, 4>         rect{};
+    GLint                        framebuffer = 0;
     std::optional<PipelineState> state;
 };
 
@@ -33,6 +34,7 @@ void beginPass(const PassInfo& info) {
     if (info.state) {
         entry.state = currentState();
     }
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &entry.framebuffer);
     saved.push_back(entry);
 
     glBindFramebuffer(GL_FRAMEBUFFER, info.target.id);
@@ -63,11 +65,12 @@ void beginPass(const PassInfo& info) {
 }
 
 void endPass() {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (saved.empty()) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return;
     }
     const auto entry = saved.back();
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(entry.framebuffer));
     if (entry.viewport) {
         setViewport(entry.rect[0], entry.rect[1], entry.rect[2], entry.rect[3]);
     }

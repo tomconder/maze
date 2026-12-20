@@ -15,6 +15,8 @@ using gpu::AssetManager;
 
 constexpr auto faceFormats =
     gpu::makeFormats({ gpu::ColorFormat::Rgba16F }, gpu::DepthFormat::D24);
+constexpr auto prefilterFormats =
+    gpu::makeFormats({ gpu::ColorFormat::Rgba16F }, gpu::DepthFormat::None);
 
 namespace {
 // The background when there is no environment image: a flat grey, in linear
@@ -147,7 +149,7 @@ void ReflectionProbe::prefilter() const {
     glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                    0);
     gpu::beginPass(
-        { .target = { fbo, faceFormats },
+        { .target = { fbo, prefilterFormats },
           .width  = faceSize,
           .height = faceSize,
           .state  = gpu::PipelineState{ .depthTest = false, .blend = false } });

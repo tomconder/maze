@@ -49,8 +49,8 @@ inline uint32_t createDepthRenderbuffer(const uint32_t width,
     uint32_t id = 0;
     glCreateRenderbuffers(1, &id);
     glNamedRenderbufferStorage(id, GL_DEPTH_COMPONENT24,
-                               static_cast<GLsizei>(width),
-                               static_cast<GLsizei>(height));
+                               static_cast<GLsizei>(std::max(width, 1U)),
+                               static_cast<GLsizei>(std::max(height, 1U)));
     return id;
 }
 
