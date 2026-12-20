@@ -57,6 +57,7 @@ void FXAA::end() const {
 void FXAA::apply() const {
     // Depth testing would discard full-screen quad fragments behind anything
     // left in the depth buffer from the scene pass — disable for this blit.
+    const gpu::StateScope scope;
     gpu::setDepthTest(false);
 
     shader->bind();
@@ -68,8 +69,6 @@ void FXAA::apply() const {
     quad.draw();
 
     shader->unbind();
-
-    gpu::setDepthTest(true);
 }
 
 void FXAA::resize(const uint32_t newWidth, const uint32_t newHeight) {
