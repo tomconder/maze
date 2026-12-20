@@ -5,7 +5,7 @@
 #include "input/inputcontext.hpp"
 #include "input/mousecode.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "render/draw/projection2d.hpp"
+#include "render/draw/drawlist.hpp"
 #include "ui/button.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menuselection.hpp"
@@ -151,34 +151,35 @@ void ScrollMenu::handleInput() {
 bool ScrollMenu::onUpdate(const double elapsedTime) {
     handleInput();
 
-    sponge::render::setProjection2D(camera->getProjection());
+    sponge::render::DrawList list;
+    list.setProjection2D(camera->getProjection());
 
     const auto width  = static_cast<float>(camera->getWidth());
     const auto height = static_cast<float>(camera->getHeight());
     scroll.step(static_cast<float>(elapsedTime));
-    quad->render({ 0.F, 0.F }, { width, height }, backgroundColor);
+    list.quad(*quad, { 0.F, 0.F }, { width, height }, backgroundColor);
 
-    scroll.beginClip(height);
+    scroll.beginClip(list, height);
     for (size_t row = 0; row < menuStyle.rowCount; row++) {
         if (!scroll.shows(row)) {
             continue;
         }
         const auto [x, y, w, h] = rowRect(row);
         if (isSelectable(row)) {
-            renderRowBackground(row, x, y, w, h);
+            renderRowBackground(list, row, x, y, w, h);
         }
-        renderRow(row, y);
+        renderRow(list, row, y);
     }
-    scroll.endClip();
+    scroll.endClip(list);
 
-    scroll.render(*quad);
+    scroll.render(list, *quad);
 
     // the strip lines up with the rows, so it starts at the first row's edge
-    ui::renderTabBar(menuStyle.tab, font, camera->getProjection(), width,
+    ui::renderTabBar(list, menuStyle.tab, font, camera->getProjection(), width,
                      layout->tabBarRects());
 
-    ui::renderKeyHints(menuStyle.keyHints, font, camera->getProjection(), width,
-                       layout->keyHintRects(), hoveredHint);
+    ui::renderKeyHints(list, menuStyle.keyHints, font, camera->getProjection(),
+                       width, layout->keyHintRects(), hoveredHint);
 
     if (!isActive()) {
         confirmGate.reset();
@@ -188,17 +189,18 @@ bool ScrollMenu::onUpdate(const double elapsedTime) {
     return true;
 }
 
-void ScrollMenu::renderRowBackground(const size_t row, const float x,
+void ScrollMenu::renderRowBackground(sponge::render::DrawList& list,
+                                     const size_t row, const float x,
                                      const float y, const float w,
                                      const float h) const {
     const bool isSelected = selected == row;
     const bool isHovered  = hovered == row;
-    quad->render({ x, y }, { x + w, y + h },
-                 isSelected ? selectedColor :
-                 isHovered  ? hoverColor :
-                              rowColor,
-                 cornerRadius, isSelected ? selectedBorderWidth : 0.F,
-                 glm::vec4{ 1.F });
+    list.quad(*quad, { x, y }, { x + w, y + h },
+              isSelected ? selectedColor :
+              isHovered  ? hoverColor :
+                           rowColor,
+              cornerRadius, isSelected ? selectedBorderWidth : 0.F,
+              glm::vec4{ 1.F });
 }
 
 std::tuple<float, float, float, float>

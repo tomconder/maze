@@ -113,7 +113,7 @@ float tabBarHeight(const float windowWidth) {
     return metrics.iconSize + metrics.marginY * 2.F;
 }
 
-void renderTabBar(const OptionTab                    active,
+void renderTabBar(sponge::render::DrawList& list, const OptionTab active,
                   const std::shared_ptr<BitmapFont>& font,
                   const glm::mat4& projection, const float windowWidth,
                   const TabBarRects& rects) {
@@ -123,36 +123,33 @@ void renderTabBar(const OptionTab                    active,
     const auto& highlight = rects.tabs[index];
     const auto& dot       = rects.dots[index];
 
-    highlightQuad().render(
-        { highlight.x, highlight.y },
-        { highlight.x + highlight.width, highlight.y + highlight.height },
-        activeFillColor);
+    list.quad(highlightQuad(), { highlight.x, highlight.y },
+              { highlight.x + highlight.width, highlight.y + highlight.height },
+              activeFillColor);
 
     // a square with a half-width radius is a circle
-    highlightQuad().render({ dot.x, dot.y },
-                           { dot.x + dot.width, dot.y + dot.height },
-                           activeDotColor, dot.width / 2.F);
+    list.quad(highlightQuad(), { dot.x, dot.y },
+              { dot.x + dot.width, dot.y + dot.height }, activeDotColor,
+              dot.width / 2.F);
 
-    font->beginPass(metrics.size);
     for (size_t i = 0; i < tabCount; i++) {
         const bool isActive = static_cast<size_t>(active) == i;
-        font->render(optionTabLabels[i],
-                     { rects.labels[i].x, rects.labels[i].y },
-                     isActive ? activeColor : inactiveColor);
+        list.text(*font, metrics.size, optionTabLabels[i],
+                  { rects.labels[i].x, rects.labels[i].y },
+                  isActive ? activeColor : inactiveColor);
     }
-    font->endPass();
 
     const bool gamepad  = usingGamepad();
     const auto prevIcon = gamepad ? prevPadIcon : prevKeyIcon;
     const auto nextIcon = gamepad ? nextPadIcon : nextKeyIcon;
 
     // every prompt shares the one sprite shader
-    sponge::render::Sprite::setProjection(projection);
+    list.setSpriteProjection(projection);
 
-    promptSprite(prevIcon).render({ rects.prev.x, rects.prev.y },
-                                  { rects.prev.width, rects.prev.height }, 1.F);
-    promptSprite(nextIcon).render({ rects.next.x, rects.next.y },
-                                  { rects.next.width, rects.next.height }, 1.F);
+    list.sprite(promptSprite(prevIcon), { rects.prev.x, rects.prev.y },
+                { rects.prev.width, rects.prev.height }, 1.F);
+    list.sprite(promptSprite(nextIcon), { rects.next.x, rects.next.y },
+                { rects.next.width, rects.next.height }, 1.F);
 }
 
 std::optional<OptionTab> tabBarHitTest(const TabBarRects& rects,

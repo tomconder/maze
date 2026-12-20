@@ -28,14 +28,13 @@ void Button::attach(const YGNodeRef box) {
     node = box;
 }
 
-bool Button::onUpdate(const double) const {
+bool Button::onUpdate(sponge::render::DrawList& list, const double) const {
     const auto box      = nodeRect(node);
     const auto textRect = nodeRect(YGNodeGetChild(node, 0));
-    quad->render({ box.x, box.y }, { box.x + box.width, box.y + box.height },
-                 color, cornerRadius, borderWidth, borderColor);
-    font->beginPass(textSize);
-    font->render(text, { textRect.x, textRect.y }, textColor);
-    font->endPass();
+    list.quad(*quad, { box.x, box.y },
+              { box.x + box.width, box.y + box.height }, color, cornerRadius,
+              borderWidth, borderColor);
+    list.text(*font, textSize, text, { textRect.x, textRect.y }, textColor);
 
     return true;
 }

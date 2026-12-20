@@ -286,29 +286,29 @@ void OptionMenu::onClosed() {
     resetSelectionToCurrentState();
 }
 
-void OptionMenu::renderRowLabel(const size_t row, const float y,
+void OptionMenu::renderRowLabel(sponge::render::DrawList& list,
+                                const size_t row, const float y,
                                 const std::string_view label,
                                 const glm::vec3&       color) const {
     const auto& labelFont = menuFont();
     const auto  rect      = ui::partRect(rowNode(row), ui::labelPart, y);
-    labelFont->beginPass(menuFontSize());
-    labelFont->render(label, { rect.x, rect.y }, color);
-    labelFont->endPass();
+    list.text(*labelFont, menuFontSize(), label, { rect.x, rect.y }, color);
 }
 
-void OptionMenu::renderRow(const size_t row, const float y) {
+void OptionMenu::renderRow(sponge::render::DrawList& list, const size_t row,
+                           const float y) {
     const auto item  = optionRows[row].item;
     const auto label = optionRows[row].label;
     if (isHeading(item)) {
-        renderRowLabel(row, y, label, headingColor);
+        renderRowLabel(list, row, y, label, headingColor);
     } else if (item == OptionMenuItem::MaxFrameRate) {
-        frameRateSlider->onUpdate(y, label);
-    } else if (auto* const list = listFor(item); list != nullptr) {
-        list->setAppliedIndex(appliedIndexFor(item));
-        list->onUpdate(y, label);
+        frameRateSlider->onUpdate(list, y, label);
+    } else if (auto* const selectList = listFor(item); selectList != nullptr) {
+        selectList->setAppliedIndex(appliedIndexFor(item));
+        selectList->onUpdate(list, y, label);
     } else {
-        renderRowLabel(row, y, label, textColor);
-        checkboxFor(item)->onUpdate(y, *pendingFor(item));
+        renderRowLabel(list, row, y, label, textColor);
+        checkboxFor(item)->onUpdate(list, y, *pendingFor(item));
     }
 }
 

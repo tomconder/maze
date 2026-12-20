@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/draw/bitmapfont.hpp"
+#include "render/draw/drawlist.hpp"
 #include "ui/layouttypes.hpp"
 
 #include <glm/glm.hpp>
@@ -74,7 +75,7 @@ std::array<TextSize, tabCount> tabLabelSizes(float              windowWidth,
 // bracketing them with the prompts that switch tab. Shares the caller's font
 // and quad shaders, so the caller must already have set their projection this
 // frame.
-void renderTabBar(OptionTab                                          active,
+void renderTabBar(sponge::render::DrawList& list, OptionTab active,
                   const std::shared_ptr<sponge::render::BitmapFont>& font,
                   const glm::mat4& projection, float windowWidth,
                   const TabBarRects& rects);

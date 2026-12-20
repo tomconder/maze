@@ -62,7 +62,8 @@ bool KeyMapMenu::takesInput() const {
     return !rebindingRow && !Maze::get().getConfirmMenu()->isActive();
 }
 
-void KeyMapMenu::renderRow(const size_t row, const float y) {
+void KeyMapMenu::renderRow(sponge::render::DrawList& list, const size_t row,
+                           const float y) {
     const auto& labelFont = menuFont();
     const auto  labelSize = menuFontSize();
 
@@ -77,12 +78,11 @@ void KeyMapMenu::renderRow(const size_t row, const float y) {
     const auto valueRect =
         ui::partRect(rowNode(row), ui::bindingparts::value, y);
 
-    labelFont->beginPass(labelSize);
-    labelFont->render(bindingRows[row].label, { labelRect.x, labelRect.y },
-                      textColor);
-    labelFont->render(value, { valueRect.x - valueWidth, valueRect.y },
-                      capturing ? captureColor : textColor);
-    labelFont->endPass();
+    list.text(*labelFont, labelSize, bindingRows[row].label,
+              { labelRect.x, labelRect.y }, textColor);
+    list.text(*labelFont, labelSize, value,
+              { valueRect.x - valueWidth, valueRect.y },
+              capturing ? captureColor : textColor);
 }
 
 void KeyMapMenu::onRowKeys(const size_t /*row*/,

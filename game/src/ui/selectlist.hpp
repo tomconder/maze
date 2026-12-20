@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/draw/bitmapfont.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 
 #include <yoga/Yoga.h>
@@ -57,7 +58,8 @@ public:
 
     // y is the top of the row as drawn, which differs from the row node when
     // the rows scroll.
-    void onUpdate(float y, std::string_view label);
+    void onUpdate(sponge::render::DrawList& list, float y,
+                  std::string_view label);
 
     // One dot per item under the value: the selected item is lit, and so is
     // the applied one, which can differ.
@@ -83,7 +85,7 @@ private:
 
     std::unique_ptr<sponge::render::Quad> quad;
 
-    void renderDots(float y) const;
+    void renderDots(sponge::render::DrawList& list, float y) const;
 };
 
 }  // namespace game::ui

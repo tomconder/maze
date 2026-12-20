@@ -97,7 +97,8 @@ void ConfirmDialog::onMouseMoved(const glm::vec2& position) {
     updateButtonHover(cancelButton.get(), position);
 }
 
-ConfirmResult ConfirmDialog::onUpdate(const double elapsedTime,
+ConfirmResult ConfirmDialog::onUpdate(sponge::render::DrawList& list,
+                                      const double              elapsedTime,
                                       const float width, const float height) {
     if (timed) {
         remaining -= static_cast<float>(elapsedTime);
@@ -114,22 +115,21 @@ ConfirmResult ConfirmDialog::onUpdate(const double elapsedTime,
                               std::nullopt);
 
     const auto panel = nodeRect(layout->panelNode);
-    quad->render({ 0.F, 0.F }, { width, height }, dimColor);
-    quad->render({ panel.x, panel.y },
-                 { panel.x + panel.width, panel.y + panel.height }, panelColor,
-                 cornerRadius, panelBorderSize, panelBorder);
+    list.quad(*quad, { 0.F, 0.F }, { width, height }, dimColor);
+    list.quad(*quad, { panel.x, panel.y },
+              { panel.x + panel.width, panel.y + panel.height }, panelColor,
+              cornerRadius, panelBorderSize, panelBorder);
 
-    font->beginPass(fontSize);
     const auto titleRect   = nodeRect(layout->titleNode);
     const auto messageRect = nodeRect(layout->messageNode);
-    font->render(title, { titleRect.x, titleRect.y }, textColor);
-    font->render(message, { messageRect.x, messageRect.y }, textColor);
+    list.text(*font, fontSize, title, { titleRect.x, titleRect.y }, textColor);
+    list.text(*font, fontSize, message, { messageRect.x, messageRect.y },
+              textColor);
     if (timed) {
         const auto countdownRect = nodeRect(layout->countdownNode);
-        font->render(countdownText, { countdownRect.x, countdownRect.y },
-                     countdownColor);
+        list.text(*font, fontSize, countdownText,
+                  { countdownRect.x, countdownRect.y }, countdownColor);
     }
-    font->endPass();
 
     for (const auto& [button, selected] :
          { std::pair{ acceptButton.get(), acceptChosen },
@@ -139,7 +139,7 @@ ConfirmResult ConfirmDialog::onUpdate(const double elapsedTime,
             button->setBorderWidth(2.F);
             button->setBorderColor(buttonBorder);
         }
-        button->onUpdate(elapsedTime);
+        button->onUpdate(list, elapsedTime);
     }
 
     return ConfirmResult::Pending;

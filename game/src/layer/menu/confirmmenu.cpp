@@ -4,7 +4,7 @@
 #include "input/inputcontext.hpp"
 #include "platform/glfw/core/application.hpp"
 #include "render/draw/bitmapfont.hpp"
-#include "render/draw/projection2d.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
 #include "ui/menufontsize.hpp"
@@ -82,9 +82,10 @@ bool ConfirmMenu::onUpdate(const double elapsedTime) {
     }
     wasActiveLastFrame = true;
 
-    sponge::render::setProjection2D(orthoCamera->getProjection());
+    sponge::render::DrawList list;
+    list.setProjection2D(orthoCamera->getProjection());
     dialog->setFontSize(ui::menuFontSizeForWidth(orthoCamera->getWidth()));
-    finish(dialog->onUpdate(elapsedTime,
+    finish(dialog->onUpdate(list, elapsedTime,
                             static_cast<float>(orthoCamera->getWidth()),
                             static_cast<float>(orthoCamera->getHeight())));
     return true;

@@ -6,7 +6,7 @@
 #include "input/mousecode.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "render/draw/projection2d.hpp"
+#include "render/draw/drawlist.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menuselection.hpp"
 
@@ -117,24 +117,25 @@ bool ButtonMenu::onUpdate(const double elapsedTime) {
         return true;
     }
 
-    sponge::render::setProjection2D(camera->getProjection());
+    sponge::render::DrawList list;
+    list.setProjection2D(camera->getProjection());
 
     const auto width  = static_cast<float>(camera->getWidth());
     const auto height = static_cast<float>(camera->getHeight());
 
     if (quad) {
-        quad->render({ 0.F, 0.F }, { width, height },
-                     *menuStyle.backgroundColor);
+        list.quad(*quad, { 0.F, 0.F }, { width, height },
+                  *menuStyle.backgroundColor);
     }
 
     for (size_t i = 0; i < buttons.size(); i++) {
         ui::updateMenuButtonVisuals(buttons[i].get(), selected == i,
                                     menuStyle.selectedColor);
-        buttons[i]->onUpdate(elapsedTime);
+        buttons[i]->onUpdate(list, elapsedTime);
     }
 
-    ui::renderKeyHints(menuStyle.keyHints, font, camera->getProjection(), width,
-                       layout->keyHintRects());
+    ui::renderKeyHints(list, menuStyle.keyHints, font, camera->getProjection(),
+                       width, layout->keyHintRects());
 
     if (!isActive()) {
         confirmGate.reset();

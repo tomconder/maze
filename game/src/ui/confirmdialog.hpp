@@ -2,6 +2,7 @@
 
 #include "platform/glfw/core/inputmanager.hpp"
 #include "render/draw/bitmapfont.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 #include "ui/button.hpp"
 #include "ui/confirmlayout.hpp"
@@ -40,7 +41,8 @@ public:
     void onMouseMoved(const glm::vec2& position);
 
     // Counts down and draws over the whole window.
-    ConfirmResult onUpdate(double elapsedTime, float width, float height);
+    ConfirmResult onUpdate(sponge::render::DrawList& list, double elapsedTime,
+                           float width, float height);
 
 private:
     std::string                                 title;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/draw/bitmapfont.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 
 #include <glm/glm.hpp>
@@ -33,7 +34,7 @@ public:
     // draws.
     void attach(YGNodeRef box);
 
-    bool onUpdate(double elapsedTime) const;
+    bool onUpdate(sponge::render::DrawList& list, double elapsedTime) const;
 
     bool isInside(const glm::vec2& position) const;
 

@@ -26,11 +26,13 @@ void Checkbox::attach(const YGNodeRef row) {
     rowNode = row;
 }
 
-void Checkbox::onUpdate(const float y, const bool checked) {
+void Checkbox::onUpdate(sponge::render::DrawList& list, const float y,
+                        const bool checked) {
     const auto box = partRect(rowNode, boxPart, y);
-    quad->render({ box.x, box.y }, { box.x + box.width, box.y + box.height },
-                 checked ? checkedFill : uncheckedFill, cornerRadius,
-                 borderWidth, checked ? checkedBorder : uncheckedBorder);
+    list.quad(*quad, { box.x, box.y },
+              { box.x + box.width, box.y + box.height },
+              checked ? checkedFill : uncheckedFill, cornerRadius, borderWidth,
+              checked ? checkedBorder : uncheckedBorder);
 }
 
 bool Checkbox::isInside(const float mouseX, const float mouseY,

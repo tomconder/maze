@@ -129,7 +129,8 @@ std::vector<KeyHintSize> keyHintSizes(const std::span<const KeyHint> hints,
     return sizes;
 }
 
-void renderKeyHints(const std::span<const KeyHint>     hints,
+void renderKeyHints(sponge::render::DrawList&          list,
+                    const std::span<const KeyHint>     hints,
                     const std::shared_ptr<BitmapFont>& font,
                     const glm::mat4& projection, const float windowWidth,
                     const std::span<const KeyHintRects> rects,
@@ -142,18 +143,16 @@ void renderKeyHints(const std::span<const KeyHint>     hints,
     const bool gamepad = usingGamepad();
 
     // every prompt shares the one sprite shader
-    sponge::render::Sprite::setProjection(projection);
+    list.setSpriteProjection(projection);
 
     for (size_t i = 0; i < hints.size(); i++) {
         const auto& [hint, icon, label] = rects[i];
 
-        promptSprite(iconOf(hints[i], gamepad))
-            .render({ icon.x, icon.y }, { icon.width, icon.height }, 1.F);
+        list.sprite(promptSprite(iconOf(hints[i], gamepad)), { icon.x, icon.y },
+                    { icon.width, icon.height }, 1.F);
 
-        font->beginPass(size);
-        font->render(hints[i].label, { label.x, label.y },
-                     hovered == i ? hoverColor : labelColor);
-        font->endPass();
+        list.text(*font, size, hints[i].label, { label.x, label.y },
+                  hovered == i ? hoverColor : labelColor);
     }
 }
 

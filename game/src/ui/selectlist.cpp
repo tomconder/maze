@@ -97,7 +97,8 @@ bool SelectList::hasRight() const {
     return !disabled && !items.empty() && selectedIndex + 1 < items.size();
 }
 
-void SelectList::onUpdate(const float y, const std::string_view label) {
+void SelectList::onUpdate(sponge::render::DrawList& list, const float y,
+                          const std::string_view label) {
     const auto part = [&](const int index) {
         return partRect(rowNode, index, y);
     };
@@ -117,19 +118,20 @@ void SelectList::onUpdate(const float y, const std::string_view label) {
 
     const auto& color = disabled ? arrowDisabledColor : textColor;
 
-    font->beginPass(fontSize);
-    font->render(label, { labelRect.x, labelRect.y }, color);
-    font->render(leftArrow, { leftArrowRect.x, leftArrowRect.y },
-                 hasLeft() ? textColor : arrowDisabledColor);
-    font->render(value, { valueX, valueRect.y }, color, tabularFigures);
-    font->render(rightArrow, { rightArrowRect.x, rightArrowRect.y },
-                 hasRight() ? textColor : arrowDisabledColor);
-    font->endPass();
+    list.text(*font, fontSize, label, { labelRect.x, labelRect.y }, color);
+    list.text(*font, fontSize, leftArrow, { leftArrowRect.x, leftArrowRect.y },
+              hasLeft() ? textColor : arrowDisabledColor);
+    list.text(*font, fontSize, value, { valueX, valueRect.y }, color,
+              tabularFigures);
+    list.text(*font, fontSize, rightArrow,
+              { rightArrowRect.x, rightArrowRect.y },
+              hasRight() ? textColor : arrowDisabledColor);
 
-    renderDots(y);
+    renderDots(list, y);
 }
 
-void SelectList::renderDots(const float y) const {
+void SelectList::renderDots(sponge::render::DrawList& list,
+                            const float               y) const {
     auto* const dots = YGNodeGetChild(
         YGNodeGetChild(rowNode, selectparts::value), selectparts::dots);
     for (size_t i = 0; i < YGNodeGetChildCount(dots); i++) {
@@ -138,9 +140,9 @@ void SelectList::renderDots(const float y) const {
                                dotColorCurrent :
                            i == selectedIndex ? dotColorDisplay :
                                                 dotColorDefault;
-        quad->render({ dot.x, dot.y },
-                     { dot.x + dot.width, dot.y + dot.height }, color,
-                     dotRadius(fontSize));
+        list.quad(*quad, { dot.x, dot.y },
+                  { dot.x + dot.width, dot.y + dot.height }, color,
+                  dotRadius(fontSize));
     }
 }
 

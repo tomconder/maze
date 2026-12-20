@@ -83,8 +83,9 @@ void AudioMenu::applyVolume(const AudioMenuItem item, const bool save) const {
     }
 }
 
-void AudioMenu::renderRow(const size_t row, const float y) {
-    sliders[row]->onUpdate(y, volumeLabels[row]);
+void AudioMenu::renderRow(sponge::render::DrawList& list, const size_t row,
+                          const float y) {
+    sliders[row]->onUpdate(list, y, volumeLabels[row]);
 }
 
 void AudioMenu::onRowKeys(const size_t                        row,

@@ -68,7 +68,8 @@ void Slider::attach(const YGNodeRef row) {
     rowNode = row;
 }
 
-void Slider::onUpdate(const float y, const std::string_view label) {
+void Slider::onUpdate(sponge::render::DrawList& list, const float y,
+                      const std::string_view label) {
     const auto part = [&](const int index) {
         return partRect(rowNode, index, y);
     };
@@ -90,37 +91,38 @@ void Slider::onUpdate(const float y, const std::string_view label) {
         return glm::vec4(glm::vec3(color) * dim, color.a);
     };
 
-    quad->render({ tStartX, trackY }, { tStartX + trackW, trackY + trackH },
-                 faded(trackColor), trackH / 2.F);
+    list.quad(*quad, { tStartX, trackY }, { tStartX + trackW, trackY + trackH },
+              faded(trackColor), trackH / 2.F);
 
     const float fillWidth = trackW * value;
     if (fillWidth > 0.F) {
-        quad->render({ tStartX, trackY },
-                     { tStartX + fillWidth, trackY + trackH }, faded(fillColor),
-                     trackH / 2.F);
+        list.quad(*quad, { tStartX, trackY },
+                  { tStartX + fillWidth, trackY + trackH }, faded(fillColor),
+                  trackH / 2.F);
     }
 
     const float handleCenterX = tStartX + fillWidth;
     const float handleCenterY = trackY + trackH / 2.F;
-    quad->render({ handleCenterX - radius, handleCenterY - radius },
-                 { handleCenterX + radius, handleCenterY + radius },
-                 faded(handleColor), radius, handleBorderWidth * scale(),
-                 faded(handleBorderColor));
+    list.quad(*quad, { handleCenterX - radius, handleCenterY - radius },
+              { handleCenterX + radius, handleCenterY + radius },
+              faded(handleColor), radius, handleBorderWidth * scale(),
+              faded(handleBorderColor));
 
     const auto& color = disabled ? arrowDisabledColor : textColor;
-    font->beginPass(fontSize);
-    font->render(label, { labelRect.x, labelRect.y }, color);
-    font->render(leftArrowText, { leftArrowRect.x, leftArrowRect.y },
-                 !disabled && value > 0.F ? textColor : arrowDisabledColor);
-    font->render(rightArrowText, { rightArrowRect.x, rightArrowRect.y },
-                 !disabled && value < 1.F ? textColor : arrowDisabledColor);
+    list.text(*font, fontSize, label, { labelRect.x, labelRect.y }, color);
+    list.text(*font, fontSize, leftArrowText,
+              { leftArrowRect.x, leftArrowRect.y },
+              !disabled && value > 0.F ? textColor : arrowDisabledColor);
+    list.text(*font, fontSize, rightArrowText,
+              { rightArrowRect.x, rightArrowRect.y },
+              !disabled && value < 1.F ? textColor : arrowDisabledColor);
 
     const auto valueStr =
         valueText.empty() ?
             fmt::format("{}%", static_cast<int>(std::lround(value * 100.F))) :
             valueText;
-    font->render(valueStr, { valueRect.x, valueRect.y }, color, true);
-    font->endPass();
+    list.text(*font, fontSize, valueStr, { valueRect.x, valueRect.y }, color,
+              true);
 }
 
 bool Slider::isInsideTrack(const float mouseX) const {
