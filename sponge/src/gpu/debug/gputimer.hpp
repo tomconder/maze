@@ -1,7 +1,5 @@
 #pragma once
 
-#include "gpu/gl.hpp"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -80,7 +78,7 @@ private:
         double   periodMs;
     };
 
-    std::array<GLuint, depth * maxPerFrame>           queries{};
+    std::array<uint32_t, depth * maxPerFrame>         queries{};
     std::array<std::string_view, depth * maxPerFrame> names{};
     std::array<size_t, depth>                         counts{};
     std::vector<Sample>                               samples;
@@ -92,10 +90,10 @@ private:
 
     // Start and end timestamp of each slot's frame. `stamped` is set once the
     // end is issued, so a slot that never ended is not read.
-    std::array<GLuint, depth * 2> stamps{};
-    std::array<bool, depth>       stamped{};
-    GLuint64                      previousStartNs = 0;
-    std::vector<FrameSample>      frameSamples;
+    std::array<uint32_t, depth * 2> stamps{};
+    std::array<bool, depth>         stamped{};
+    uint64_t                        previousStartNs = 0;
+    std::vector<FrameSample>        frameSamples;
 };
 
 }  // namespace sponge::gpu::debug

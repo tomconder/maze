@@ -13,9 +13,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace sponge::gpu {
+
+// shader.hpp spells these types without glad.
+static_assert(std::is_same_v<int32_t, GLint>);
+static_assert(std::is_same_v<int32_t, GLsizei>);
+static_assert(std::is_same_v<uint32_t, GLenum>);
 
 Shader::Shader(const ShaderCreateInfo& createInfo) {
     assert(!createInfo.name.empty());
