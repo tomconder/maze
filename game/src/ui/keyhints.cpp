@@ -1,7 +1,6 @@
 #include "ui/keyhints.hpp"
 
 #include "app/application.hpp"
-#include "gpu/shader.hpp"
 #include "input/activedevice.hpp"
 #include "input/inputmanager.hpp"
 #include "input/inputsnapshot.hpp"
