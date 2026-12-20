@@ -5,10 +5,10 @@
 #include "gpu/rendererapi.hpp"
 #include "imgui/glfwmanager.hpp"
 #include "imgui/noopmanager.hpp"
+#include "input/inputmanager.hpp"
 #include "layer/layer.hpp"
 #include "layer/layerstack.hpp"
 #include "logging/log.hpp"
-#include "platform/glfw/core/inputmanager.hpp"
 #include "platform/glfw/core/window.hpp"
 #include "thread/worker.hpp"
 
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace sponge::platform::glfw::core {
+namespace sponge::app {
 struct ApplicationSpecification {
     std::string_view          name   = "Sponge";
     uint32_t                  width  = 1600;
@@ -118,14 +118,14 @@ public:
         return *instance;
     }
 
-    std::shared_ptr<Window> getWindow() const {
+    std::shared_ptr<platform::glfw::core::Window> getWindow() const {
         return window;
     }
 
-    InputManager& getInputManager() {
+    input::InputManager& getInputManager() {
         return inputManager;
     }
-    const InputManager& getInputManager() const {
+    const input::InputManager& getInputManager() const {
         return inputManager;
     }
     std::pair<float, float> getMousePosition() const;
@@ -173,7 +173,7 @@ private:
     std::unique_ptr<gpu::Context>     graphics;
     std::unique_ptr<gpu::RendererAPI> renderer;
 
-    std::shared_ptr<Window> window;
+    std::shared_ptr<platform::glfw::core::Window> window;
 
     sponge::core::DisplayMode displayMode = sponge::core::DisplayMode::Windowed;
     // The mode the OS window is in; only the main loop writes it.
@@ -192,7 +192,7 @@ private:
     thread::Worker renderThread;
     thread::Worker updateThread;
 
-    InputManager inputManager;
+    input::InputManager inputManager;
 
     // Elapsed time for render-thread layers. The main thread writes it and the
     // render thread reads it.
@@ -227,4 +227,4 @@ private:
 // implemented by the client
 std::unique_ptr<Application> createApplication(int argc, char** argv);
 
-}  // namespace sponge::platform::glfw::core
+}  // namespace sponge::app

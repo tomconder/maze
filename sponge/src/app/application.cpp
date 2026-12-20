@@ -1,4 +1,4 @@
-#include "platform/glfw/core/application.hpp"
+#include "app/application.hpp"
 
 #include "audio/audio.hpp"
 #include "core/timer.hpp"
@@ -118,7 +118,7 @@ void enterWindowed(GLFWwindow* window, const MonitorMode& mm,
 }
 }  // namespace
 
-namespace sponge::platform::glfw::core {
+namespace sponge::app {
 using audio::Audio;
 using gpu::Context;
 using gpu::debug::Diagnostics;
@@ -181,13 +181,14 @@ bool Application::start() {
 
     graphics = std::make_unique<Context>();
 
-    window           = std::make_unique<Window>(sponge::core::WindowProps{
-        .title       = appName,
-        .width       = appSpec.width,
-        .height      = appSpec.height,
-        .displayMode = appSpec.displayMode,
-        .decorated   = appSpec.decorated,
-    });
+    window = std::make_unique<platform::glfw::core::Window>(
+        sponge::core::WindowProps{
+            .title       = appName,
+            .width       = appSpec.width,
+            .height      = appSpec.height,
+            .displayMode = appSpec.displayMode,
+            .decorated   = appSpec.decorated,
+        });
     auto* glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
     if (glfwWindow == nullptr) {
         SPONGE_CORE_CRITICAL("Failed to create window");
@@ -359,7 +360,7 @@ void Application::setPendingViewport(const int32_t w, const int32_t h) {
 }
 
 std::vector<sponge::core::Resolution> Application::getAvailableResolutions() {
-    return Window::getAvailableResolutions();
+    return platform::glfw::core::Window::getAvailableResolutions();
 }
 
 // Runs on the render thread. The GL context is taken on the first call.
@@ -660,4 +661,4 @@ void Application::run() {
     SPONGE_CORE_INFO("Shutting down");
     shutdown();
 }
-}  // namespace sponge::platform::glfw::core
+}  // namespace sponge::app

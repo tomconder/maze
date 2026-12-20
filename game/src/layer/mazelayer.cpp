@@ -1,5 +1,6 @@
 #include "layer/mazelayer.hpp"
 
+#include "app/application.hpp"
 #include "core/settings.hpp"
 #include "debug/profiler.hpp"
 #include "gpu/assetmanager.hpp"
@@ -9,7 +10,6 @@
 #include "input/mousecode.hpp"
 #include "logging/log.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/mesh/mesh.hpp"
 #include "scene/gamecamera.hpp"
 #include "scene/light.hpp"
@@ -69,6 +69,7 @@ sponge::math::ClusterCut makeShadowCut(
 }  // namespace
 
 namespace game::layer {
+using sponge::app::Application;
 using sponge::event::Event;
 using sponge::event::MouseButtonPressedEvent;
 using sponge::event::MouseButtonReleasedEvent;
@@ -83,7 +84,6 @@ using sponge::gpu::ToneMapper;
 using sponge::gpu::debug::GpuTimer;
 using sponge::input::GameAction;
 using sponge::input::InputSnapshot;
-using sponge::platform::glfw::core::Application;
 using sponge::render::AlphaPass;
 using sponge::render::ClusteredLights;
 using sponge::render::Mesh;

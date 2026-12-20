@@ -12,7 +12,7 @@ the `engine-core` and `platform-backends` skills.
 
 ## Entry Points
 
-* `maze.hpp` / `maze.cpp` - `game::Maze`, the `sponge::platform::glfw::core::Application`
+* `maze.hpp` / `maze.cpp` - `game::Maze`, the `sponge::app::Application`
   subclass. Owns the layer stack (intro, maze, options, exit, imgui) and
   exposes the anti-aliasing mode and bloom toggles the UI reads.
 * `layer/mazelayer.hpp` / `.cpp` - the core gameplay layer: camera, lighting,

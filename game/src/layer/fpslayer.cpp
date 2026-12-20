@@ -1,9 +1,9 @@
 #include "layer/fpslayer.hpp"
 
+#include "app/application.hpp"
 #include "core/settings.hpp"
 #include "gpu/assetmanager.hpp"
 #include "input/gameaction.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/draw/drawlist.hpp"
 #include "ui/menufontsize.hpp"
 
@@ -30,9 +30,9 @@ constexpr glm::vec4 backgroundColor{ 0.F, 0.F, 0.F, 0.5F };
 }  // namespace
 
 namespace game::layer {
+using sponge::app::Application;
 using sponge::gpu::AssetManager;
 using sponge::input::GameAction;
-using sponge::platform::glfw::core::Application;
 using sponge::render::FontCreateInfo;
 using sponge::render::Quad;
 

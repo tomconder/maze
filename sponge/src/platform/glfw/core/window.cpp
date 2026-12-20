@@ -1,9 +1,9 @@
 #include "platform/glfw/core/window.hpp"
 
+#include "app/application.hpp"
 #include "event/applicationevent.hpp"
 #include "event/mouseevent.hpp"
 #include "logging/log.hpp"
-#include "platform/glfw/core/application.hpp"
 
 #include <GLFW/glfw3.h>
 
@@ -103,7 +103,7 @@ void installCallbacks(GLFWwindow* window) {
 
             // Defer viewport GL call to render thread; callback may fire on any
             // thread.
-            Application::get().setPendingViewport(newWidth, newHeight);
+            app::Application::get().setPendingViewport(newWidth, newHeight);
 
             event::WindowResizeEvent event(static_cast<uint32_t>(newWidth),
                                            static_cast<uint32_t>(newHeight));
@@ -117,7 +117,7 @@ void installCallbacks(GLFWwindow* window) {
 
     glfwSetMouseButtonCallback(window, [](GLFWwindow* win, const int button,
                                           const int action, const int) {
-        if (Application::get().isEventHandledByImGui()) {
+        if (app::Application::get().isEventHandledByImGui()) {
             return;
         }
 
@@ -142,7 +142,7 @@ void installCallbacks(GLFWwindow* window) {
 
     glfwSetCursorPosCallback(
         window, [](GLFWwindow* win, const double x, const double y) {
-            if (Application::get().isEventHandledByImGui()) {
+            if (app::Application::get().isEventHandledByImGui()) {
                 return;
             }
 
@@ -153,7 +153,7 @@ void installCallbacks(GLFWwindow* window) {
 
     glfwSetScrollCallback(window, [](GLFWwindow* win, const double xoffset,
                                      const double yoffset) {
-        if (Application::get().isEventHandledByImGui()) {
+        if (app::Application::get().isEventHandledByImGui()) {
             return;
         }
         event::MouseScrolledEvent event(static_cast<float>(xoffset),

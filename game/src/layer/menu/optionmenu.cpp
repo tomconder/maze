@@ -18,11 +18,11 @@
 
 #include <fmt/format.h>
 
+#include "app/application.hpp"
 #include "core/settings.hpp"
 #include "core/window.hpp"
 #include "input/gameaction.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "thread/mazerenderframe.hpp"
 #include "ui/button.hpp"
 #include "ui/checkbox.hpp"
@@ -180,8 +180,7 @@ OptionMenu::OptionMenu() : ScrollMenu(optionStyle()) {}
 void OptionMenu::onAttach() {
     ScrollMenu::onAttach();
 
-    availableResolutions =
-        sponge::platform::glfw::core::Application::getAvailableResolutions();
+    availableResolutions = sponge::app::Application::getAvailableResolutions();
 
     validAspectRatioFilters.clear();
     for (const auto& f : aspectRatioFilters) {

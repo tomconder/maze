@@ -5,10 +5,10 @@
 #include <string>
 #include <string_view>
 
+#include "app/application.hpp"
 #include "input/gameaction.hpp"
+#include "input/inputmanager.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
-#include "platform/glfw/core/inputmanager.hpp"
 #include "ui/keyhints.hpp"
 #include "ui/rowlayout.hpp"
 #include "ui/rowparts.hpp"
@@ -35,8 +35,8 @@ game::layer::menu::ScrollMenuStyle keyMapStyle() {
     };
 }
 
-sponge::platform::glfw::core::InputManager& inputManager() {
-    return sponge::platform::glfw::core::Application::get().getInputManager();
+sponge::input::InputManager& inputManager() {
+    return sponge::app::Application::get().getInputManager();
 }
 }  // namespace
 
@@ -70,7 +70,7 @@ void KeyMapMenu::renderRow(sponge::render::DrawList& list, const size_t row,
     const bool capturing = rebindingRow == row;
     const auto value =
         capturing ? std::string(captureMessage) :
-                    sponge::platform::glfw::core::InputManager::keyLabel(
+                    sponge::input::InputManager::keyLabel(
                         inputManager().getPrimaryKey(bindingRows[row].action));
     const auto valueWidth =
         static_cast<float>(labelFont->getLength(value, labelSize));
