@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <cstdint>
@@ -37,21 +38,21 @@ public:
     void end() const;
 
     // Linear HDR scene colour. Valid after end().
-    uint32_t getTexture() const {
-        return colorTexture;
+    gpu::TextureHandle getTexture() const {
+        return gpu::TextureHandle{ colorTexture };
     }
 
     // Copy the scene color into a texture SSR can sample. The
     // copy is not an attachment of the framebuffer being drawn.
-    uint32_t copyColor() const;
+    TextureHandle copyColor() const;
 
     // Composites bloom in linear light, then tone maps and gamma encodes into
     // whichever framebuffer is currently bound. `bloomTexId` may be 0 when
     // `bloomIntensity` is 0. Set `ditherOutput` only when this pass writes the
     // final 8-bit target — anti-aliasing, when enabled, runs afterwards and
     // dithers on its own write.
-    void resolve(uint32_t bloomTexId, float bloomIntensity, bool ditherOutput,
-                 ToneMapper toneMapper) const;
+    void resolve(gpu::TextureHandle bloomTexId, float bloomIntensity,
+                 bool ditherOutput, ToneMapper toneMapper) const;
 
     void resize(uint32_t newWidth, uint32_t newHeight);
 

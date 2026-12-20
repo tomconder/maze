@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gpu/texturehandle.hpp"
+
 #include <glm/glm.hpp>
 
 #include <cstdint>
@@ -32,7 +34,7 @@ public:
     static void setScissor(int32_t x, int32_t y, int32_t width, int32_t height);
     static void disableScissor();
 
-    static void bindTexture(uint32_t unit, uint32_t texture);
+    static void bindTexture(uint32_t unit, TextureHandle texture);
 
     // Hands the queued commands to the GPU now. The driver otherwise holds
     // them until the swap, so the GPU starts only after the CPU has recorded

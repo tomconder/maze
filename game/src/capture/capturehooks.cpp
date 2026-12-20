@@ -168,7 +168,7 @@ void CaptureHooks::checkLod(const size_t prepassIndices,
 void CaptureHooks::afterRender(layer::MazeLayer&              layer,
                                const thread::MazeRenderFrame& frame,
                                const bool fxaaActive, const bool taaActive,
-                               const uint32_t bloomTexId) {
+                               const sponge::gpu::TextureHandle bloomTexId) {
     // Before the first populated frame the scene is the untouched defaults.
     if (frameCapture && frame.populated) {
         SPONGE_PROFILE_SECTION("recordCapture");
@@ -212,7 +212,8 @@ void CaptureHooks::applyOff(layer::MazeLayer& layer) {
 }
 
 void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
-                          const bool taaActive, const uint32_t bloomTexId) {
+                          const bool                       taaActive,
+                          const sponge::gpu::TextureHandle bloomTexId) {
     if (frameCapture->done()) {
         return;
     }
@@ -234,7 +235,7 @@ void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
         // RGB16F stages, before anything quantizes them to 8 bits.
         frameCapture->record(
             "scene", readTexture(layer.sceneTarget->getTexture()), true);
-        if (bloomTexId != 0) {
+        if (bloomTexId != sponge::gpu::TextureHandle{}) {
             frameCapture->record("bloom", readTexture(bloomTexId), true);
         }
         if (fxaaActive) {

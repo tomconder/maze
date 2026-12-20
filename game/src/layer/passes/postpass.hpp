@@ -29,12 +29,12 @@ public:
     void invalidateTaaHistory();
 
     // Bound by the lit program.
-    uint32_t ssaoTexture() const;
+    sponge::gpu::TextureHandle ssaoTexture() const;
 
     // Debug capture stages.
-    uint32_t fxaaInputTexture() const;
-    uint32_t taaInputTexture() const;
-    uint32_t taaResolvedTexture() const;
+    sponge::gpu::TextureHandle fxaaInputTexture() const;
+    sponge::gpu::TextureHandle taaInputTexture() const;
+    sponge::gpu::TextureHandle taaResolvedTexture() const;
 
     // Occlusion from the prepass depth and normals. A no-op when SSAO is off.
     void renderSsao(const thread::MazeRenderFrame&               frame,
@@ -48,8 +48,8 @@ public:
                    std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
     struct BloomResult {
-        uint32_t texture{ 0 };
-        float    weight{ 0.F };
+        sponge::gpu::TextureHandle texture{};
+        float                      weight{ 0.F };
     };
 
     // Extracted from linear radiance, not from the tone-mapped image. The

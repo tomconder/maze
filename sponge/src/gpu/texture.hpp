@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/base.hpp"
+#include "gpu/texturehandle.hpp"
 
 #include <cstdint>
 #include <span>
@@ -36,8 +37,8 @@ public:
     uint32_t getHeight() const {
         return height;
     }
-    uint32_t getId() const {
-        return id;
+    TextureHandle handle() const {
+        return TextureHandle{ id };
     }
 
     void bind(uint8_t unit) const;

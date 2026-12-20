@@ -73,7 +73,8 @@ void Ssao::destroyFramebuffers() {
     glDeleteTextures(1, &blurTexture);
 }
 
-void Ssao::process(const uint32_t depthTexId, const uint32_t normalTexId,
+void Ssao::process(const gpu::TextureHandle depthTexId,
+                   const gpu::TextureHandle normalTexId,
                    const glm::mat4& projection, const glm::mat4& invProjection,
                    const float radius) const {
     glDisable(GL_DEPTH_TEST);
@@ -92,8 +93,8 @@ void Ssao::process(const uint32_t depthTexId, const uint32_t normalTexId,
         "noiseScale",
         glm::vec2(static_cast<float>(width), static_cast<float>(height)) / 4.F);
     ssaoShader->setFloat("radius", radius);
-    glBindTextureUnit(0, depthTexId);
-    glBindTextureUnit(1, normalTexId);
+    glBindTextureUnit(0, depthTexId.id);
+    glBindTextureUnit(1, normalTexId.id);
     glBindTextureUnit(2, noiseTexture);
     quad.draw();
     ssaoShader->unbind();
@@ -104,7 +105,7 @@ void Ssao::process(const uint32_t depthTexId, const uint32_t normalTexId,
         "texelSize",
         1.F / glm::vec2(static_cast<float>(width), static_cast<float>(height)));
     glBindTextureUnit(0, rawTexture);
-    glBindTextureUnit(1, depthTexId);
+    glBindTextureUnit(1, depthTexId.id);
     quad.draw();
     blurShader->unbind();
 

@@ -2,6 +2,7 @@
 
 #include "gpu/shader.hpp"
 #include "gpu/texture.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -46,12 +47,12 @@ public:
     // from the capture. Call after all six faces are drawn.
     void prefilter() const;
 
-    uint32_t getTexture() const {
-        return resultCube;
+    gpu::TextureHandle getTexture() const {
+        return gpu::TextureHandle{ resultCube };
     }
 
-    uint32_t getIrradiance() const {
-        return irradianceCube;
+    gpu::TextureHandle getIrradiance() const {
+        return gpu::TextureHandle{ irradianceCube };
     }
 
     // View matrix for a GL cube face at position, with the up vectors the

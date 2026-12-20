@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -35,7 +36,7 @@ public:
     // Resolves the scene into the history buffer and presents it.
     // `velocityTexId` supplies per-pixel motion wherever `depthTexId` is not
     // at the far plane; elsewhere the two matrices reproject the camera alone.
-    void apply(uint32_t depthTexId, uint32_t velocityTexId,
+    void apply(gpu::TextureHandle depthTexId, gpu::TextureHandle velocityTexId,
                const glm::mat4& invViewProj, const glm::mat4& prevViewProj);
 
     void resize(uint32_t newWidth, uint32_t newHeight);
@@ -43,11 +44,11 @@ public:
     // Drops the accumulated history; the next resolve starts from scratch.
     // The tone-mapped image TAA reads, and the latest resolved history. For
     // debug readback only.
-    uint32_t getInputTexture() const {
-        return sceneColorTexture;
+    gpu::TextureHandle getInputTexture() const {
+        return gpu::TextureHandle{ sceneColorTexture };
     }
-    uint32_t getResolvedTexture() const {
-        return historyTextures[historyIndex];
+    gpu::TextureHandle getResolvedTexture() const {
+        return gpu::TextureHandle{ historyTextures[historyIndex] };
     }
 
     void invalidateHistory() {

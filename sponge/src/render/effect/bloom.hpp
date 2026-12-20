@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 
 #include <array>
 #include <cstdint>
@@ -20,10 +21,10 @@ public:
     // Extracts and blurs from `sceneTexId`, which must be linear HDR — the
     // threshold is a radiance value, so feeding it a tone-mapped image makes
     // the setting meaningless.
-    void process(uint32_t sceneTexId, float threshold) const;
+    void process(gpu::TextureHandle sceneTexId, float threshold) const;
 
-    uint32_t getBloomTexture() const {
-        return upTextures[0];
+    gpu::TextureHandle getBloomTexture() const {
+        return gpu::TextureHandle{ upTextures[0] };
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);

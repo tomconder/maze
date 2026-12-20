@@ -107,7 +107,8 @@ void TAA::end() const {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void TAA::apply(const uint32_t depthTexId, const uint32_t velocityTexId,
+void TAA::apply(const gpu::TextureHandle depthTexId,
+                const gpu::TextureHandle velocityTexId,
                 const glm::mat4& invViewProj, const glm::mat4& prevViewProj) {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
@@ -129,8 +130,8 @@ void TAA::apply(const uint32_t depthTexId, const uint32_t velocityTexId,
 
     glBindTextureUnit(0, sceneColorTexture);
     glBindTextureUnit(1, historyTextures[readIndex]);
-    glBindTextureUnit(2, depthTexId);
-    glBindTextureUnit(4, velocityTexId);
+    glBindTextureUnit(2, depthTexId.id);
+    glBindTextureUnit(4, velocityTexId.id);
 
     quad.draw();
     resolveShader->unbind();

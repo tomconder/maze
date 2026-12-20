@@ -14,9 +14,11 @@ Ssr::Ssr() {
     });
 }
 
-void Ssr::apply(const uint32_t colorTexId, const uint32_t depthTexId,
-                const uint32_t normalTexId, const glm::mat4& projection,
-                const glm::mat4& invProjection) const {
+void Ssr::apply(const gpu::TextureHandle colorTexId,
+                const gpu::TextureHandle depthTexId,
+                const gpu::TextureHandle normalTexId,
+                const glm::mat4&         projection,
+                const glm::mat4&         invProjection) const {
     // The shader samples the scene depth, so the depth test would only reject
     // the full-screen quad. Blending stays on: the output alpha is the
     // reflection weight.
@@ -29,9 +31,9 @@ void Ssr::apply(const uint32_t colorTexId, const uint32_t depthTexId,
     shader->bind();
     shader->setMat4("projection", projection);
     shader->setMat4("invProjection", invProjection);
-    glBindTextureUnit(0, colorTexId);
-    glBindTextureUnit(1, depthTexId);
-    glBindTextureUnit(2, normalTexId);
+    glBindTextureUnit(0, colorTexId.id);
+    glBindTextureUnit(1, depthTexId.id);
+    glBindTextureUnit(2, normalTexId.id);
     quad.draw();
     shader->unbind();
 

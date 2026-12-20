@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -26,12 +27,12 @@ public:
     // its inverse are the unjittered camera projection, not the jittered one
     // the prepass depth was rasterized with under TAA. The sub-pixel jitter
     // is ignored.
-    void process(uint32_t depthTexId, uint32_t normalTexId,
+    void process(gpu::TextureHandle depthTexId, gpu::TextureHandle normalTexId,
                  const glm::mat4& projection, const glm::mat4& invProjection,
                  float radius) const;
 
-    uint32_t getTexture() const {
-        return blurTexture;
+    gpu::TextureHandle getTexture() const {
+        return gpu::TextureHandle{ blurTexture };
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);

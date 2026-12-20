@@ -53,7 +53,8 @@ void Bloom::destroyTextures() {
     glDeleteTextures(numLevels, upTextures.data());
 }
 
-void Bloom::process(const uint32_t sceneTexId, const float threshold) const {
+void Bloom::process(const gpu::TextureHandle sceneTexId,
+                    const float              threshold) const {
     // Each pass samples what the one before it stored through an image.
     auto pass = [this](const gpu::Shader& shader, const uint32_t target,
                        const int level) {
@@ -69,7 +70,7 @@ void Bloom::process(const uint32_t sceneTexId, const float threshold) const {
 
     // Extract bright pixels → down[0] at (w/2, h/2)
     extractShader->setFloat("threshold", threshold);
-    glBindTextureUnit(0, sceneTexId);
+    glBindTextureUnit(0, sceneTexId.id);
     pass(*extractShader, downTextures[0], 0);
 
     // Downsample: down[i-1] → down[i]

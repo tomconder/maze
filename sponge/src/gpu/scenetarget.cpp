@@ -51,15 +51,15 @@ void SceneTarget::end() const {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-uint32_t SceneTarget::copyColor() const {
+TextureHandle SceneTarget::copyColor() const {
     glCopyImageSubData(colorTexture, GL_TEXTURE_2D, 0, 0, 0, 0, colorCopy,
                        GL_TEXTURE_2D, 0, 0, 0, 0, static_cast<GLsizei>(width),
                        static_cast<GLsizei>(height), 1);
-    return colorCopy;
+    return TextureHandle{ colorCopy };
 }
 
-void SceneTarget::resolve(const uint32_t bloomTexId, const float bloomIntensity,
-                          const bool       ditherOutput,
+void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
+                          const float bloomIntensity, const bool ditherOutput,
                           const ToneMapper toneMapper) const {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
@@ -71,7 +71,7 @@ void SceneTarget::resolve(const uint32_t bloomTexId, const float bloomIntensity,
     shader->setInteger("toneMapper", static_cast<int>(toneMapper));
 
     glBindTextureUnit(0, colorTexture);
-    glBindTextureUnit(1, bloomTexId);
+    glBindTextureUnit(1, bloomTexId.id);
 
     quad.draw();
 

@@ -21,19 +21,19 @@ void mutePixelTransferWarning() {
 }
 }  // namespace
 
-Image readTexture(const uint32_t texture) {
+Image readTexture(const TextureHandle texture) {
     mutePixelTransferWarning();
 
     GLint width  = 0;
     GLint height = 0;
-    glGetTextureLevelParameteriv(texture, 0, GL_TEXTURE_WIDTH, &width);
-    glGetTextureLevelParameteriv(texture, 0, GL_TEXTURE_HEIGHT, &height);
+    glGetTextureLevelParameteriv(texture.id, 0, GL_TEXTURE_WIDTH, &width);
+    glGetTextureLevelParameteriv(texture.id, 0, GL_TEXTURE_HEIGHT, &height);
 
     Image image{ static_cast<uint32_t>(width), static_cast<uint32_t>(height),
                  std::vector<float>(static_cast<size_t>(width) *
                                     static_cast<size_t>(height) * 3U) };
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glGetTextureImage(texture, 0, GL_RGB, GL_FLOAT,
+    glGetTextureImage(texture.id, 0, GL_RGB, GL_FLOAT,
                       static_cast<GLsizei>(image.rgb.size() * sizeof(float)),
                       image.rgb.data());
     return image;

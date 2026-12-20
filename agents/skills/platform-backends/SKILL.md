@@ -37,6 +37,8 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   `Texture`, `SceneTarget`, `AssetManager`.
   `RendererAPI` also has the static state calls game code needs between
   passes (`setDepth`, `setAlphaBlend`, `clearColor`, `bindTexture`).
+  A texture crosses to game code as a `gpu::TextureHandle`
+  (`gpu/texturehandle.hpp`), never a raw `uint32_t`.
 * `render/` - render features built on the primitives, in namespace
   `sponge::render`. They call GL directly.
   * `render/draw/` - `Quad`, `Sprite`, `SpriteAtlas`, `BitmapFont`, `Cube`,

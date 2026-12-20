@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <cstdint>
@@ -22,8 +23,8 @@ public:
     void apply() const;
 
     // The tone-mapped image FXAA reads. For debug readback only.
-    uint32_t getInputTexture() const {
-        return colorTexture;
+    gpu::TextureHandle getInputTexture() const {
+        return gpu::TextureHandle{ colorTexture };
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);

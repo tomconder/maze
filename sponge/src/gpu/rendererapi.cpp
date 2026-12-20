@@ -75,8 +75,9 @@ void RendererAPI::disableScissor() {
     glDisable(GL_SCISSOR_TEST);
 }
 
-void RendererAPI::bindTexture(const uint32_t unit, const uint32_t texture) {
-    glBindTextureUnit(unit, texture);
+void RendererAPI::bindTexture(const uint32_t      unit,
+                              const TextureHandle texture) {
+    glBindTextureUnit(unit, texture.id);
 }
 
 void RendererAPI::flush() {
