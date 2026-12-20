@@ -74,16 +74,13 @@ void PointShadowMap::bind(const uint32_t light, const uint32_t face) const {
                      .width      = faceSize,
                      .height     = faceSize,
                      .clearColor = std::array{ 1.F, 1.F, 1.F, 1.F },
-                     .clearDepth = 1.F });
-    // The values are data: blending would mix them with the clear value.
-    savedBlend = gpu::currentState().blend;
-    gpu::setBlend(false);
+                     .clearDepth = 1.F,
+                     // The values are data: blending would mix them with the
+                     // clear value.
+                     .state = gpu::PipelineState{ .blend = false } });
 }
 
 void PointShadowMap::unbind() const {
-    if (savedBlend) {
-        gpu::setBlend(true);
-    }
     gpu::endPass();
 }
 

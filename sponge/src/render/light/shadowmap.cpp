@@ -140,12 +140,15 @@ void ShadowMap::createShaders() {
 }
 
 void ShadowMap::applyBlur(const uint32_t cascade) const {
-    gpu::setDepthTest(false);
+    // A full-screen quad: depth testing would discard it. The moments are
+    // data, so no blending either.
+    constexpr gpu::PipelineState blurState{ .depthTest = false,
+                                            .blend     = false };
 
     // Downsample pass: read the cascade's layer → write blurTarget
     blurDownShader->bind();
     blurDownShader->setFloat("offset", 1.F);
-    gpu::beginPass({ .target = blurTarget.framebuffer() });
+    gpu::beginPass({ .target = blurTarget.framebuffer(), .state = blurState });
     glBindTextureUnit(0, momentViews[cascade]);
     quad.draw();
     gpu::endPass();
@@ -154,13 +157,11 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
     // Upsample pass: read blurTarget → write the cascade's layer
     blurUpShader->bind();
     blurUpShader->setFloat("offset", 1.F);
-    gpu::beginPass({ .target = { momentFbos[cascade] } });
+    gpu::beginPass({ .target = { momentFbos[cascade] }, .state = blurState });
     glBindTextureUnit(0, blurTarget.texture().id);
     quad.draw();
     gpu::endPass();
     blurUpShader->unbind();
-
-    gpu::setDepthTest(true);
 }
 
 void ShadowMap::bind(const uint32_t cascade) const {
@@ -168,18 +169,15 @@ void ShadowMap::bind(const uint32_t cascade) const {
                      .width      = shadowWidth,
                      .height     = shadowHeight,
                      .clearColor = farMoments,
-                     .clearDepth = 1.F });
-    // The moments are data, not colour: blending would mix them with the
-    // clear value and the alpha channel is a moment too.
-    savedBlend = gpu::currentState().blend;
-    gpu::setBlend(false);
+                     .clearDepth = 1.F,
+                     // The moments are data, not colour: blending would mix
+                     // them with the clear value and the alpha channel is a
+                     // moment too.
+                     .state = gpu::PipelineState{ .blend = false } });
 }
 
 void ShadowMap::unbind(const uint32_t cascade) const {
     applyBlur(cascade);
-    if (savedBlend) {
-        gpu::setBlend(true);
-    }
     gpu::endPass();
 }
 

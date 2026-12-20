@@ -54,20 +54,19 @@ void DepthPrepass::destroyFramebuffer() {
 }
 
 void DepthPrepass::begin(const bool writeVelocity) const {
-    gpu::beginPass({ .target = { fbo }, .clearDepth = 1.F });
-    // Indexed mask: attachment 0 (velocity) follows writeVelocity, attachment
-    // 1 (normal) is always live — SSAO and SSR both read it every frame
-    // regardless of AA mode.
-    gpu::setAttachmentColorMask(0, writeVelocity, writeVelocity, false, false);
-    gpu::setAttachmentColorMask(1, true, true, true, true);
-    gpu::setDepthWrite(true);
-    gpu::setDepthFunc(gpu::DepthFunc::Less);
-
-    // Blending is enabled globally (RendererAPI) and never turned off, so the
-    // restore in end() is unconditional. Without this, the shader's writes
+    // Blending is on by default. Without turning it off, the shader's writes
     // blend against the clear colour instead of landing untouched — wrong for
     // motion vectors and for normals alike.
-    gpu::setBlend(false);
+    gpu::beginPass({ .target     = { fbo },
+                     .clearDepth = 1.F,
+                     .state      = gpu::PipelineState{
+                         .depthFunc = gpu::DepthFunc::Less, .blend = false } });
+    // Indexed mask: attachment 0 (velocity) follows writeVelocity, attachment
+    // 1 (normal) is always live — SSAO and SSR both read it every frame
+    // regardless of AA mode. endPass() applies the state again, which opens
+    // every mask.
+    gpu::setAttachmentColorMask(0, writeVelocity, writeVelocity, false, false);
+    gpu::setAttachmentColorMask(1, true, true, true, true);
     if (writeVelocity) {
         // Explicit zero rather than glClear, which would use the global grey
         // clear colour and read back as ~22 pixels of bogus motion.
@@ -81,8 +80,6 @@ void DepthPrepass::begin(const bool writeVelocity) const {
 }
 
 void DepthPrepass::end() const {
-    gpu::setBlend(true);
-    gpu::setColorMask(true);
     gpu::endPass();
 }
 
