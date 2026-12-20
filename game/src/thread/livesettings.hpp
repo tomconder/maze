@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/opengl/renderer/scenetarget.hpp"
+#include "gpu/scenetarget.hpp"
 #include "scene/light.hpp"
 
 #include <cstdint>
@@ -21,9 +21,8 @@ enum class AntiAliasing : uint8_t {
 // rest. MazeLayer guards the live copy with a mutex; read it as a whole, once
 // per frame, never field by field.
 struct LiveSettings {
-    AntiAliasing antiAliasing = AntiAliasing::Taa;
-    sponge::platform::opengl::renderer::ToneMapper toneMapper =
-        sponge::platform::opengl::renderer::ToneMapper::Agx;
+    AntiAliasing            antiAliasing = AntiAliasing::Taa;
+    sponge::gpu::ToneMapper toneMapper   = sponge::gpu::ToneMapper::Agx;
 
     bool  bloomEnabled   = true;
     float bloomThreshold = 0.8F;

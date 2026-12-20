@@ -1,8 +1,8 @@
 #pragma once
 
+#include "gpu/debug/gputimer.hpp"
+#include "gpu/shader.hpp"
 #include "math/clustercut.hpp"
-#include "platform/opengl/debug/gputimer.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/light/pointshadowmap.hpp"
 #include "render/light/shadowmap.hpp"
 #include "thread/mazerenderframe.hpp"
@@ -32,18 +32,17 @@ public:
     void rebuild(uint32_t resolution);
 
     // Draws what changed. `timer` names each pass in the GPU timer, if set.
-    void
-        render(const thread::MazeRenderFrame&                            frame,
-               std::optional<sponge::platform::opengl::debug::GpuTimer>& timer);
+    void render(const thread::MazeRenderFrame&               frame,
+                std::optional<sponge::gpu::debug::GpuTimer>& timer);
 
     // Sets the cascade matrices and count on a lit shader and binds the
     // cascade array on unit 1.
-    void bind(const sponge::platform::opengl::renderer::Shader& shader,
-              const thread::MazeRenderFrame&                    frame) const;
+    void bind(const sponge::gpu::Shader&     shader,
+              const thread::MazeRenderFrame& frame) const;
 
     // Sets the point shadow count on a lit shader and binds the cubes on
     // unit 13.
-    void bindPoint(const sponge::platform::opengl::renderer::Shader& shader,
+    void bindPoint(const sponge::gpu::Shader&     shader,
                    const thread::MazeRenderFrame& frame) const;
 
     // Capture runs only: draw the cascades and the cubes every frame, to time
@@ -60,17 +59,14 @@ private:
     // PointShadowMap::maxLights.
     uint32_t pointCount(const thread::MazeRenderFrame& frame) const;
 
-    void drawCascades(
-        const thread::MazeRenderFrame&                            frame,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer);
-    void drawCubes(
-        const thread::MazeRenderFrame&                            frame,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer);
+    void drawCascades(const thread::MazeRenderFrame&               frame,
+                      std::optional<sponge::gpu::debug::GpuTimer>& timer);
+    void drawCubes(const thread::MazeRenderFrame&               frame,
+                   std::optional<sponge::gpu::debug::GpuTimer>& timer);
 
     // Draws one cascade into the cascade map, then blurs it.
-    void drawCascade(
-        const thread::MazeRenderFrame& frame, uint32_t cascade,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer) const;
+    void drawCascade(const thread::MazeRenderFrame& frame, uint32_t cascade,
+                     std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
     // Draws the six faces of one point light's cube. A mesh outside a face's
     // frustum is skipped: a ray from the light to a point inside the frustum

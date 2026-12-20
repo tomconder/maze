@@ -9,8 +9,8 @@
 #include <ranges>
 
 namespace game::layer::passes {
-using sponge::platform::opengl::debug::GpuTimer;
-using sponge::platform::opengl::renderer::SceneTarget;
+using sponge::gpu::SceneTarget;
+using sponge::gpu::debug::GpuTimer;
 using sponge::render::Bloom;
 using sponge::render::DepthPrepass;
 using sponge::render::FXAA;
@@ -36,19 +36,19 @@ void Postpass::invalidateTaaHistory() {
     taa->invalidateHistory();
 }
 
-uint32_t Postpass::ssaoTexture() const {
+sponge::gpu::TextureHandle Postpass::ssaoTexture() const {
     return ssao->getTexture();
 }
 
-uint32_t Postpass::fxaaInputTexture() const {
+sponge::gpu::TextureHandle Postpass::fxaaInputTexture() const {
     return fxaa->getInputTexture();
 }
 
-uint32_t Postpass::taaInputTexture() const {
+sponge::gpu::TextureHandle Postpass::taaInputTexture() const {
     return taa->getInputTexture();
 }
 
-uint32_t Postpass::taaResolvedTexture() const {
+sponge::gpu::TextureHandle Postpass::taaResolvedTexture() const {
     return taa->getResolvedTexture();
 }
 

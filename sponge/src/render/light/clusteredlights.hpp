@@ -1,8 +1,8 @@
 // sponge/src/render/light/clusteredlights.hpp
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/ssbo.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/ssbo.hpp"
 
 #include <glm/glm.hpp>
 
@@ -95,18 +95,13 @@ private:
 
     std::vector<ClusterAABB> clusterAABBs;
 
-    platform::opengl::renderer::SSBO
-        lightBuffer;  // binding 3 — PointLightGPU[]
-    platform::opengl::renderer::SSBO
-        lightGrid;  // binding 4 — uvec2[] (base, count) per cluster
-    platform::opengl::renderer::SSBO
-        lightIndices;  // binding 5 — uint[] light index list
-    platform::opengl::renderer::SSBO
-        clusterAABBsSSBO;  // binding 6 — ClusterAABB[] (compute input)
-    platform::opengl::renderer::SSBO
-        computeParamsSSBO;  // binding 7 — ComputeParams
+    gpu::SSBO lightBuffer;   // binding 3 — PointLightGPU[]
+    gpu::SSBO lightGrid;     // binding 4 — uvec2[] (base, count) per cluster
+    gpu::SSBO lightIndices;  // binding 5 — uint[] light index list
+    gpu::SSBO clusterAABBsSSBO;   // binding 6 — ClusterAABB[] (compute input)
+    gpu::SSBO computeParamsSSBO;  // binding 7 — ComputeParams
 
-    platform::opengl::renderer::Shader assignShader;
+    gpu::Shader assignShader;
 };
 
 }  // namespace sponge::render

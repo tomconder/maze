@@ -1,7 +1,7 @@
 #include "render/mesh/mesh.hpp"
 
 #include "debug/profiler.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
+#include "gpu/assetmanager.hpp"
 
 #include <glm/glm.hpp>
 #include <cstddef>
@@ -23,8 +23,8 @@ constexpr uint8_t diffuseTransmissionTextureUnit = 14;
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
-using platform::opengl::renderer::Shader;
+using gpu::AssetManager;
+using gpu::Shader;
 using sponge::asset::PackedVertex;
 
 uint32_t Mesh::meshProgramId = 0;
@@ -33,23 +33,20 @@ std::shared_ptr<Shader> Mesh::defaultShader;
 
 Mesh::MaterialUniforms Mesh::materialUniforms;
 
-Mesh::Mesh(
-    std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
-    std::vector<uint32_t>&& indices, const std::size_t numIndices,
-    std::vector<std::shared_ptr<platform::opengl::renderer::Texture>>&&
-                                                         textures,
-    std::shared_ptr<platform::opengl::renderer::Texture> normalTexture,
-    std::shared_ptr<platform::opengl::renderer::Texture> occlusionTexture,
-    std::shared_ptr<platform::opengl::renderer::Texture> emissiveTexture,
-    std::shared_ptr<platform::opengl::renderer::Texture>
-        metallicRoughnessTexture,
-    std::shared_ptr<platform::opengl::renderer::Texture>
-                diffuseTransmissionTexture,
-    const float metallicFactor, const float roughnessFactor,
-    const float clearcoatFactor, const float clearcoatRoughnessFactor,
-    const glm::vec4& diffuseTransmission, const glm::vec4& baseColorFactor,
-    const sponge::asset::AlphaMode alphaMode, const float alphaCutoff,
-    const bool doubleSided, const MeshUVTransforms& uvTransforms) :
+Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
+           std::vector<uint32_t>&& indices, const std::size_t numIndices,
+           std::vector<std::shared_ptr<gpu::Texture>>&& textures,
+           std::shared_ptr<gpu::Texture>                normalTexture,
+           std::shared_ptr<gpu::Texture>                occlusionTexture,
+           std::shared_ptr<gpu::Texture>                emissiveTexture,
+           std::shared_ptr<gpu::Texture> metallicRoughnessTexture,
+           std::shared_ptr<gpu::Texture> diffuseTransmissionTexture,
+           const float metallicFactor, const float roughnessFactor,
+           const float clearcoatFactor, const float clearcoatRoughnessFactor,
+           const glm::vec4&               diffuseTransmission,
+           const glm::vec4&               baseColorFactor,
+           const sponge::asset::AlphaMode alphaMode, const float alphaCutoff,
+           const bool doubleSided, const MeshUVTransforms& uvTransforms) :
     textures(std::move(textures)),
     normalTexture(std::move(normalTexture)),
     occlusionTexture(std::move(occlusionTexture)),
@@ -88,7 +85,7 @@ void Mesh::initShader() {
         return;
     }
 
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "pbr.vert",
         .fragmentShader = "pbr.frag",
@@ -147,11 +144,9 @@ size_t
         };
 
         const auto setMap =
-            [&shader](
-                const Shader::UniformHandle has,
-                const std::shared_ptr<platform::opengl::renderer::Texture>&
-                              texture,
-                const uint8_t unit) {
+            [&shader](const Shader::UniformHandle          has,
+                      const std::shared_ptr<gpu::Texture>& texture,
+                      const uint8_t                        unit) {
                 shader->setBoolean(has, texture != nullptr);
                 if (texture) {
                     texture->bind(unit);

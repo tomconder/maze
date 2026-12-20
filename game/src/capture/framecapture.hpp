@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/debug/gputimer.hpp"
-#include "platform/opengl/renderer/readback.hpp"
+#include "gpu/debug/gputimer.hpp"
+#include "gpu/readback.hpp"
 
 #include <array>
 #include <chrono>
@@ -48,9 +48,8 @@ public:
     }
 
     // `hdr` stages hold unbounded radiance, the rest hold 0..1 display values.
-    void record(const std::string&                               stage,
-                const sponge::platform::opengl::renderer::Image& image,
-                bool                                             hdr);
+    void record(const std::string& stage, const sponge::gpu::Image& image,
+                bool hdr);
 
     bool isLastFrame() const {
         return frame == frames;
@@ -62,8 +61,7 @@ public:
 
     // Writes one line per stage to capture_stats.txt, and the frame-time
     // summary with one line per timed pass to capture_timing.txt.
-    void report(
-        const sponge::platform::opengl::debug::GpuTimer::Summary& gpu) const;
+    void report(const sponge::gpu::debug::GpuTimer::Summary& gpu) const;
 
 private:
     struct Stage {

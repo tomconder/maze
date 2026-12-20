@@ -1,6 +1,7 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 
 #include <array>
 #include <cstdint>
@@ -20,10 +21,10 @@ public:
     // Extracts and blurs from `sceneTexId`, which must be linear HDR — the
     // threshold is a radiance value, so feeding it a tone-mapped image makes
     // the setting meaningless.
-    void process(uint32_t sceneTexId, float threshold) const;
+    void process(gpu::TextureHandle sceneTexId, float threshold) const;
 
-    uint32_t getBloomTexture() const {
-        return upTextures[0];
+    gpu::TextureHandle getBloomTexture() const {
+        return gpu::TextureHandle{ upTextures[0] };
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);
@@ -34,9 +35,9 @@ private:
     static constexpr std::string_view upShaderName      = "bloom_up";
     static constexpr int              numLevels         = 5;
 
-    std::shared_ptr<platform::opengl::renderer::Shader> extractShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> downShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> upShader;
+    std::shared_ptr<gpu::Shader> extractShader;
+    std::shared_ptr<gpu::Shader> downShader;
+    std::shared_ptr<gpu::Shader> upShader;
 
     // RGBA16F: image stores cannot write RGB16F. Level i is
     // (width >> (i+1)) x (height >> (i+1)).

@@ -1,8 +1,8 @@
 #include "render/effect/bloom.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <glm/glm.hpp>
 
@@ -12,16 +12,15 @@
 #include <string_view>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 Bloom::Bloom(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
     auto makeShader = [](std::string_view name, const char* comp) {
-        return AssetManager::createShader(
-            platform::opengl::renderer::ShaderCreateInfo{
-                .name          = std::string(name),
-                .computeShader = comp,
-            });
+        return AssetManager::createShader(gpu::ShaderCreateInfo{
+            .name          = std::string(name),
+            .computeShader = comp,
+        });
     };
 
     extractShader = makeShader(extractShaderName, "bloom_extract.comp");
@@ -37,8 +36,7 @@ Bloom::~Bloom() {
 
 void Bloom::createTextures() {
     auto makeMipTex = [](uint32_t w, uint32_t h) {
-        return platform::opengl::renderer::createRenderTarget(w, h, GL_RGBA16F,
-                                                              GL_LINEAR);
+        return gpu::createRenderTarget(w, h, GL_RGBA16F, GL_LINEAR);
     };
 
     for (int i = 0; i < numLevels; i++) {
@@ -55,10 +53,11 @@ void Bloom::destroyTextures() {
     glDeleteTextures(numLevels, upTextures.data());
 }
 
-void Bloom::process(const uint32_t sceneTexId, const float threshold) const {
+void Bloom::process(const gpu::TextureHandle sceneTexId,
+                    const float              threshold) const {
     // Each pass samples what the one before it stored through an image.
-    auto pass = [this](const platform::opengl::renderer::Shader& shader,
-                       const uint32_t target, const int level) {
+    auto pass = [this](const gpu::Shader& shader, const uint32_t target,
+                       const int level) {
         const auto w = std::max(width >> (level + 1), 1U);
         const auto h = std::max(height >> (level + 1), 1U);
         shader.setFloat2("targetSize", glm::vec2(static_cast<float>(w),
@@ -71,7 +70,7 @@ void Bloom::process(const uint32_t sceneTexId, const float threshold) const {
 
     // Extract bright pixels → down[0] at (w/2, h/2)
     extractShader->setFloat("threshold", threshold);
-    glBindTextureUnit(0, sceneTexId);
+    glBindTextureUnit(0, sceneTexId.id);
     pass(*extractShader, downTextures[0], 0);
 
     // Downsample: down[i-1] → down[i]

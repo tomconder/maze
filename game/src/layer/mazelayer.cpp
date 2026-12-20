@@ -2,14 +2,14 @@
 
 #include "core/settings.hpp"
 #include "debug/profiler.hpp"
+#include "gpu/assetmanager.hpp"
+#include "gpu/commands.hpp"
 #include "input/gameaction.hpp"
 #include "input/inputcontext.hpp"
 #include "input/mousecode.hpp"
 #include "logging/log.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/rendererapi.hpp"
 #include "render/mesh/mesh.hpp"
 #include "scene/gamecamera.hpp"
 #include "scene/light.hpp"
@@ -75,16 +75,15 @@ using sponge::event::MouseButtonReleasedEvent;
 using sponge::event::MouseScrolledEvent;
 using sponge::event::WindowFocusEvent;
 using sponge::event::WindowResizeEvent;
+using sponge::gpu::AssetManager;
+using sponge::gpu::DepthFunc;
+using sponge::gpu::SceneTarget;
+using sponge::gpu::Shader;
+using sponge::gpu::ToneMapper;
+using sponge::gpu::debug::GpuTimer;
 using sponge::input::GameAction;
 using sponge::input::InputSnapshot;
 using sponge::platform::glfw::core::Application;
-using sponge::platform::opengl::debug::GpuTimer;
-using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::renderer::DepthFunc;
-using sponge::platform::opengl::renderer::RendererAPI;
-using sponge::platform::opengl::renderer::SceneTarget;
-using sponge::platform::opengl::renderer::Shader;
-using sponge::platform::opengl::renderer::ToneMapper;
 using sponge::render::AlphaPass;
 using sponge::render::ClusteredLights;
 using sponge::render::Mesh;
@@ -670,7 +669,7 @@ void MazeLayer::applyPendingChanges() {
             pendingResizeDimensions.load(std::memory_order_relaxed);
         const auto w = static_cast<uint32_t>(dims >> 32U);
         const auto h = static_cast<uint32_t>(dims & 0xFFFFFFFFU);
-        RendererAPI::setViewport(0, 0, static_cast<int32_t>(w),
+        sponge::gpu::setViewport(0, 0, static_cast<int32_t>(w),
                                  static_cast<int32_t>(h));
         post->resize(w, h);
         reflections->resize(w, h);
@@ -745,7 +744,7 @@ void MazeLayer::onRender() {
     prepass->queryOcclusion(frame, objectWorldBounds);
     gpuEnd();
     // Start the GPU on the prepass while the CPU records the opaque pass.
-    RendererAPI::flush();
+    sponge::gpu::flush();
 
     // The scene seen in the planar mirror.
     if (planarDrawn) {
@@ -780,8 +779,8 @@ void MazeLayer::onRender() {
         // Blit prepass depth in so the opaque pass can use GL_LEQUAL (zero
         // overdraw). Both FBOs use GL_DEPTH_COMPONENT24.
         prepass->target().blitDepthToBound();
-        RendererAPI::clearColor();
-        RendererAPI::setDepth(DepthFunc::LessEqual, false);
+        sponge::gpu::clearColor();
+        sponge::gpu::setDepth(DepthFunc::LessEqual, false);
     }
 
     [[maybe_unused]] const size_t opaqueIndices = renderGameObjects(frame);
@@ -798,11 +797,11 @@ void MazeLayer::onRender() {
     }
     gpuEnd();
     // Same for the opaque pass, while the CPU records bloom and the resolve.
-    RendererAPI::flush();
+    sponge::gpu::flush();
 
     post->renderSsr(frame, *sceneTarget, prepass->target(), gpuTimer);
 
-    RendererAPI::setDepth(DepthFunc::Less, true);
+    sponge::gpu::setDepth(DepthFunc::Less, true);
     {
         SPONGE_PROFILE_SECTION("scene end");
         sceneTarget->end();
@@ -823,7 +822,7 @@ void MazeLayer::onRender() {
     Maze::get().getCaptureHooks().afterRender(*this, frame, fxaaActive,
                                               taaActive, bloom.texture);
 
-    RendererAPI::setDepth(DepthFunc::LessEqual, true);
+    sponge::gpu::setDepth(DepthFunc::LessEqual, true);
 }
 
 float MazeLayer::getAmbientStrength() const {
@@ -987,7 +986,7 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
     shadows->bind(*shader, frame);
     shadows->bindPoint(*shader, frame);
 
-    RendererAPI::bindTexture(10, post->ssaoTexture());
+    sponge::gpu::bindTexture(10, post->ssaoTexture());
 
     const bool useProbe =
         frame.settings.probeEnabled && reflections->probeReady();

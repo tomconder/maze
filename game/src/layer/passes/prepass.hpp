@@ -1,7 +1,7 @@
 #pragma once
 
+#include "gpu/shader.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/draw/cube.hpp"
 #include "render/visibility/depthprepass.hpp"
 #include "render/visibility/occlusionculler.hpp"
@@ -51,11 +51,8 @@ private:
     // One frame of latency; see occlusionculler.hpp.
     std::unique_ptr<sponge::render::OcclusionCuller> occlusionCuller;
     std::unique_ptr<sponge::render::DepthPrepass>    depth;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassMaskedShader;
-    std::shared_ptr<sponge::platform::opengl::renderer::Shader>
-        depthPrepassCubeShader;
+    std::shared_ptr<sponge::gpu::Shader>             depthPrepassShader;
+    std::shared_ptr<sponge::gpu::Shader>             depthPrepassMaskedShader;
+    std::shared_ptr<sponge::gpu::Shader>             depthPrepassCubeShader;
 };
 }  // namespace game::layer::passes

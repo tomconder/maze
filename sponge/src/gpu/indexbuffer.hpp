@@ -1,0 +1,26 @@
+#pragma once
+
+#include <cstdint>
+
+#include <vector>
+
+namespace sponge::gpu {
+
+class IndexBuffer final {
+public:
+    IndexBuffer(const uint32_t* indices, std::size_t size);
+
+    IndexBuffer(const IndexBuffer& indexBuffer)            = delete;
+    IndexBuffer& operator=(const IndexBuffer& indexBuffer) = delete;
+
+    ~IndexBuffer();
+
+    uint32_t getId() const {
+        return id;
+    }
+
+private:
+    mutable uint32_t id = 0;
+};
+
+}  // namespace sponge::gpu

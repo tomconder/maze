@@ -1,7 +1,7 @@
 // sponge/src/render/light/clusteredlights.cpp
 #include "render/light/clusteredlights.hpp"
 
-#include "platform/opengl/renderer/gl.hpp"
+#include "gpu/gl.hpp"
 
 #include <glm/glm.hpp>
 #include <algorithm>
@@ -24,7 +24,7 @@ ClusteredLights::ClusteredLights(const float near, const float far) :
     clusterAABBsSSBO(static_cast<std::size_t>(maxClusters) *
                      sizeof(ClusterAABB)),
     computeParamsSSBO(sizeof(ComputeParams)),
-    assignShader(platform::opengl::renderer::ShaderCreateInfo{
+    assignShader(gpu::ShaderCreateInfo{
         .name          = "cluster_assign",
         .computeShader = "cluster_assign.comp",
     }) {}

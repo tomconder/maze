@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gpu/texturehandle.hpp"
+
 #include <glm/glm.hpp>
 
 #include <array>
@@ -27,8 +29,8 @@ public:
     void begin() const;
     void end() const;
 
-    uint32_t getTexture() const {
-        return colorTexture;
+    gpu::TextureHandle getTexture() const {
+        return gpu::TextureHandle{ colorTexture };
     }
 
     // Reflects points in the plane (n, d), where dot(n, p) + d = 0 on the

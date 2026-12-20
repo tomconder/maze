@@ -1,8 +1,8 @@
 #include "render/effect/taa.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <glm/glm.hpp>
 
@@ -35,17 +35,16 @@ constexpr uint32_t jitterSampleCount = 8;
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 TAA::TAA(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
     auto makeShader = [](std::string_view name, const char* frag) {
-        return AssetManager::createShader(
-            platform::opengl::renderer::ShaderCreateInfo{
-                .name           = std::string(name),
-                .vertexShader   = "screenquad.vert",
-                .fragmentShader = frag,
-            });
+        return AssetManager::createShader(gpu::ShaderCreateInfo{
+            .name           = std::string(name),
+            .vertexShader   = "screenquad.vert",
+            .fragmentShader = frag,
+        });
     };
 
     resolveShader = makeShader(resolveShaderName, "taa_resolve.frag");
@@ -74,19 +73,18 @@ void TAA::createFramebuffers() {
     // Receives the tone-mapped image from SceneTarget::resolve(). RGB16F
     // rather than 8-bit so the history accumulates without requantising the
     // input every frame.
-    sceneColorTexture = platform::opengl::renderer::createRenderTarget(
-        width, height, GL_RGB16F, GL_LINEAR);
+    sceneColorTexture =
+        gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
 
-    sceneFbo = platform::opengl::renderer::createFramebuffer("TAA scene",
-                                                             sceneColorTexture);
+    sceneFbo = gpu::createFramebuffer("TAA scene", sceneColorTexture);
 
     // Float history: with a 0.1 blend factor an 8-bit target quantises every
     // increment below 1/255 to zero and the image never converges.
     for (uint32_t i = 0; i < historyTextures.size(); i++) {
-        historyTextures[i] = platform::opengl::renderer::createRenderTarget(
-            width, height, GL_RGB16F, GL_LINEAR);
-        historyFbos[i] = platform::opengl::renderer::createFramebuffer(
-            "TAA history", historyTextures[i]);
+        historyTextures[i] =
+            gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
+        historyFbos[i] =
+            gpu::createFramebuffer("TAA history", historyTextures[i]);
     }
 
     historyValid = false;
@@ -109,7 +107,8 @@ void TAA::end() const {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void TAA::apply(const uint32_t depthTexId, const uint32_t velocityTexId,
+void TAA::apply(const gpu::TextureHandle depthTexId,
+                const gpu::TextureHandle velocityTexId,
                 const glm::mat4& invViewProj, const glm::mat4& prevViewProj) {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
@@ -131,8 +130,8 @@ void TAA::apply(const uint32_t depthTexId, const uint32_t velocityTexId,
 
     glBindTextureUnit(0, sceneColorTexture);
     glBindTextureUnit(1, historyTextures[readIndex]);
-    glBindTextureUnit(2, depthTexId);
-    glBindTextureUnit(4, velocityTexId);
+    glBindTextureUnit(2, depthTexId.id);
+    glBindTextureUnit(4, velocityTexId.id);
 
     quad.draw();
     resolveShader->unbind();

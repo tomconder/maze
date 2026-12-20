@@ -1,6 +1,7 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -26,20 +27,20 @@ public:
     // its inverse are the unjittered camera projection, not the jittered one
     // the prepass depth was rasterized with under TAA. The sub-pixel jitter
     // is ignored.
-    void process(uint32_t depthTexId, uint32_t normalTexId,
+    void process(gpu::TextureHandle depthTexId, gpu::TextureHandle normalTexId,
                  const glm::mat4& projection, const glm::mat4& invProjection,
                  float radius) const;
 
-    uint32_t getTexture() const {
-        return blurTexture;
+    gpu::TextureHandle getTexture() const {
+        return gpu::TextureHandle{ blurTexture };
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Shader> ssaoShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> blurShader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> ssaoShader;
+    std::shared_ptr<gpu::Shader> blurShader;
+    ScreenQuad                   quad;
 
     // 4x4 tiling texture of random rotation vectors, breaking up the kernel's
     // sampling pattern so the blur removes noise instead of banding.

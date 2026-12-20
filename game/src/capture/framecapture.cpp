@@ -1,7 +1,7 @@
 #include "capture/framecapture.hpp"
 
 #include "capture/capturepng.hpp"
-#include "platform/opengl/renderer/readback.hpp"
+#include "gpu/readback.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -11,8 +11,8 @@
 #include <limits>
 
 namespace game::capture {
-using sponge::platform::opengl::renderer::Image;
-using sponge::platform::opengl::renderer::writePfm;
+using sponge::gpu::Image;
+using sponge::gpu::writePfm;
 
 namespace {
 // Radiance this high is no real highlight. Half float tops out at 65504.
@@ -153,7 +153,7 @@ void FrameCapture::record(const std::string& stage, const Image& image,
 }
 
 void FrameCapture::report(
-    const sponge::platform::opengl::debug::GpuTimer::Summary& gpu) const {
+    const sponge::gpu::debug::GpuTimer::Summary& gpu) const {
     // A file, not the log: release builds compile SPONGE_INFO out.
     std::ofstream out("capture_stats.txt");
     out << std::format("frames={}\n", std::min(frame, frames));

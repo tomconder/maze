@@ -1,8 +1,8 @@
 #include "layer/menu/confirmmenu.hpp"
 
+#include "gpu/assetmanager.hpp"
 #include "input/inputcontext.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
@@ -29,8 +29,8 @@ using sponge::event::MouseButtonPressedEvent;
 using sponge::event::MouseMovedEvent;
 using sponge::event::MouseScrolledEvent;
 using sponge::event::WindowResizeEvent;
+using sponge::gpu::AssetManager;
 using sponge::platform::glfw::core::Application;
-using sponge::platform::opengl::renderer::AssetManager;
 using sponge::render::FontCreateInfo;
 using sponge::render::Quad;
 

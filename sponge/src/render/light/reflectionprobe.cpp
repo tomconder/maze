@@ -1,15 +1,15 @@
 #include "render/light/reflectionprobe.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <bit>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 namespace {
 // The background when there is no environment image: a flat grey, in linear
@@ -51,25 +51,22 @@ ReflectionProbe::ReflectionProbe(const std::string& environmentPath) {
 
     glCreateFramebuffers(1, &fbo);
 
-    shader =
-        AssetManager::createShader(platform::opengl::renderer::ShaderCreateInfo{
-            .name           = "probe_prefilter",
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = "probe_prefilter.frag",
-        });
-    irradianceShader =
-        AssetManager::createShader(platform::opengl::renderer::ShaderCreateInfo{
-            .name           = "probe_irradiance",
-            .vertexShader   = "screenquad.vert",
-            .fragmentShader = "probe_irradiance.frag",
-        });
+    shader           = AssetManager::createShader(gpu::ShaderCreateInfo{
+        .name           = "probe_prefilter",
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "probe_prefilter.frag",
+    });
+    irradianceShader = AssetManager::createShader(gpu::ShaderCreateInfo{
+        .name           = "probe_irradiance",
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "probe_irradiance.frag",
+    });
 
     if (!environmentPath.empty()) {
-        environment = AssetManager::createTexture(
-            platform::opengl::renderer::TextureCreateInfo{
-                .name = "probe_environment",
-                .path = environmentPath,
-            });
+        environment = AssetManager::createTexture(gpu::TextureCreateInfo{
+            .name = "probe_environment",
+            .path = environmentPath,
+        });
         // A file that fails to load leaves a texture with no storage, which
         // samples as black. Fall back to the flat grey instead.
         if (environment->getWidth() == 0) {
@@ -79,12 +76,11 @@ ReflectionProbe::ReflectionProbe(const std::string& environmentPath) {
         }
     }
     if (environment) {
-        skyShader = AssetManager::createShader(
-            platform::opengl::renderer::ShaderCreateInfo{
-                .name           = "probe_sky",
-                .vertexShader   = "screenquad.vert",
-                .fragmentShader = "probe_sky.frag",
-            });
+        skyShader = AssetManager::createShader(gpu::ShaderCreateInfo{
+            .name           = "probe_sky",
+            .vertexShader   = "screenquad.vert",
+            .fragmentShader = "probe_sky.frag",
+        });
     }
 }
 

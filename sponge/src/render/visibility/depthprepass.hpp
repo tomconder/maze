@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gpu/texturehandle.hpp"
+
 #include <cstdint>
 
 namespace sponge::render {
@@ -32,20 +34,20 @@ public:
 
     void resize(uint32_t newWidth, uint32_t newHeight);
 
-    uint32_t getDepthTexture() const {
-        return depthTexture;
+    gpu::TextureHandle getDepthTexture() const {
+        return gpu::TextureHandle{ depthTexture };
     }
 
     // Screen-space motion (RG16F, current UV minus previous UV), consumed by
     // TAA.
-    uint32_t getVelocityTexture() const {
-        return velocityTexture;
+    gpu::TextureHandle getVelocityTexture() const {
+        return gpu::TextureHandle{ velocityTexture };
     }
 
     // View-space normal in xyz and reflection strength in w (RGBA16F). SSAO
     // reads xyz and SSR reads w.
-    uint32_t getNormalTexture() const {
-        return normalTexture;
+    gpu::TextureHandle getNormalTexture() const {
+        return gpu::TextureHandle{ normalTexture };
     }
 
 private:

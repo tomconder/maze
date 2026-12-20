@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/renderer/vertexarray.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
+#include "gpu/vertexarray.hpp"
+#include "gpu/vertexbuffer.hpp"
 
 #include <memory>
 
@@ -17,8 +17,8 @@ public:
     void draw() const;
 
 private:
-    std::unique_ptr<platform::opengl::renderer::VertexArray>  vao;
-    std::unique_ptr<platform::opengl::renderer::VertexBuffer> vbo;
+    std::unique_ptr<gpu::VertexArray>  vao;
+    std::unique_ptr<gpu::VertexBuffer> vbo;
 };
 
 }  // namespace sponge::render

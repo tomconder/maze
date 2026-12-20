@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/renderer/texture.hpp"
-#include "platform/opengl/renderer/transparentstringhash.hpp"
+#include "gpu/texture.hpp"
+#include "gpu/transparentstringhash.hpp"
 #include "render/draw/sprite.hpp"
 
 #include <functional>
@@ -25,10 +25,9 @@ public:
     const Sprite& sprite(std::string_view spriteName) const;
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Texture> tex;
+    std::shared_ptr<gpu::Texture> tex;
     std::unordered_map<std::string, std::unique_ptr<Sprite>,
-                       platform::opengl::renderer::TransparentStringHash,
-                       std::equal_to<>>
+                       gpu::TransparentStringHash, std::equal_to<>>
                                     sprites;
     mutable std::unique_ptr<Sprite> missing;
 };

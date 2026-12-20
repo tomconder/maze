@@ -1,18 +1,18 @@
 #include "render/effect/fxaa.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 
 #include <glm/glm.hpp>
 #include <cstdint>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 FXAA::FXAA(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "screenquad.vert",
         .fragmentShader = "fxaa.frag",
@@ -35,10 +35,9 @@ void FXAA::createFramebuffer() {
     //
     // Linear filtering is required — FXAA samples between texels when blending
     // across detected edges, so nearest-neighbor would negate the entire pass.
-    colorTexture = platform::opengl::renderer::createRenderTarget(
-        width, height, GL_RGB16F, GL_LINEAR);
+    colorTexture = gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
 
-    fbo = platform::opengl::renderer::createFramebuffer("FXAA", colorTexture);
+    fbo = gpu::createFramebuffer("FXAA", colorTexture);
 }
 
 void FXAA::destroyFramebuffer() {

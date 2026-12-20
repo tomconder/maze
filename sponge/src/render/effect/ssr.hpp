@@ -1,6 +1,7 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -25,13 +26,13 @@ public:
     // not be an attachment of that framebuffer. projection is the unjittered
     // camera projection, not the jittered one the prepass depth was
     // rasterized with under TAA; the sub-pixel jitter is ignored.
-    void apply(uint32_t colorTexId, uint32_t depthTexId, uint32_t normalTexId,
-               const glm::mat4& projection,
+    void apply(gpu::TextureHandle colorTexId, gpu::TextureHandle depthTexId,
+               gpu::TextureHandle normalTexId, const glm::mat4& projection,
                const glm::mat4& invProjection) const;
 
 private:
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
-    ScreenQuad                                          quad;
+    std::shared_ptr<gpu::Shader> shader;
+    ScreenQuad                   quad;
 };
 
 }  // namespace sponge::render

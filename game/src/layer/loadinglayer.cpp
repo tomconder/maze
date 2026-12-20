@@ -1,7 +1,7 @@
 #include "layer/loadinglayer.hpp"
 
+#include "gpu/assetmanager.hpp"
 #include "maze.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 
 #include <glm/glm.hpp>
 
@@ -43,7 +43,7 @@ namespace game::layer {
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::WindowResizeEvent;
-using sponge::platform::opengl::renderer::AssetManager;
+using sponge::gpu::AssetManager;
 using sponge::render::FontCreateInfo;
 using sponge::render::Model;
 using sponge::render::Quad;

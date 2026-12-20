@@ -17,10 +17,10 @@ Return macOS support. macOS stops at OpenGL 4.1, and the renderer needs 4.5
 ## Current state
 
 * GL is contained. `game/src` and engine core make no raw GL calls. All GL is
-  in `sponge/src/platform/opengl` and `sponge/src/render` (about 4,000 lines in
+  in `sponge/src/gpu` and `sponge/src/render` (about 4,000 lines in
   the `.cpp` files).
-* Game code includes `platform/opengl/...` and `render/...` types directly (`quad.hpp`,
-  `bitmapfont.hpp`, `shader.hpp`, `rendererapi.hpp`, and others).
+* Game code includes `gpu/...` and `render/...` types directly (`quad.hpp`,
+  `bitmapfont.hpp`, `shader.hpp`, `commands.hpp`, and others).
 * Slang sources already use `[[vk::binding(n)]]`. No geometry shaders,
   atomics, wave operations or clip distances are used. Storage use is one
   RGBA16F write image and two SSBOs.
@@ -141,7 +141,7 @@ and the MoltenVK version. This phase needs a Mac.
 
 ### Phase 7: Cutover
 
-* Delete `platform/opengl`, glad and the GL debug code.
+* Delete the GL code in `gpu/`, glad and the GL debug code.
 * Rename the directory to `vulkan`.
 * Update the `platform-backends` and `architecture` skills and the invariants
   (the OpenGL 4.5 and direct state access rules).

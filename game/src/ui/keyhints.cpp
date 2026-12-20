@@ -1,10 +1,10 @@
 #include "ui/keyhints.hpp"
 
+#include "gpu/shader.hpp"
 #include "input/activedevice.hpp"
 #include "input/inputsnapshot.hpp"
 #include "platform/glfw/core/application.hpp"
 #include "platform/glfw/core/inputmanager.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/sprite.hpp"
 #include "render/draw/spriteatlas.hpp"

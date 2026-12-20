@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/framecapture.hpp"
+#include "gpu/texturehandle.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -65,7 +66,7 @@ public:
     // Render thread, end of a frame. Records the stages and ends the run.
     void afterRender(layer::MazeLayer&              layer,
                      const thread::MazeRenderFrame& frame, bool fxaaActive,
-                     bool taaActive, uint32_t bloomTexId);
+                     bool taaActive, sponge::gpu::TextureHandle bloomTexId);
 
 private:
     // Applies the options to the layer; see docs/capture-flags.md.
@@ -73,7 +74,7 @@ private:
     bool hasOff(std::string_view name) const;
     void applyOff(layer::MazeLayer& layer);
     void record(layer::MazeLayer& layer, bool fxaaActive, bool taaActive,
-                uint32_t bloomTexId);
+                sponge::gpu::TextureHandle bloomTexId);
 
     uint32_t windowWidth  = 1600;
     uint32_t windowHeight = 900;

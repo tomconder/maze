@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/debug/gputimer.hpp"
-#include "platform/opengl/renderer/scenetarget.hpp"
+#include "gpu/debug/gputimer.hpp"
+#include "gpu/scenetarget.hpp"
 #include "render/effect/bloom.hpp"
 #include "render/effect/fxaa.hpp"
 #include "render/effect/ssao.hpp"
@@ -29,46 +29,43 @@ public:
     void invalidateTaaHistory();
 
     // Bound by the lit program.
-    uint32_t ssaoTexture() const;
+    sponge::gpu::TextureHandle ssaoTexture() const;
 
     // Debug capture stages.
-    uint32_t fxaaInputTexture() const;
-    uint32_t taaInputTexture() const;
-    uint32_t taaResolvedTexture() const;
+    sponge::gpu::TextureHandle fxaaInputTexture() const;
+    sponge::gpu::TextureHandle taaInputTexture() const;
+    sponge::gpu::TextureHandle taaResolvedTexture() const;
 
     // Occlusion from the prepass depth and normals. A no-op when SSAO is off.
-    void renderSsao(
-        const thread::MazeRenderFrame&                            frame,
-        const sponge::render::DepthPrepass&                       prepass,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer) const;
+    void renderSsao(const thread::MazeRenderFrame&               frame,
+                    const sponge::render::DepthPrepass&          prepass,
+                    std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
     // Reflections over the scene target, when SSR is on and an object uses it.
-    void renderSsr(
-        const thread::MazeRenderFrame&                            frame,
-        sponge::platform::opengl::renderer::SceneTarget&          target,
-        const sponge::render::DepthPrepass&                       prepass,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer) const;
+    void renderSsr(const thread::MazeRenderFrame&               frame,
+                   sponge::gpu::SceneTarget&                    target,
+                   const sponge::render::DepthPrepass&          prepass,
+                   std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
     struct BloomResult {
-        uint32_t texture{ 0 };
-        float    weight{ 0.F };
+        sponge::gpu::TextureHandle texture{};
+        float                      weight{ 0.F };
     };
 
     // Extracted from linear radiance, not from the tone-mapped image. The
     // texture is 0 when bloom is off.
-    BloomResult renderBloom(
-        const thread::MazeRenderFrame&                            frame,
-        sponge::platform::opengl::renderer::SceneTarget&          target,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer) const;
+    BloomResult
+        renderBloom(const thread::MazeRenderFrame&               frame,
+                    sponge::gpu::SceneTarget&                    target,
+                    std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
     // Tone-maps the scene target to the back buffer, through FXAA or TAA when
     // one is active.
-    void resolve(
-        const thread::MazeRenderFrame&                   frame,
-        sponge::platform::opengl::renderer::SceneTarget& target,
-        const sponge::render::DepthPrepass& prepass, BloomResult bloomResult,
-        bool fxaaActive, bool taaActive,
-        std::optional<sponge::platform::opengl::debug::GpuTimer>& timer) const;
+    void resolve(const thread::MazeRenderFrame&      frame,
+                 sponge::gpu::SceneTarget&           target,
+                 const sponge::render::DepthPrepass& prepass,
+                 BloomResult bloomResult, bool fxaaActive, bool taaActive,
+                 std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
 private:
     std::unique_ptr<sponge::render::FXAA>  fxaa;

@@ -1,7 +1,8 @@
 #pragma once
 
-#include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/renderer/texture.hpp"
+#include "gpu/shader.hpp"
+#include "gpu/texture.hpp"
+#include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
 #include <glm/glm.hpp>
@@ -46,12 +47,12 @@ public:
     // from the capture. Call after all six faces are drawn.
     void prefilter() const;
 
-    uint32_t getTexture() const {
-        return resultCube;
+    gpu::TextureHandle getTexture() const {
+        return gpu::TextureHandle{ resultCube };
     }
 
-    uint32_t getIrradiance() const {
-        return irradianceCube;
+    gpu::TextureHandle getIrradiance() const {
+        return gpu::TextureHandle{ irradianceCube };
     }
 
     // View matrix for a GL cube face at position, with the up vectors the
@@ -59,18 +60,18 @@ public:
     static glm::mat4 faceView(const glm::vec3& position, int face);
 
 private:
-    uint32_t                                            fbo            = 0;
-    uint32_t                                            depthRbo       = 0;
-    uint32_t                                            captureCube    = 0;
-    uint32_t                                            resultCube     = 0;
-    uint32_t                                            irradianceCube = 0;
-    std::shared_ptr<platform::opengl::renderer::Shader> shader;
-    std::shared_ptr<platform::opengl::renderer::Shader> irradianceShader;
-    std::shared_ptr<platform::opengl::renderer::Shader> skyShader;
+    uint32_t                     fbo            = 0;
+    uint32_t                     depthRbo       = 0;
+    uint32_t                     captureCube    = 0;
+    uint32_t                     resultCube     = 0;
+    uint32_t                     irradianceCube = 0;
+    std::shared_ptr<gpu::Shader> shader;
+    std::shared_ptr<gpu::Shader> irradianceShader;
+    std::shared_ptr<gpu::Shader> skyShader;
     // Null when there is no usable environment image.
-    std::shared_ptr<platform::opengl::renderer::Texture> environment;
-    ScreenQuad                                           quad;
-    mutable std::array<int32_t, 4>                       savedViewport{};
+    std::shared_ptr<gpu::Texture>  environment;
+    ScreenQuad                     quad;
+    mutable std::array<int32_t, 4> savedViewport{};
 };
 
 }  // namespace sponge::render

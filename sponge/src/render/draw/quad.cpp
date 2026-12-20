@@ -1,6 +1,6 @@
 #include "render/draw/quad.hpp"
 
-#include "platform/opengl/renderer/assetmanager.hpp"
+#include "gpu/assetmanager.hpp"
 
 #include <glm/glm.hpp>
 #include <array>
@@ -16,22 +16,21 @@ constexpr uint32_t vertexCount = 4;
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
-std::shared_ptr<platform::opengl::renderer::Shader> Quad::shader;
+std::shared_ptr<gpu::Shader> Quad::shader;
 
 Quad::Quad() {
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "quad.vert",
         .fragmentShader = "quad.frag",
     };
     shader = AssetManager::createShader(shaderCreateInfo);
-    vao    = std::make_unique<platform::opengl::renderer::VertexArray>();
-    vbo    = std::make_unique<platform::opengl::renderer::VertexBuffer>(
-        nullptr, vertexCount * sizeof(glm::vec2));
-    ebo = std::make_unique<platform::opengl::renderer::IndexBuffer>(
-        indices.data(), sizeof(indices));
+    vao    = std::make_unique<gpu::VertexArray>();
+    vbo = std::make_unique<gpu::VertexBuffer>(nullptr,
+                                              vertexCount * sizeof(glm::vec2));
+    ebo = std::make_unique<gpu::IndexBuffer>(indices.data(), sizeof(indices));
     vao->setVertexBuffer(*vbo, 2 * sizeof(GLfloat));
     vao->setIndexBuffer(*ebo);
 

@@ -1,11 +1,11 @@
 #pragma once
 
 #include "asset/format/modeldata.hpp"
+#include "gpu/indexbuffer.hpp"
+#include "gpu/texture.hpp"
+#include "gpu/vertexarray.hpp"
+#include "gpu/vertexbuffer.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/renderer/indexbuffer.hpp"
-#include "platform/opengl/renderer/texture.hpp"
-#include "platform/opengl/renderer/vertexarray.hpp"
-#include "platform/opengl/renderer/vertexbuffer.hpp"
 #include "render/mesh/mesh.hpp"
 
 #include <glm/glm.hpp>
@@ -47,13 +47,12 @@ public:
     // images is the ModelData::images the mesh's indices point into.
     static std::shared_ptr<Mesh> buildMesh(ParsedMesh&& parsedMesh,
                                            std::span<const ParsedImage> images);
-    static std::shared_ptr<platform::opengl::renderer::Texture>
+    static std::shared_ptr<gpu::Texture>
         buildTexture(std::optional<uint32_t>      image,
                      std::span<const ParsedImage> images);
 
-    size_t render(
-        const std::shared_ptr<platform::opengl::renderer::Shader>& shader,
-        AlphaPass pass = AlphaPass::All) const;
+    size_t render(const std::shared_ptr<gpu::Shader>& shader,
+                  AlphaPass pass = AlphaPass::All) const;
 
     // Renders only the meshes flagged visible (nonzero), same index order as
     // getMeshBounds(). An empty span renders every mesh, same as the
@@ -64,11 +63,11 @@ public:
     // pass selects the opaque or the masked meshes. Masked meshes pass their
     // alpha test inputs to a non-PBR shader (see Mesh::draw).
     // Returns the number of indices drawn.
-    size_t render(
-        const std::shared_ptr<platform::opengl::renderer::Shader>& shader,
-        std::span<const uint8_t> meshVisible, AlphaPass pass = AlphaPass::All,
-        std::span<const sponge::math::MeshCut>    meshCuts = {},
-        std::span<const sponge::math::IndexRange> ranges   = {}) const;
+    size_t render(const std::shared_ptr<gpu::Shader>&    shader,
+                  std::span<const uint8_t>               meshVisible,
+                  AlphaPass                              pass = AlphaPass::All,
+                  std::span<const sponge::math::MeshCut> meshCuts  = {},
+                  std::span<const sponge::math::IndexRange> ranges = {}) const;
 
     bool hasMaskedMeshes() const {
         return maskedMeshes;
@@ -107,9 +106,9 @@ private:
     // the meshes' CPU copies.
     void packMeshes();
 
-    std::unique_ptr<platform::opengl::renderer::VertexBuffer> vbo;
-    std::unique_ptr<platform::opengl::renderer::IndexBuffer>  ebo;
-    std::unique_ptr<platform::opengl::renderer::VertexArray>  vao;
+    std::unique_ptr<gpu::VertexBuffer> vbo;
+    std::unique_ptr<gpu::IndexBuffer>  ebo;
+    std::unique_ptr<gpu::VertexArray>  vao;
 
     size_t numIndices   = 0;
     size_t numVertices  = 0;

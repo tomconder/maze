@@ -10,11 +10,11 @@
 #include <optional>
 #include <string_view>
 
+#include "gpu/shader.hpp"
 #include "input/activedevice.hpp"
 #include "input/inputsnapshot.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "platform/opengl/renderer/shader.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/quad.hpp"
 #include "render/draw/sprite.hpp"

@@ -4,12 +4,13 @@
 #include "core/timer.hpp"
 #include "debug/profiler.hpp"
 #include "event/applicationevent.hpp"
+#include "gpu/commands.hpp"
+#include "gpu/context.hpp"
+#include "gpu/debug/diagnostics.hpp"
+#include "gpu/debug/gpuprofiler.hpp"
+#include "gpu/rendererapi.hpp"
 #include "logging/log.hpp"
 #include "logging/messagesink.hpp"
-#include "platform/opengl/debug/diagnostics.hpp"
-#include "platform/opengl/debug/profiler.hpp"
-#include "platform/opengl/renderer/context.hpp"
-#include "platform/opengl/renderer/rendererapi.hpp"
 
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -118,9 +119,8 @@ void enterWindowed(GLFWwindow* window, const MonitorMode& mm,
 
 namespace sponge::platform::glfw::core {
 using audio::Audio;
-using opengl::debug::Diagnostics;
-using opengl::renderer::Context;
-using opengl::renderer::RendererAPI;
+using gpu::Context;
+using gpu::debug::Diagnostics;
 
 namespace {
 // GLFW otherwise fails silently, for example when glfwSetWindowMonitor rejects
@@ -204,7 +204,7 @@ bool Application::start() {
 
     setVerticalSync(appSpec.vsync);
 
-    renderer = std::make_unique<RendererAPI>();
+    renderer = std::make_unique<gpu::RendererAPI>();
     renderer->init();
     renderer->setClearColor(glm::vec4{ 0.36F, 0.36F, 0.36F, 1.0F });
 
@@ -212,8 +212,7 @@ bool Application::start() {
 
     const auto w = window->getWidth();
     const auto h = window->getHeight();
-    RendererAPI::setViewport(0, 0, static_cast<int32_t>(w),
-                             static_cast<int32_t>(h));
+    gpu::setViewport(0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h));
 
     if (!onUserCreate()) {
         return false;
@@ -354,7 +353,7 @@ void Application::setResolution(const uint32_t width, const uint32_t height) {
 }
 
 void Application::setPendingViewport(const int32_t w, const int32_t h) {
-    renderThreadRequests.post([w, h] { RendererAPI::setViewport(0, 0, w, h); });
+    renderThreadRequests.post([w, h] { gpu::setViewport(0, 0, w, h); });
 }
 
 std::vector<sponge::core::Resolution> Application::getAvailableResolutions() {

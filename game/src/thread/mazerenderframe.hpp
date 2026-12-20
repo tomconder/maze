@@ -1,8 +1,8 @@
 #pragma once
 
+#include "gpu/scenetarget.hpp"
 #include "math/clustercut.hpp"
 #include "math/frustum.hpp"
-#include "platform/opengl/renderer/scenetarget.hpp"
 #include "render/light/clusteredlights.hpp"
 #include "render/light/shadowmap.hpp"
 #include "render/mesh/model.hpp"

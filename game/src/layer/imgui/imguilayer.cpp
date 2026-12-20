@@ -13,12 +13,12 @@
 #include <spdlog/spdlog.h>
 
 #include "core/settings.hpp"
+#include "gpu/assetmanager.hpp"
 #include "layer/layer.hpp"
 #include "layer/layerstack.hpp"
 #include "logging/log.hpp"
 #include "logging/messagebuffer.hpp"
 #include "maze.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
 #include "scene/light.hpp"
 #include "version.hpp"
 
@@ -59,9 +59,9 @@ bool ImGuiLayer::hasLogMenu     = true;
 std::array<float, ImGuiLayer::historyLength> ImGuiLayer::meshVisibleHistory{};
 int                                          ImGuiLayer::historyOffset = 0;
 
+using sponge::gpu::AssetManager;
 using sponge::layer::Layer;
 using sponge::layer::LayerStack;
-using sponge::platform::opengl::renderer::AssetManager;
 
 ImGuiLayer::ImGuiLayer() : Layer("imgui") {}
 
@@ -313,9 +313,8 @@ void ImGuiLayer::showToneMapControls() {
             if (ImGui::Combo("##tonemapper", &current, names.data(),
                              static_cast<int>(names.size()))) {
                 mazeLayer->edit([current](auto& s) {
-                    s.toneMapper = static_cast<
-                        sponge::platform::opengl::renderer::ToneMapper>(
-                        current);
+                    s.toneMapper =
+                        static_cast<sponge::gpu::ToneMapper>(current);
                 });
                 sponge::core::Settings::set("video.toneMapper",
                                             static_cast<uint32_t>(current));
@@ -631,7 +630,7 @@ void ImGuiLayer::showTexturesTable() {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::Text("%s", key.c_str());
-            ImGui::Image(textures.at(key)->getId(), ImVec2(200, 200));
+            ImGui::Image(textures.at(key)->handle().id, ImVec2(200, 200));
         }
 
         ImGui::PopStyleVar();

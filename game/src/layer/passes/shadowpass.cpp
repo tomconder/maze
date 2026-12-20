@@ -10,8 +10,8 @@
 #include <span>
 
 namespace game::layer::passes {
-using sponge::platform::opengl::debug::GpuTimer;
-using sponge::platform::opengl::renderer::Shader;
+using sponge::gpu::Shader;
+using sponge::gpu::debug::GpuTimer;
 using sponge::render::AlphaPass;
 using sponge::render::PointShadowMap;
 using sponge::render::ShadowMap;

@@ -1,8 +1,8 @@
 #include "render/light/pointshadowmap.hpp"
 
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
 #include "render/light/reflectionprobe.hpp"
 
 #include <glm/ext/matrix_clip_space.hpp>
@@ -11,7 +11,7 @@
 #include <cstdint>
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 PointShadowMap::PointShadowMap() {
     // The lookup filters across face edges, so a lit surface near an edge of
@@ -32,8 +32,7 @@ PointShadowMap::PointShadowMap() {
     glTextureParameteri(cubeArray, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
     // One depth buffer for every face, because only one is drawn at a time.
-    depthRbo =
-        platform::opengl::renderer::createDepthRenderbuffer(faceSize, faceSize);
+    depthRbo = gpu::createDepthRenderbuffer(faceSize, faceSize);
 
     glCreateFramebuffers(1, &fbo);
     glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,

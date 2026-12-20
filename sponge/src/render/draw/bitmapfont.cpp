@@ -2,10 +2,10 @@
 
 #include "asset/assetfiles.hpp"
 #include "asset/format/font.hpp"
+#include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
+#include "gpu/texture.hpp"
 #include "logging/log.hpp"
-#include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/renderer/gl.hpp"
-#include "platform/opengl/renderer/texture.hpp"
 
 #include <algorithm>
 #include <array>
@@ -40,7 +40,7 @@ std::array<uint32_t, maxLength * indexCount> makeQuadIndices() {
 }  // namespace
 
 namespace sponge::render {
-using platform::opengl::renderer::AssetManager;
+using gpu::AssetManager;
 
 BitmapFont::BitmapFont(const FontCreateInfo& createInfo) {
     assert(!createInfo.path.empty());
@@ -49,17 +49,17 @@ BitmapFont::BitmapFont(const FontCreateInfo& createInfo) {
     // call can shape.
     shaped.reserve(maxLength);
 
-    const auto shaderCreateInfo = platform::opengl::renderer::ShaderCreateInfo{
+    const auto shaderCreateInfo = gpu::ShaderCreateInfo{
         .name           = shaderName.data(),
         .vertexShader   = "sprite.vert",
         .fragmentShader = "text.frag",
     };
     shader = AssetManager::createShader(shaderCreateInfo);
-    vao    = std::make_unique<platform::opengl::renderer::VertexArray>();
-    vbo    = std::make_unique<platform::opengl::renderer::VertexBuffer>(
-        nullptr, maxLength * vertexCount * sizeof(glm::vec2));
+    vao    = std::make_unique<gpu::VertexArray>();
+    vbo = std::make_unique<gpu::VertexBuffer>(nullptr, maxLength * vertexCount *
+                                                           sizeof(glm::vec2));
     const auto quadIndices = makeQuadIndices();
-    ebo = std::make_unique<platform::opengl::renderer::IndexBuffer>(
+    ebo                    = std::make_unique<gpu::IndexBuffer>(
         quadIndices.data(), quadIndices.size() * sizeof(uint32_t));
     vao->setVertexBuffer(*vbo, 4 * sizeof(GLfloat));
     vao->setIndexBuffer(*ebo);
@@ -85,14 +85,13 @@ BitmapFont::BitmapFont(const FontCreateInfo& createInfo) {
     // The atlas holds per-channel LCD coverage, not colour. It is stored
     // UNORM, so no transfer function touches the coverage that feeds the
     // dual-source blend in beginPass().
-    const platform::opengl::renderer::TextureCreateInfo textureCreateInfo{
+    const gpu::TextureCreateInfo textureCreateInfo{
         .name     = createInfo.name,
         .path     = "",
         .ktx2     = atlas,
-        .loadFlag = platform::opengl::renderer::Pixelated,
+        .loadFlag = gpu::Pixelated,
     };
-    texture = std::make_unique<platform::opengl::renderer::Texture>(
-        textureCreateInfo);
+    texture = std::make_unique<gpu::Texture>(textureCreateInfo);
 }
 
 uint32_t BitmapFont::getHeight(const uint32_t size) const {
