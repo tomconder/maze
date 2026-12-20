@@ -16,6 +16,7 @@ VertexArray::~VertexArray() {
 
 void VertexArray::setVertexBuffer(const VertexBuffer& vertexBuffer,
                                   const uint32_t      stride) const {
+    vertexLayout.stride = stride;
     glVertexArrayVertexBuffer(id, 0, vertexBuffer.getId(), 0,
                               static_cast<GLsizei>(stride));
 }
@@ -26,6 +27,8 @@ void VertexArray::setIndexBuffer(const IndexBuffer& indexBuffer) const {
 
 void VertexArray::addAttribute(const uint32_t location, const int32_t count,
                                const uint32_t offset) const {
+    vertexLayout.attributes.push_back(
+        { location, AttributeType::Float, count, offset });
     glEnableVertexArrayAttrib(id, location);
     glVertexArrayAttribFormat(id, location, count, GL_FLOAT, GL_FALSE, offset);
     glVertexArrayAttribBinding(id, location, 0);
@@ -33,6 +36,8 @@ void VertexArray::addAttribute(const uint32_t location, const int32_t count,
 
 void VertexArray::addPackedAttribute(const uint32_t location,
                                      const uint32_t offset) const {
+    vertexLayout.attributes.push_back(
+        { location, AttributeType::PackedSnorm, 4, offset });
     glEnableVertexArrayAttrib(id, location);
     glVertexArrayAttribFormat(id, location, 4, GL_INT_2_10_10_10_REV, GL_TRUE,
                               offset);
