@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
@@ -24,7 +25,7 @@ public:
 
     // The tone-mapped image FXAA reads. For debug readback only.
     gpu::TextureHandle getInputTexture() const {
-        return gpu::TextureHandle{ colorTexture };
+        return target.texture();
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);
@@ -35,18 +36,14 @@ private:
     std::shared_ptr<gpu::Shader> shader;
     ScreenQuad                   quad;
 
-    // Raw GL handles — managed here because the Texture class has no
-    // color-buffer creation path, and the framebuffer must be recreated on
-    // every window resize. No depth attachment: only the resolve pass's
-    // full-screen quad draws here, never scene geometry.
-    uint32_t colorTexture = 0;
-    uint32_t fbo          = 0;
+    // No depth attachment: only the resolve pass's full-screen quad draws
+    // here, never scene geometry.
+    gpu::RenderTarget target;
 
     uint32_t width  = 0;
     uint32_t height = 0;
 
-    void createFramebuffer();
-    void destroyFramebuffer();
+    void createTarget();
 };
 
 }  // namespace sponge::render

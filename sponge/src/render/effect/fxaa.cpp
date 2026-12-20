@@ -21,14 +21,12 @@ FXAA::FXAA(const uint32_t width, const uint32_t height) :
     };
     shader = AssetManager::createShader(shaderCreateInfo);
 
-    createFramebuffer();
+    createTarget();
 }
 
-FXAA::~FXAA() {
-    destroyFramebuffer();
-}
+FXAA::~FXAA() = default;
 
-void FXAA::createFramebuffer() {
+void FXAA::createTarget() {
     // RGB16F, not RGB8. This holds the tone-mapped image on its way into the
     // filter, and an 8-bit target here would quantise it a second time — once
     // undithered on the way in, once dithered on the way out — which is the
@@ -37,18 +35,14 @@ void FXAA::createFramebuffer() {
     //
     // Linear filtering is required — FXAA samples between texels when blending
     // across detected edges, so nearest-neighbor would negate the entire pass.
-    colorTexture = gpu::createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
-
-    fbo = gpu::createFramebuffer("FXAA", colorTexture);
-}
-
-void FXAA::destroyFramebuffer() {
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(1, &colorTexture);
+    target = gpu::RenderTarget({ .name   = "FXAA",
+                                 .width  = width,
+                                 .height = height,
+                                 .format = gpu::ColorFormat::Rgb16F });
 }
 
 void FXAA::begin() const {
-    gpu::beginPass({ .target = { fbo } });
+    gpu::beginPass({ .target = target.framebuffer() });
 }
 
 void FXAA::end() const {
@@ -65,7 +59,7 @@ void FXAA::apply() const {
     shader->setFloat2("rcpFrame", glm::vec2(1.0f / static_cast<float>(width),
                                             1.0f / static_cast<float>(height)));
 
-    glBindTextureUnit(0, colorTexture);
+    glBindTextureUnit(0, target.texture().id);
 
     quad.draw();
 
@@ -78,8 +72,7 @@ void FXAA::resize(const uint32_t newWidth, const uint32_t newHeight) {
     }
     width  = newWidth;
     height = newHeight;
-    destroyFramebuffer();
-    createFramebuffer();
+    createTarget();
 }
 
 }  // namespace sponge::render

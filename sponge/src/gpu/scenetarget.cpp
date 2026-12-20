@@ -19,34 +19,30 @@ SceneTarget::SceneTarget(const uint32_t width, const uint32_t height) :
         .fragmentShader = "tonemap.frag",
     });
 
-    createFramebuffer();
+    createTarget();
 }
 
 SceneTarget::~SceneTarget() {
-    destroyFramebuffer();
+    glDeleteTextures(1, &colorCopy);
 }
 
-void SceneTarget::createFramebuffer() {
+void SceneTarget::createTarget() {
     // RGB16F, not RGB8: the whole point of this target is that radiance above
     // 1.0 survives as far as the bloom extract and the tone map.
-    colorTexture = createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
-    colorCopy    = createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
+    glDeleteTextures(1, &colorCopy);
+    colorCopy = createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
 
     // GL_DEPTH_COMPONENT24 to match the prepass FBO — blitDepthToCurrentFbo()
     // requires identical depth formats.
-    depthRbo = createDepthRenderbuffer(width, height);
-    fbo      = gpu::createFramebuffer("Scene", colorTexture, depthRbo);
-}
-
-void SceneTarget::destroyFramebuffer() {
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(1, &colorTexture);
-    glDeleteTextures(1, &colorCopy);
-    glDeleteRenderbuffers(1, &depthRbo);
+    target = RenderTarget({ .name   = "Scene",
+                            .width  = width,
+                            .height = height,
+                            .format = ColorFormat::Rgb16F,
+                            .depth  = true });
 }
 
 void SceneTarget::begin() const {
-    beginPass({ .target = { fbo } });
+    beginPass({ .target = target.framebuffer() });
 }
 
 void SceneTarget::end() const {
@@ -54,8 +50,9 @@ void SceneTarget::end() const {
 }
 
 TextureHandle SceneTarget::copyColor() const {
-    glCopyImageSubData(colorTexture, GL_TEXTURE_2D, 0, 0, 0, 0, colorCopy,
-                       GL_TEXTURE_2D, 0, 0, 0, 0, static_cast<GLsizei>(width),
+    glCopyImageSubData(target.texture().id, GL_TEXTURE_2D, 0, 0, 0, 0,
+                       colorCopy, GL_TEXTURE_2D, 0, 0, 0, 0,
+                       static_cast<GLsizei>(width),
                        static_cast<GLsizei>(height), 1);
     return TextureHandle{ colorCopy };
 }
@@ -73,7 +70,7 @@ void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
     shader->setBoolean("ditherOutput", ditherOutput);
     shader->setInteger("toneMapper", static_cast<int>(toneMapper));
 
-    glBindTextureUnit(0, colorTexture);
+    glBindTextureUnit(0, target.texture().id);
     glBindTextureUnit(1, bloomTexId.id);
 
     quad.draw();
@@ -87,8 +84,7 @@ void SceneTarget::resize(const uint32_t newWidth, const uint32_t newHeight) {
     }
     width  = newWidth;
     height = newHeight;
-    destroyFramebuffer();
-    createFramebuffer();
+    createTarget();
 }
 
 }  // namespace sponge::gpu
