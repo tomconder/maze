@@ -107,6 +107,8 @@ void CaptureHooks::setUp(Maze& maze) {
                                    0.F, false);
         } else if (menu == "exit") {
             maze.exitMenu->setActive(true);
+        } else if (menu == "splash") {
+            maze.splashScreenLayer->setActive(true);
         } else {
             maze.introMenu->setActive(true);
         }
