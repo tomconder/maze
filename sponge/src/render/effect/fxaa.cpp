@@ -52,8 +52,7 @@ void FXAA::end() const {
 void FXAA::apply() const {
     // Depth testing would discard full-screen quad fragments behind anything
     // left in the depth buffer from the scene pass — disable for this blit.
-    const gpu::StateScope scope;
-    gpu::setDepthTest(false);
+    const gpu::StateScope scope(gpu::PipelineState{ .depthTest = false });
 
     shader->bind();
     shader->setFloat2("rcpFrame", glm::vec2(1.0f / static_cast<float>(width),

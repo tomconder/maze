@@ -16,10 +16,14 @@ void apply(const PipelineState& state);
 PipelineState currentState();
 
 // Puts the state back on leaving the scope. Use it for a pass that turns
-// something off and has to leave the state as it found it.
+// something off and has to leave the state as it found it. With a state, it
+// applies that state first.
 class StateScope final {
 public:
     StateScope() : saved(currentState()) {}
+    explicit StateScope(const PipelineState& state) : saved(currentState()) {
+        apply(state);
+    }
     ~StateScope() {
         apply(saved);
     }

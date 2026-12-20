@@ -62,8 +62,7 @@ void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
                           const ToneMapper toneMapper) const {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
-    const StateScope scope;
-    setDepthTest(false);
+    const StateScope scope(PipelineState{ .depthTest = false });
 
     shader->bind();
     shader->setFloat("bloomIntensity", bloomIntensity);
