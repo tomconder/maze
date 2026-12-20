@@ -22,14 +22,16 @@ public:
     Sprite(std::shared_ptr<gpu::Texture> texture, const glm::vec2& uvOffset,
            const glm::vec2& uvScale);
 
-    void render(const glm::vec2& position, const glm::vec2& size,
-                std::optional<float> alpha) const;
-
     // Sets the projection on the shader every sprite shares. Does nothing
     // until a sprite exists.
     static void setProjection(const glm::mat4& projection);
 
 private:
+    friend class DrawList;
+
+    void render(const glm::vec2& position, const glm::vec2& size,
+                std::optional<float> alpha) const;
+
     static const std::string shaderName;
 
     void createBuffers();

@@ -15,15 +15,17 @@ namespace sponge::render {
 class Quad {
 public:
     Quad();
+    // Sets the projection on the shader every Quad shares.
+    static void setProjection(const glm::mat4& projection);
+
+private:
+    friend class DrawList;
+
     void render(const glm::vec2& top, const glm::vec2& bottom,
                 const glm::vec4& color, float cornerRadius = 0.0f,
                 float            borderWidth = 0.0f,
                 const glm::vec4& borderColor = glm::vec4(0.0f)) const;
 
-    // Sets the projection on the shader every Quad shares.
-    static void setProjection(const glm::mat4& projection);
-
-private:
     static constexpr std::string_view shaderName = "quad";
 
     static std::shared_ptr<gpu::Shader> shader;
