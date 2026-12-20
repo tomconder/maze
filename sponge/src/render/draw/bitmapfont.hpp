@@ -31,16 +31,19 @@ public:
     uint32_t getLength(std::string_view text, uint32_t size,
                        bool tabularFigures = false);
     uint32_t getHeight(uint32_t size) const;
-    void     beginPass(uint32_t size);
-    void     render(std::string_view text, const glm::vec2& position,
-                    const glm::vec3& color, bool tabularFigures = false);
-    void     endPass();
 
     // Sets the projection on the shader every font shares. Does nothing
     // until a font exists.
     static void setProjection(const glm::mat4& projection);
 
 private:
+    friend class DrawList;
+
+    void beginPass(uint32_t size);
+    void render(std::string_view text, const glm::vec2& position,
+                const glm::vec3& color, bool tabularFigures = false);
+    void endPass();
+
     static constexpr std::string_view shaderName = "text";
 
     uint32_t passTargetSize = 0;

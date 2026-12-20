@@ -29,7 +29,8 @@ private:
     void applyVolume(AudioMenuItem item, bool save) const;
 
 protected:
-    void renderRow(size_t row, float y) override;
+    void renderRow(sponge::render::DrawList& list, size_t row,
+                   float y) override;
 
     void onRowKeys(size_t                              row,
                    const sponge::input::InputSnapshot& input) override;

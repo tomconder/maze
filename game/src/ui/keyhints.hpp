@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/draw/bitmapfont.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/sprite.hpp"
 #include "ui/layouttypes.hpp"
 
@@ -74,7 +75,8 @@ struct KeyHintRects {
 // Draws the hints where the layout put them, showing the gamepad prompt while
 // the gamepad is the device in use. hovered is the index of the hint under the
 // mouse.
-void renderKeyHints(std::span<const KeyHint>                           hints,
+void renderKeyHints(sponge::render::DrawList&                          list,
+                    std::span<const KeyHint>                           hints,
                     const std::shared_ptr<sponge::render::BitmapFont>& font,
                     const glm::mat4& projection, float windowWidth,
                     std::span<const KeyHintRects> rects,

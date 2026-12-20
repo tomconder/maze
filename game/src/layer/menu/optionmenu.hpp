@@ -73,8 +73,8 @@ private:
 
     void resetSelectionToCurrentState();
 
-    void renderRowLabel(size_t row, float y, std::string_view label,
-                        const glm::vec3& color) const;
+    void renderRowLabel(sponge::render::DrawList& list, size_t row, float y,
+                        std::string_view label, const glm::vec3& color) const;
 
 protected:
     bool takesInput() const override;
@@ -85,7 +85,8 @@ protected:
 
     void onClosed() override;
 
-    void renderRow(size_t row, float y) override;
+    void renderRow(sponge::render::DrawList& list, size_t row,
+                   float y) override;
 
     void onRowKeys(size_t                              row,
                    const sponge::input::InputSnapshot& input) override;

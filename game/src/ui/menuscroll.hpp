@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstddef>
 
-#include "gpu/commands.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 #include "ui/menulayout.hpp"
 
@@ -115,20 +115,21 @@ public:
 
     // Limits drawing to the window of rows, so a half shown row is cut off at
     // the edge. windowHeight is the height of the ortho camera.
-    void beginClip(const float windowHeight) const {
+    void beginClip(sponge::render::DrawList& list,
+                   const float               windowHeight) const {
         if (overflows()) {
             // GL counts from the bottom edge
-            sponge::gpu::setScissor(0,
-                                    static_cast<int32_t>(std::round(
-                                        windowHeight - trackY - trackH)),
-                                    static_cast<int32_t>(clipW),
-                                    static_cast<int32_t>(std::round(trackH)));
+            list.setScissor(0,
+                            static_cast<int32_t>(
+                                std::round(windowHeight - trackY - trackH)),
+                            static_cast<int32_t>(clipW),
+                            static_cast<int32_t>(std::round(trackH)));
         }
     }
 
-    void endClip() const {
+    void endClip(sponge::render::DrawList& list) const {
         if (overflows()) {
-            sponge::gpu::disableScissor();
+            list.disableScissor();
         }
     }
 
@@ -157,19 +158,21 @@ public:
         dragging = false;
     }
 
-    void render(const sponge::render::Quad& quad) const {
+    void render(sponge::render::DrawList&   list,
+                const sponge::render::Quad& quad) const {
         if (!overflows()) {
             return;
         }
         const float radius = thickness / 2.F;
-        quad.render({ trackX, trackY }, { trackX + thickness, trackY + trackH },
-                    trackColor, radius);
+        list.quad(quad, { trackX, trackY },
+                  { trackX + thickness, trackY + trackH }, trackColor, radius);
 
         const float thumbH = thumbHeight();
         const float thumbY = trackY + (trackH - thumbH) * offset /
                                           static_cast<float>(count - visible);
-        quad.render({ trackX, thumbY }, { trackX + thickness, thumbY + thumbH },
-                    dragging ? thumbDragColor : thumbColor, radius);
+        list.quad(quad, { trackX, thumbY },
+                  { trackX + thickness, thumbY + thumbH },
+                  dragging ? thumbDragColor : thumbColor, radius);
     }
 
 private:

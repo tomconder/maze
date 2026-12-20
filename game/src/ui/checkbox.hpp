@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 
 #include <yoga/Yoga.h>
@@ -18,7 +19,7 @@ public:
     void attach(YGNodeRef row);
 
     // y is where the row starts; the rows scroll and the nodes do not.
-    void onUpdate(float y, bool checked);
+    void onUpdate(sponge::render::DrawList& list, float y, bool checked);
 
     bool isInside(float mouseX, float mouseY, float y) const;
 

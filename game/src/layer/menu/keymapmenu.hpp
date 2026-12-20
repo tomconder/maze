@@ -28,7 +28,8 @@ protected:
     // this screen.
     bool takesInput() const override;
 
-    void renderRow(size_t row, float y) override;
+    void renderRow(sponge::render::DrawList& list, size_t row,
+                   float y) override;
 
     void layoutRows(const ui::MenuLayout& menuLayout,
                     const ui::RowText&    text) override;

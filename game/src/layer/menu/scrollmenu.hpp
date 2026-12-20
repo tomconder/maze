@@ -6,6 +6,7 @@
 #include "input/inputsnapshot.hpp"
 #include "layer/layer.hpp"
 #include "render/draw/bitmapfont.hpp"
+#include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
 #include "ui/confirmgate.hpp"
@@ -78,7 +79,8 @@ protected:
 
     // Draws a row's content over its highlight, inside the scroll clip. y is
     // where the row starts as drawn.
-    virtual void renderRow(size_t row, float y) = 0;
+    virtual void renderRow(sponge::render::DrawList& list, size_t row,
+                           float y) = 0;
 
     // False for a row that is only a label, such as a heading: it is not
     // selected, hovered, clicked or highlighted, and the selection hops over
@@ -177,8 +179,8 @@ private:
     // Hint under the mouse, by index in the style's key hints.
     std::optional<size_t> hintAt(const glm::vec2& pos) const;
 
-    void renderRowBackground(size_t row, float x, float y, float w,
-                             float h) const;
+    void renderRowBackground(sponge::render::DrawList& list, size_t row,
+                             float x, float y, float w, float h) const;
 
     void followSelection();
 

@@ -4,7 +4,7 @@
 #include "input/inputcontext.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
-#include "render/draw/projection2d.hpp"
+#include "render/draw/drawlist.hpp"
 
 #include <glm/glm.hpp>
 
@@ -70,7 +70,8 @@ void SplashScreenLayer::onEvent(Event& event) {
 }
 
 bool SplashScreenLayer::onUpdate(const double elapsedTime) {
-    sponge::render::setProjection2D(orthoCamera->getProjection());
+    sponge::render::DrawList list;
+    list.setProjection2D(orthoCamera->getProjection());
 
     auto& mgr = Application::get().getInputManager();
     mgr.setActiveContext(sponge::input::InputContext::Menu);
@@ -105,14 +106,15 @@ bool SplashScreenLayer::onUpdate(const double elapsedTime) {
         std::pair{ static_cast<float>(orthoCamera->getWidth()),
                    static_cast<float>(orthoCamera->getHeight()) };
 
-    backgroundQuad->render({ 0.F, 0.F }, { width, height },
-                           { 0.F, 0.F, 0.F, currentAlpha });
+    list.quad(*backgroundQuad, { 0.F, 0.F }, { width, height },
+              { 0.F, 0.F, 0.F, currentAlpha });
 
     const glm::vec2 logoPosition{
         (static_cast<float>(orthoCamera->getWidth()) - logoSize) / 2.F,
         (static_cast<float>(orthoCamera->getHeight()) - logoSize) / 2.F
     };
-    logoSprite->render(logoPosition, { logoSize, logoSize }, currentAlpha);
+    list.sprite(*logoSprite, logoPosition, { logoSize, logoSize },
+                currentAlpha);
 
     return true;
 }

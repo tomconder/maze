@@ -2,7 +2,7 @@
 
 #include "gpu/assetmanager.hpp"
 #include "maze.hpp"
-#include "render/draw/projection2d.hpp"
+#include "render/draw/drawlist.hpp"
 
 #include <glm/glm.hpp>
 
@@ -210,12 +210,13 @@ void LoadingLayer::buildStep() {
 }
 
 void LoadingLayer::renderProgress() const {
-    sponge::render::setProjection2D(orthoCamera->getProjection());
+    sponge::render::DrawList list;
+    list.setProjection2D(orthoCamera->getProjection());
 
     const auto width  = static_cast<float>(orthoCamera->getWidth());
     const auto height = static_cast<float>(orthoCamera->getHeight());
 
-    quad->render({ 0.F, 0.F }, { width, height }, backgroundColor);
+    list.quad(*quad, { 0.F, 0.F }, { width, height }, backgroundColor);
 
     const auto progress =
         totalSteps == 0 ?
@@ -226,9 +227,10 @@ void LoadingLayer::renderProgress() const {
     const glm::vec2 barTop{ (width - barWidth) / 2.F,
                             (height - barHeight) / 2.F };
 
-    quad->render(barTop, barTop + glm::vec2{ barWidth, barHeight }, trackColor);
-    quad->render(barTop, barTop + glm::vec2{ barWidth * progress, barHeight },
-                 fillColor);
+    list.quad(*quad, barTop, barTop + glm::vec2{ barWidth, barHeight },
+              trackColor);
+    list.quad(*quad, barTop,
+              barTop + glm::vec2{ barWidth * progress, barHeight }, fillColor);
 
     const auto percentText =
         std::to_string(static_cast<int>(progress * 100.F)) + "%";
@@ -244,9 +246,8 @@ void LoadingLayer::renderProgress() const {
         barTop.y + (barHeight - textHeight) / 2.F,
     };
 
-    font->beginPass(percentFontSize);
-    font->render(percentText, textPosition, percentTextColor, true);
-    font->endPass();
+    list.text(*font, percentFontSize, percentText, textPosition,
+              percentTextColor, true);
 }
 
 bool LoadingLayer::onWindowResize(const WindowResizeEvent& event) const {

@@ -39,7 +39,7 @@ maze.exe --capture-frames=600 --dump-nan-stats
 * `--capture-hidden`: never show the window, so a capture run does not flash a window or take focus. `render_check.py` passes it.
 * `--capture-scene=<name>`: load `assets/scenes/<name>.yaml` in place of
   `maze.yaml`. `lodtest` is the mesh LOD test scene.
-* `--capture-menu=intro|exit|display|keyboard|audio|confirm|reset`: skip the splash, show that
+* `--capture-menu=intro|exit|display|keyboard|audio|confirm|reset|splash`: skip the splash, show that
   menu screen for two seconds, write the back buffer as
   `capture_menu_<name>.png` (8-bit RGB) and exit. The window has no frame, so
   `--capture-size=WxH` can be larger than the screen; it also sets the window
