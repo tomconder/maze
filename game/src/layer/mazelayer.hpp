@@ -4,7 +4,6 @@
 #include "event/event.hpp"
 #include "event/mouseevent.hpp"
 #include "gpu/debug/gputimer.hpp"
-#include "gpu/rendererapi.hpp"
 #include "gpu/scenetarget.hpp"
 #include "gpu/shader.hpp"
 #include "input/inputsnapshot.hpp"

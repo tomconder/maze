@@ -20,7 +20,7 @@ Return macOS support. macOS stops at OpenGL 4.1, and the renderer needs 4.5
   in `sponge/src/gpu` and `sponge/src/render` (about 4,000 lines in
   the `.cpp` files).
 * Game code includes `gpu/...` and `render/...` types directly (`quad.hpp`,
-  `bitmapfont.hpp`, `shader.hpp`, `rendererapi.hpp`, and others).
+  `bitmapfont.hpp`, `shader.hpp`, `commands.hpp`, and others).
 * Slang sources already use `[[vk::binding(n)]]`. No geometry shaders,
   atomics, wave operations or clip distances are used. Storage use is one
   RGBA16F write image and two SSBOs.

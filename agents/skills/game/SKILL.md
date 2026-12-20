@@ -113,7 +113,7 @@ the `engine-core` and `platform-backends` skills.
   half in view; the offset eases toward the target
   (`MenuScroll::step()`, which relays out each frame it moves). Every render
   loop skips rows with `shows()` and draws between `beginClip()` and
-  `endClip()`, which use `RendererAPI::setScissor()` (the ortho camera and the
+  `endClip()`, which use `gpu::setScissor()` (the ortho camera and the
   viewport share one pixel size). Hover and click loops use `canHit()`.
   Follow the selection only when it changes (`followSelection()`), or the
   wheel snaps back.
@@ -202,7 +202,7 @@ the `engine-core` and `platform-backends` skills.
   from a texture readback. Their defaults live in the `bloom` section of
   `assets/scenes/maze.yaml`, not in settings; the debug sliders change them
   for the current run only.
-* `onRender()` calls `RendererAPI::flush()` after the prepass and after the
+* `onRender()` calls `gpu::flush()` after the prepass and after the
   opaque pass. The driver holds queued commands until the swap, so without
   them the GPU starts only after the CPU has recorded the whole frame. A
   release capture run showed 24% lower frame time with them, in a windowed

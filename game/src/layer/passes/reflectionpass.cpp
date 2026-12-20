@@ -2,7 +2,7 @@
 
 #include "debug/profiler.hpp"
 #include "gpu/assetmanager.hpp"
-#include "gpu/rendererapi.hpp"
+#include "gpu/commands.hpp"
 #include "logging/log.hpp"
 #include "render/mesh/mesh.hpp"
 
@@ -12,7 +12,6 @@
 
 namespace game::layer::passes {
 using sponge::gpu::AssetManager;
-using sponge::gpu::RendererAPI;
 using sponge::render::AlphaPass;
 using sponge::render::Mesh;
 using sponge::render::PlanarReflection;
@@ -43,11 +42,11 @@ void Reflectionpass::resize(const uint32_t width, const uint32_t height) {
 }
 
 void Reflectionpass::bindProbe(const uint32_t unit) const {
-    RendererAPI::bindTexture(unit, probe->getTexture());
+    sponge::gpu::bindTexture(unit, probe->getTexture());
 }
 
 void Reflectionpass::bindProbeIrradiance(const uint32_t unit) const {
-    RendererAPI::bindTexture(unit, probe->getIrradiance());
+    sponge::gpu::bindTexture(unit, probe->getIrradiance());
 }
 
 void Reflectionpass::renderPlanar(const thread::MazeRenderFrame& frame,
@@ -151,7 +150,7 @@ void Reflectionpass::compositePlanar(const thread::MazeRenderFrame& frame,
     const auto i = frame.planarIndex;
     // The global default, set here like Ssr does, so the blend does not
     // depend on the passes before it.
-    RendererAPI::setAlphaBlend(true);
+    sponge::gpu::setAlphaBlend(true);
 
     const auto& modelMatrix = frame.objectModelMatrices[i];
     planarShader->bind();
@@ -166,7 +165,7 @@ void Reflectionpass::compositePlanar(const thread::MazeRenderFrame& frame,
                             glm::vec2(static_cast<float>(screenWidth),
                                       static_cast<float>(screenHeight)));
     planarShader->setFloat("strength", frame.objectReflectivity[i]);
-    RendererAPI::bindTexture(11, planarReflection->getTexture());
+    sponge::gpu::bindTexture(11, planarReflection->getTexture());
     frame.objectModels[i]->render(planarShader, frame.objectMeshVisible[i],
                                   AlphaPass::All, frame.cameraCut.meshes[i],
                                   frame.cameraCut.ranges);
