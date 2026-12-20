@@ -15,6 +15,9 @@
 namespace sponge::render {
 using gpu::AssetManager;
 
+constexpr auto faceFormats =
+    gpu::makeFormats({ gpu::ColorFormat::R16F }, gpu::DepthFormat::D24);
+
 PointShadowMap::PointShadowMap() {
     // The lookup filters across face edges, so a lit surface near an edge of
     // the cube reads no seam.
@@ -70,7 +73,7 @@ void PointShadowMap::bind(const uint32_t light, const uint32_t face) const {
                                    static_cast<GLint>(light * 6 + face));
     // Cleared to the edge of the light's reach, so an empty direction reads
     // as lit. Not glClear, whose colour is the global grey.
-    gpu::beginPass({ .target     = { fbo },
+    gpu::beginPass({ .target     = { fbo, faceFormats },
                      .width      = faceSize,
                      .height     = faceSize,
                      .clearColor = std::array{ 1.F, 1.F, 1.F, 1.F },

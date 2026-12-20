@@ -8,6 +8,11 @@
 
 namespace sponge::render {
 
+// Velocity and normal, and the depth texture.
+constexpr auto prepassFormats =
+    gpu::makeFormats({ gpu::ColorFormat::Rg16F, gpu::ColorFormat::Rgba16F },
+                     gpu::DepthFormat::D24);
+
 DepthPrepass::DepthPrepass(const uint32_t width, const uint32_t height) :
     width(width), height(height) {
     createFramebuffer();
@@ -57,7 +62,7 @@ void DepthPrepass::begin(const bool writeVelocity) const {
     // Blending is on by default. Without turning it off, the shader's writes
     // blend against the clear colour instead of landing untouched — wrong for
     // motion vectors and for normals alike.
-    gpu::beginPass({ .target     = { fbo },
+    gpu::beginPass({ .target     = { fbo, prepassFormats },
                      .clearDepth = 1.F,
                      .state      = gpu::PipelineState{
                          .depthFunc = gpu::DepthFunc::Less, .blend = false } });
@@ -84,7 +89,7 @@ void DepthPrepass::end() const {
 }
 
 void DepthPrepass::bind() const {
-    gpu::beginPass({ .target = { fbo } });
+    gpu::beginPass({ .target = { fbo, prepassFormats } });
 }
 
 void DepthPrepass::unbind() const {

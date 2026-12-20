@@ -20,6 +20,9 @@
 namespace sponge::render {
 using gpu::AssetManager;
 
+constexpr auto momentFormats =
+    gpu::makeFormats({ gpu::ColorFormat::Rgba32F }, gpu::DepthFormat::D24);
+
 inline const std::string ShadowMap::shaderName = "shadowmap_evsm";
 
 // Moments of a caster at the far plane (depth 1): nothing in front of any
@@ -157,7 +160,8 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
     // Upsample pass: read blurTarget → write the cascade's layer
     blurUpShader->bind();
     blurUpShader->setFloat("offset", 1.F);
-    gpu::beginPass({ .target = { momentFbos[cascade] }, .state = blurState });
+    gpu::beginPass({ .target = { momentFbos[cascade], momentFormats },
+                     .state  = blurState });
     glBindTextureUnit(0, blurTarget.texture().id);
     quad.draw();
     gpu::endPass();
@@ -165,7 +169,7 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
 }
 
 void ShadowMap::bind(const uint32_t cascade) const {
-    gpu::beginPass({ .target     = { momentFbos[cascade] },
+    gpu::beginPass({ .target     = { momentFbos[cascade], momentFormats },
                      .width      = shadowWidth,
                      .height     = shadowHeight,
                      .clearColor = farMoments,

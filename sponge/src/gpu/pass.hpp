@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/format.hpp"
 #include "gpu/pipelinestate.hpp"
 
 #include <array>
@@ -8,9 +9,11 @@
 
 namespace sponge::gpu {
 
-// A framebuffer as the passes see it. Id 0 is the default framebuffer.
+// A framebuffer as the passes see it, with the formats of its attachments. Id
+// 0 is the default framebuffer.
 struct FramebufferHandle {
-    uint32_t id = 0;
+    uint32_t      id = 0;
+    TargetFormats formats;
 };
 
 // The clear colour of the window, and of passes that show it where nothing is

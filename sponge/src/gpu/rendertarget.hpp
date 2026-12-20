@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/format.hpp"
 #include "gpu/pass.hpp"
 #include "gpu/texturehandle.hpp"
 
@@ -7,8 +8,6 @@
 #include <string>
 
 namespace sponge::gpu {
-
-enum class ColorFormat : uint8_t { R16F, Rgb16F, Rgba16F, Rgba32F };
 
 struct RenderTargetInfo {
     // Labels the framebuffer and its attachments in a GPU debugger.
@@ -36,7 +35,7 @@ public:
     RenderTarget& operator=(RenderTarget&& other) noexcept;
 
     FramebufferHandle framebuffer() const {
-        return { fbo };
+        return { fbo, formats };
     }
     TextureHandle texture() const {
         return { colorTexture };
@@ -48,6 +47,8 @@ private:
     uint32_t fbo          = 0;
     uint32_t colorTexture = 0;
     uint32_t depthRbo     = 0;
+
+    TargetFormats formats;
 };
 
 }  // namespace sponge::gpu

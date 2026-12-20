@@ -13,6 +13,9 @@
 namespace sponge::render {
 using gpu::AssetManager;
 
+constexpr auto faceFormats =
+    gpu::makeFormats({ gpu::ColorFormat::Rgba16F }, gpu::DepthFormat::D24);
+
 namespace {
 // The background when there is no environment image: a flat grey, in linear
 // radiance. A tinted background would tint every shadow, so keep it grey.
@@ -105,7 +108,7 @@ void ReflectionProbe::beginFace(const int face) const {
         SPONGE_GL_CRITICAL("Reflection probe framebuffer is not complete!");
     }
     // Not glClear: the global clear colour is grey, and the sky is data.
-    gpu::beginPass({ .target     = { fbo },
+    gpu::beginPass({ .target     = { fbo, faceFormats },
                      .width      = faceSize,
                      .height     = faceSize,
                      .clearColor = flatSky,
@@ -144,7 +147,7 @@ void ReflectionProbe::prefilter() const {
     glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                    0);
     gpu::beginPass(
-        { .target = { fbo },
+        { .target = { fbo, faceFormats },
           .width  = faceSize,
           .height = faceSize,
           .state  = gpu::PipelineState{ .depthTest = false, .blend = false } });
