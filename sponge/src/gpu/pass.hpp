@@ -37,9 +37,8 @@ struct PassInfo {
 };
 
 // Binds the target, sets the viewport and the state if the pass has them, and
-// clears. Passes
-// nest. endPass() ends the latest one: it binds the default framebuffer and
-// puts back the viewport it replaced.
+// clears. Passes nest. endPass() ends the latest one: it binds the framebuffer
+// that was bound before it and puts back the viewport it replaced.
 void beginPass(const PassInfo& info);
 void endPass();
 
