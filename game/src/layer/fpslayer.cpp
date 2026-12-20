@@ -4,6 +4,7 @@
 #include "gpu/assetmanager.hpp"
 #include "input/gameaction.hpp"
 #include "platform/glfw/core/application.hpp"
+#include "render/draw/projection2d.hpp"
 #include "ui/menufontsize.hpp"
 
 #include <glm/glm.hpp>
@@ -75,9 +76,7 @@ void FpsLayer::draw() const {
     const auto fps  = sum > 0. ? static_cast<double>(count) / sum : 0.;
     const auto text = std::format("{:.0f} FPS", fps);
 
-    for (const auto& shader : { Quad::getShader(), font->getShader() }) {
-        shader->setMat4("projection", orthoCamera->getProjection());
-    }
+    sponge::render::setProjection2D(orthoCamera->getProjection());
 
     const auto size =
         ui::menuFontSizeForWidth(orthoCamera->getWidth(), textSizeAt1920);

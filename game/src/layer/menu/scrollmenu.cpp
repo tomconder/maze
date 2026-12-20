@@ -5,6 +5,7 @@
 #include "input/inputcontext.hpp"
 #include "input/mousecode.hpp"
 #include "platform/glfw/core/application.hpp"
+#include "render/draw/projection2d.hpp"
 #include "ui/button.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menuselection.hpp"
@@ -150,9 +151,7 @@ void ScrollMenu::handleInput() {
 bool ScrollMenu::onUpdate(const double elapsedTime) {
     handleInput();
 
-    for (const auto& shader : { font->getShader(), Quad::getShader() }) {
-        shader->setMat4("projection", camera->getProjection());
-    }
+    sponge::render::setProjection2D(camera->getProjection());
 
     const auto width  = static_cast<float>(camera->getWidth());
     const auto height = static_cast<float>(camera->getHeight());

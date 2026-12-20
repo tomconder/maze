@@ -142,8 +142,7 @@ void renderKeyHints(const std::span<const KeyHint>     hints,
     const bool gamepad = usingGamepad();
 
     // every prompt shares the one sprite shader
-    const auto& shader = promptSprite(hints.front().keyIcon).getShader();
-    shader->setMat4("projection", projection);
+    sponge::render::Sprite::setProjection(projection);
 
     for (size_t i = 0; i < hints.size(); i++) {
         const auto& [hint, icon, label] = rects[i];

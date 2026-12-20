@@ -147,8 +147,7 @@ void renderTabBar(const OptionTab                    active,
     const auto nextIcon = gamepad ? nextPadIcon : nextKeyIcon;
 
     // every prompt shares the one sprite shader
-    const auto& shader = promptSprite(prevIcon).getShader();
-    shader->setMat4("projection", projection);
+    sponge::render::Sprite::setProjection(projection);
 
     promptSprite(prevIcon).render({ rects.prev.x, rects.prev.y },
                                   { rects.prev.width, rects.prev.height }, 1.F);

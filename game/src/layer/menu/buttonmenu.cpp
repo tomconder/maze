@@ -6,6 +6,7 @@
 #include "input/mousecode.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
+#include "render/draw/projection2d.hpp"
 #include "ui/menufontsize.hpp"
 #include "ui/menuselection.hpp"
 
@@ -116,9 +117,7 @@ bool ButtonMenu::onUpdate(const double elapsedTime) {
         return true;
     }
 
-    for (const auto& shader : { font->getShader(), Quad::getShader() }) {
-        shader->setMat4("projection", camera->getProjection());
-    }
+    sponge::render::setProjection2D(camera->getProjection());
 
     const auto width  = static_cast<float>(camera->getWidth());
     const auto height = static_cast<float>(camera->getHeight());

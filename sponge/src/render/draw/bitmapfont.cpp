@@ -42,6 +42,14 @@ std::array<uint32_t, maxLength * indexCount> makeQuadIndices() {
 namespace sponge::render {
 using gpu::AssetManager;
 
+void BitmapFont::setProjection(const glm::mat4& projection) {
+    const auto& shaders = AssetManager::getShaders();
+    if (const auto it = shaders.find(std::string(shaderName));
+        it != shaders.end()) {
+        it->second->setMat4("projection", projection);
+    }
+}
+
 BitmapFont::BitmapFont(const FontCreateInfo& createInfo) {
     assert(!createInfo.path.empty());
 

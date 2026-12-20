@@ -25,9 +25,9 @@ public:
     void render(const glm::vec2& position, const glm::vec2& size,
                 std::optional<float> alpha) const;
 
-    std::shared_ptr<gpu::Shader> getShader() const {
-        return shader;
-    }
+    // Sets the projection on the shader every sprite shares. Does nothing
+    // until a sprite exists.
+    static void setProjection(const glm::mat4& projection);
 
 private:
     static const std::string shaderName;

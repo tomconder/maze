@@ -4,6 +4,7 @@
 #include "input/inputcontext.hpp"
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
+#include "render/draw/projection2d.hpp"
 
 #include <glm/glm.hpp>
 
@@ -69,9 +70,7 @@ void SplashScreenLayer::onEvent(Event& event) {
 }
 
 bool SplashScreenLayer::onUpdate(const double elapsedTime) {
-    for (const auto& shader : { Quad::getShader(), logoSprite->getShader() }) {
-        shader->setMat4("projection", orthoCamera->getProjection());
-    }
+    sponge::render::setProjection2D(orthoCamera->getProjection());
 
     auto& mgr = Application::get().getInputManager();
     mgr.setActiveContext(sponge::input::InputContext::Menu);

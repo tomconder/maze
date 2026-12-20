@@ -20,6 +20,13 @@ using gpu::AssetManager;
 
 inline const std::string Sprite::shaderName = "sprite";
 
+void Sprite::setProjection(const glm::mat4& projection) {
+    const auto& shaders = AssetManager::getShaders();
+    if (const auto it = shaders.find(shaderName); it != shaders.end()) {
+        it->second->setMat4("projection", projection);
+    }
+}
+
 Sprite::Sprite(const std::string& name, const std::string& texturePath) {
     createBuffers();
 
