@@ -2,10 +2,10 @@
 
 #include "gpu/transparentstringhash.hpp"
 
-#include <glad/gl.h>
 #include <glm/glm.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <string>
@@ -52,7 +52,7 @@ public:
     // on every draw. A handle only fits the shader that made it.
     struct UniformHandle {
         int32_t block  = -1;
-        GLint   offset = 0;
+        int32_t offset = 0;
 
         bool valid() const {
             return block >= 0;
@@ -89,25 +89,25 @@ public:
     }
 
 private:
-    mutable std::unordered_map<std::string, GLint, TransparentStringHash,
+    mutable std::unordered_map<std::string, int32_t, TransparentStringHash,
                                std::equal_to<>>
         uniformLocations;
 
-    uint32_t    compileShader(GLenum type, const std::string& source) const;
-    uint32_t    compileStage(GLenum type, std::string_view stageName,
+    uint32_t    compileShader(uint32_t type, const std::string& source) const;
+    uint32_t    compileStage(uint32_t type, std::string_view stageName,
                              const std::string& name) const;
     uint32_t    linkProgram(std::span<const uint32_t> stages) const;
     uint32_t    program = 0;
     std::string shaderName;
 
-    GLint getUniformLocation(std::string_view name) const;
+    int32_t getUniformLocation(std::string_view name) const;
 
     // UBO support for Slang-generated shaders
     struct UBOBlock {
         uint32_t buffer  = 0;
         uint32_t binding = 0;
-        GLsizei  size    = 0;
-        std::unordered_map<std::string, GLint, TransparentStringHash,
+        int32_t  size    = 0;
+        std::unordered_map<std::string, int32_t, TransparentStringHash,
                            std::equal_to<>>
                                      offsets;
         mutable std::vector<uint8_t> staging;
@@ -119,7 +119,7 @@ private:
 
     void initUBO();
     void uploadUBO() const;
-    void writeUBO(const UBOBlock& block, GLint offset, const void* data,
+    void writeUBO(const UBOBlock& block, int32_t offset, const void* data,
                   size_t bytes) const;
     bool trySetInUBO(std::string_view name, const void* data,
                      size_t bytes) const;

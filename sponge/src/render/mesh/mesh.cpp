@@ -2,6 +2,7 @@
 
 #include "debug/profiler.hpp"
 #include "gpu/assetmanager.hpp"
+#include "gpu/gl.hpp"
 
 #include <glm/glm.hpp>
 #include <cstddef>
