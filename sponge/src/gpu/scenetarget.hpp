@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
@@ -39,7 +40,7 @@ public:
 
     // Linear HDR scene colour. Valid after end().
     gpu::TextureHandle getTexture() const {
-        return gpu::TextureHandle{ colorTexture };
+        return target.texture();
     }
 
     // Copy the scene color into a texture SSR can sample. The
@@ -62,18 +63,15 @@ private:
     std::shared_ptr<Shader> shader;
     render::ScreenQuad      quad;
 
-    // Raw GL handles, as in the other post-processing classes: the Texture
-    // class has no colour-buffer creation path and these are rebuilt on resize.
-    uint32_t colorTexture = 0;
-    uint32_t colorCopy    = 0;
-    uint32_t depthRbo     = 0;
-    uint32_t fbo          = 0;
+    RenderTarget target;
+    // A copy of the colour for passes that read what they draw over. A raw
+    // texture: it is never drawn into.
+    uint32_t colorCopy = 0;
 
     uint32_t width  = 0;
     uint32_t height = 0;
 
-    void createFramebuffer();
-    void destroyFramebuffer();
+    void createTarget();
 };
 
 }  // namespace sponge::gpu

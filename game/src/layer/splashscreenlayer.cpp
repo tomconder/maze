@@ -1,9 +1,9 @@
 #include "layer/splashscreenlayer.hpp"
 
+#include "app/application.hpp"
 #include "input/gameaction.hpp"
 #include "input/inputcontext.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/draw/drawlist.hpp"
 
 #include <glm/glm.hpp>
@@ -31,12 +31,12 @@ bool   isFadingFlag           = false;
 }  // namespace
 
 namespace game::layer {
+using sponge::app::Application;
 using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::MouseButtonPressedEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::input::GameAction;
-using sponge::platform::glfw::core::Application;
 using sponge::render::Quad;
 using sponge::render::Sprite;
 

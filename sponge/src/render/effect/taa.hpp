@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
@@ -45,10 +46,10 @@ public:
     // The tone-mapped image TAA reads, and the latest resolved history. For
     // debug readback only.
     gpu::TextureHandle getInputTexture() const {
-        return gpu::TextureHandle{ sceneColorTexture };
+        return sceneTarget.texture();
     }
     gpu::TextureHandle getResolvedTexture() const {
-        return gpu::TextureHandle{ historyTextures[historyIndex] };
+        return historyTargets[historyIndex].texture();
     }
 
     void invalidateHistory() {
@@ -67,22 +68,17 @@ private:
     std::shared_ptr<gpu::Shader> presentShader;
     ScreenQuad                   quad;
 
-    // Raw GL handles, as in FXAA: the Texture class has no colour-buffer
-    // creation path and these are rebuilt on every resize.
-    uint32_t sceneFbo          = 0;
-    uint32_t sceneColorTexture = 0;
+    gpu::RenderTarget sceneTarget;
 
     // Ping-pong: historyIndex is the slot written this frame.
-    std::array<uint32_t, 2> historyFbos{};
-    std::array<uint32_t, 2> historyTextures{};
-    uint32_t                historyIndex = 0;
+    std::array<gpu::RenderTarget, 2> historyTargets;
+    uint32_t                         historyIndex = 0;
 
     uint32_t width        = 0;
     uint32_t height       = 0;
     bool     historyValid = false;
 
-    void createFramebuffers();
-    void destroyFramebuffers();
+    void createTargets();
 };
 
 }  // namespace sponge::render

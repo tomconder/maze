@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/application.hpp"
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "layer/fpslayer.hpp"
@@ -11,7 +12,6 @@
 #include "layer/menu/intromenu.hpp"
 #include "layer/menu/keymapmenu.hpp"
 #include "layer/splashscreenlayer.hpp"
-#include "platform/glfw/core/application.hpp"
 
 #ifdef ENABLE_CAPTURE
 #include "capture/capturehooks.hpp"
@@ -33,10 +33,10 @@
 #include <string>
 
 namespace game {
-class Maze final : public sponge::platform::glfw::core::Application {
+class Maze final : public sponge::app::Application {
 public:
-    Maze(sponge::platform::glfw::core::ApplicationSpecification specification,
-         capture::CaptureHooks                                  captureHooks);
+    Maze(sponge::app::ApplicationSpecification specification,
+         capture::CaptureHooks                 captureHooks);
 
     capture::CaptureHooks& getCaptureHooks() {
         return captureHooks;

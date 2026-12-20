@@ -12,11 +12,12 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
 
 ## Layout
 
-* `platform/glfw/core/` - `Application` (main loop, layer stack,
-  window/vsync/mouse state), `Window`, `InputManager`. This is the only place
-  that owns the GLFW window and drives the update/render worker threads.
-  `InputManager` only polls GLFW into an `input::DeviceState`. The bindings
-  and the rules that turn a press into an action are in `input/actionmap.*`.
+* `app/application.*` - `sponge::app::Application`: main loop, layer stack,
+  window/vsync/mouse state. It drives the update/render worker threads.
+* `platform/glfw/core/` - `Window`, the only place that owns the GLFW window.
+* `input/inputmanager.*` - `sponge::input::InputManager` only polls GLFW into
+  an `input::DeviceState`. The bindings and the rules that turn a press into
+  an action are in `input/actionmap.*`.
 * `audio/` - miniaudio playback (`Audio::init` / `shutdown` / `play` /
   `setMasterVolume` / `setSfxVolume` / `setMusicVolume`). Init and shutdown
   from `Application`; game code calls `play` and the volume setters.

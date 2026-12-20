@@ -27,7 +27,7 @@
 #include <utility>
 
 namespace game {
-using sponge::platform::glfw::core::ApplicationSpecification;
+using sponge::app::ApplicationSpecification;
 
 Maze::Maze(ApplicationSpecification specification,
            capture::CaptureHooks    captureHooks) :
@@ -130,9 +130,8 @@ bool Maze::onWindowClose(const sponge::event::WindowCloseEvent&) {
 }
 }  // namespace game
 
-std::unique_ptr<sponge::platform::glfw::core::Application>
-    sponge::platform::glfw::core::createApplication(const int argc,
-                                                    char**    argv) {
+std::unique_ptr<sponge::app::Application>
+    sponge::app::createApplication(const int argc, char** argv) {
     using sponge::core::Settings;
 
     const auto capture = game::capture::CaptureHooks::parse(argc, argv);

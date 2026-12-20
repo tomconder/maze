@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
 #include "math/frustum.hpp"
 #include "render/draw/screenquad.hpp"
@@ -104,9 +105,8 @@ private:
     uint32_t                          momentArray = 0;
     std::array<uint32_t, maxCascades> momentViews{};
     std::array<uint32_t, maxCascades> momentFbos{};
-    uint32_t                          blurTexture = 0;
-    uint32_t                          depthRbo    = 0;
-    uint32_t                          blurFbo     = 0;
+    uint32_t                          depthRbo = 0;
+    gpu::RenderTarget                 blurTarget;
 
     mutable bool savedBlend = false;
 

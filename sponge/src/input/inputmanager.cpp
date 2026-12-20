@@ -1,4 +1,4 @@
-#include "platform/glfw/core/inputmanager.hpp"
+#include "input/inputmanager.hpp"
 
 #include <cctype>
 #include <string>
@@ -7,7 +7,7 @@
 #include "input/gamepadcode.hpp"
 #include "input/keycode.hpp"
 
-namespace sponge::platform::glfw::core {
+namespace sponge::input {
 
 // The input codes carry GLFW's values, so the raw state indexes by them.
 static_assert(input::keyCount == GLFW_KEY_LAST + 1);
@@ -225,4 +225,4 @@ void InputManager::pollGamepad() {
     }
 }
 
-}  // namespace sponge::platform::glfw::core
+}  // namespace sponge::input

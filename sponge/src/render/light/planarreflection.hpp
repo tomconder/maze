@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/rendertarget.hpp"
 #include "gpu/texturehandle.hpp"
 
 #include <glm/glm.hpp>
@@ -30,7 +31,7 @@ public:
     void end() const;
 
     gpu::TextureHandle getTexture() const {
-        return gpu::TextureHandle{ colorTexture };
+        return target.texture();
     }
 
     // Reflects points in the plane (n, d), where dot(n, p) + d = 0 on the
@@ -47,13 +48,10 @@ public:
 
 private:
     void create();
-    void destroy();
 
-    uint32_t width;
-    uint32_t height;
-    uint32_t fbo          = 0;
-    uint32_t colorTexture = 0;
-    uint32_t depthRbo     = 0;
+    uint32_t          width;
+    uint32_t          height;
+    gpu::RenderTarget target;
     // Caller's viewport, saved in begin() and restored in end().
 };
 

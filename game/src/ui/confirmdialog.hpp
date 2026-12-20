@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/glfw/core/inputmanager.hpp"
+#include "input/inputmanager.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
@@ -34,7 +34,7 @@ public:
     void setFontSize(uint32_t size);
 
     // Left, Right, Confirm and Back. Consumes what it uses.
-    ConfirmResult onInput(sponge::platform::glfw::core::InputManager& mgr);
+    ConfirmResult onInput(sponge::input::InputManager& mgr);
 
     ConfirmResult onMousePressed(const glm::vec2& position);
 

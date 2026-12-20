@@ -10,10 +10,10 @@
 #include <optional>
 #include <string_view>
 
+#include "app/application.hpp"
 #include "input/activedevice.hpp"
 #include "input/inputsnapshot.hpp"
 #include "maze.hpp"
-#include "platform/glfw/core/application.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/quad.hpp"
 #include "render/draw/sprite.hpp"
