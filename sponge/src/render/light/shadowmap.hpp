@@ -108,8 +108,7 @@ private:
     uint32_t                          depthRbo    = 0;
     uint32_t                          blurFbo     = 0;
 
-    mutable std::array<int, 4> savedViewport{};
-    mutable bool               savedBlend = false;
+    mutable bool savedBlend = false;
 
     uint32_t shadowHeight;
     uint32_t shadowWidth;

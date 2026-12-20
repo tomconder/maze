@@ -2,6 +2,7 @@
 
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 
 #include <array>
 
@@ -53,7 +54,7 @@ void DepthPrepass::destroyFramebuffer() {
 }
 
 void DepthPrepass::begin(const bool writeVelocity) const {
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    gpu::beginPass({ .target = { fbo } });
     // Indexed mask: attachment 0 (velocity) follows writeVelocity, attachment
     // 1 (normal) is always live — SSAO and SSR both read it every frame
     // regardless of AA mode.
@@ -84,15 +85,15 @@ void DepthPrepass::begin(const bool writeVelocity) const {
 void DepthPrepass::end() const {
     gpu::setBlend(true);
     gpu::setColorMask(true);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gpu::endPass();
 }
 
 void DepthPrepass::bind() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    gpu::beginPass({ .target = { fbo } });
 }
 
 void DepthPrepass::unbind() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gpu::endPass();
 }
 
 void DepthPrepass::blitDepthToBound() const {

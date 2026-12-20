@@ -3,6 +3,7 @@
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 #include <array>
@@ -85,9 +86,8 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     // left enabled, every write blended toward the framebuffer's zeroed
     // initial contents instead of landing.
     gpu::setBlend(false);
-    glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
 
-    glBindFramebuffer(GL_FRAMEBUFFER, rawFbo);
+    gpu::beginPass({ .target = { rawFbo }, .width = width, .height = height });
     ssaoShader->bind();
     ssaoShader->setMat4("projection", projection);
     ssaoShader->setMat4("invProjection", invProjection);
@@ -100,8 +100,9 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     glBindTextureUnit(2, noiseTexture);
     quad.draw();
     ssaoShader->unbind();
+    gpu::endPass();
 
-    glBindFramebuffer(GL_FRAMEBUFFER, blurFbo);
+    gpu::beginPass({ .target = { blurFbo }, .width = width, .height = height });
     blurShader->bind();
     blurShader->setFloat2(
         "texelSize",
@@ -110,8 +111,7 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     glBindTextureUnit(1, depthTexId.id);
     quad.draw();
     blurShader->unbind();
-
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gpu::endPass();
 }
 
 void Ssao::resize(const uint32_t newWidth, const uint32_t newHeight) {

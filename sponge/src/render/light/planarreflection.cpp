@@ -2,6 +2,7 @@
 
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 namespace sponge::render {
@@ -38,9 +39,7 @@ void PlanarReflection::destroy() {
 }
 
 void PlanarReflection::begin() const {
-    glGetIntegerv(GL_VIEWPORT, savedViewport.data());
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    gpu::beginPass({ .target = { fbo }, .width = width, .height = height });
     gpu::setDepthWrite(true);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     gpu::setFrontFace(gpu::FrontFace::Clockwise);
@@ -48,9 +47,7 @@ void PlanarReflection::begin() const {
 
 void PlanarReflection::end() const {
     gpu::setFrontFace(gpu::FrontFace::CounterClockwise);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(savedViewport[0], savedViewport[1], savedViewport[2],
-               savedViewport[3]);
+    gpu::endPass();
 }
 
 glm::mat4 PlanarReflection::reflectionMatrix(const glm::vec4& plane) {

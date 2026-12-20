@@ -3,6 +3,7 @@
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 #include <glm/ext/matrix_clip_space.hpp>
@@ -147,47 +148,42 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
     // Downsample pass: read the cascade's layer → write blurTexture
     blurDownShader->bind();
     blurDownShader->setFloat("offset", 1.F);
-    glBindFramebuffer(GL_FRAMEBUFFER, blurFbo);
+    gpu::beginPass({ .target = { blurFbo } });
     glBindTextureUnit(0, momentViews[cascade]);
     quad.draw();
+    gpu::endPass();
     blurDownShader->unbind();
 
     // Upsample pass: read blurTexture → write the cascade's layer
     blurUpShader->bind();
     blurUpShader->setFloat("offset", 1.F);
-    glBindFramebuffer(GL_FRAMEBUFFER, momentFbos[cascade]);
+    gpu::beginPass({ .target = { momentFbos[cascade] } });
     glBindTextureUnit(0, blurTexture);
     quad.draw();
+    gpu::endPass();
     blurUpShader->unbind();
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     gpu::setDepthTest(true);
 }
 
 void ShadowMap::bind(const uint32_t cascade) const {
-    glGetIntegerv(GL_VIEWPORT, savedViewport.data());
-    glViewport(0, 0, static_cast<GLsizei>(shadowWidth),
-               static_cast<GLsizei>(shadowHeight));
-    glBindFramebuffer(GL_FRAMEBUFFER, momentFbos[cascade]);
+    gpu::beginPass({ .target     = { momentFbos[cascade] },
+                     .width      = shadowWidth,
+                     .height     = shadowHeight,
+                     .clearColor = farMoments,
+                     .clearDepth = 1.F });
     // The moments are data, not colour: blending would mix them with the
     // clear value and the alpha channel is a moment too.
-    savedBlend = glIsEnabled(GL_BLEND) != 0;
+    savedBlend = gpu::currentState().blend;
     gpu::setBlend(false);
-    constexpr float farDepth = 1.F;
-    glClearNamedFramebufferfv(momentFbos[cascade], GL_COLOR, 0,
-                              farMoments.data());
-    glClearNamedFramebufferfv(momentFbos[cascade], GL_DEPTH, 0, &farDepth);
 }
 
 void ShadowMap::unbind(const uint32_t cascade) const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     applyBlur(cascade);
     if (savedBlend) {
         gpu::setBlend(true);
     }
-    glViewport(savedViewport[0], savedViewport[1],
-               static_cast<GLsizei>(savedViewport[2]),
-               static_cast<GLsizei>(savedViewport[3]));
+    gpu::endPass();
 }
 
 void ShadowMap::bindTexture(const uint8_t unit) const {

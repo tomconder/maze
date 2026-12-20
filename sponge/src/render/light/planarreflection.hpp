@@ -55,7 +55,6 @@ private:
     uint32_t colorTexture = 0;
     uint32_t depthRbo     = 0;
     // Caller's viewport, saved in begin() and restored in end().
-    mutable std::array<int32_t, 4> savedViewport{};
 };
 
 }  // namespace sponge::render

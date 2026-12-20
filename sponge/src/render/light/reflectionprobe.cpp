@@ -3,6 +3,7 @@
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -94,7 +95,6 @@ ReflectionProbe::~ReflectionProbe() {
 }
 
 void ReflectionProbe::beginFace(const int face) const {
-    glGetIntegerv(GL_VIEWPORT, savedViewport.data());
     // A cube map face is layer `face` of the texture (GL 4.5).
     glNamedFramebufferTextureLayer(fbo, GL_COLOR_ATTACHMENT0, captureCube, 0,
                                    face);
@@ -104,14 +104,13 @@ void ReflectionProbe::beginFace(const int face) const {
         GL_FRAMEBUFFER_COMPLETE) {
         SPONGE_GL_CRITICAL("Reflection probe framebuffer is not complete!");
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, static_cast<GLsizei>(faceSize),
-               static_cast<GLsizei>(faceSize));
-    gpu::setDepthWrite(true);
     // Not glClear: the global clear colour is grey, and the sky is data.
-    glClearNamedFramebufferfv(fbo, GL_COLOR, 0, flatSky.data());
-    const float depth = 1.F;
-    glClearNamedFramebufferfv(fbo, GL_DEPTH, 0, &depth);
+    gpu::beginPass({ .target     = { fbo },
+                     .width      = faceSize,
+                     .height     = faceSize,
+                     .clearColor = flatSky,
+                     .clearDepth = 1.F });
+    gpu::setDepthWrite(true);
 
     if (environment) {
         // After the clears: a clear with a program bound recompiles it on
@@ -131,9 +130,7 @@ void ReflectionProbe::beginFace(const int face) const {
 }
 
 void ReflectionProbe::end() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(savedViewport[0], savedViewport[1], savedViewport[2],
-               savedViewport[3]);
+    gpu::endPass();
 }
 
 void ReflectionProbe::prefilter() const {
@@ -145,11 +142,11 @@ void ReflectionProbe::prefilter() const {
                        static_cast<GLsizei>(faceSize),
                        static_cast<GLsizei>(faceSize), 6);
 
-    glGetIntegerv(GL_VIEWPORT, savedViewport.data());
     // Color only: detach the depth buffer, and do not test or blend.
     glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                    0);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    gpu::beginPass(
+        { .target = { fbo }, .width = faceSize, .height = faceSize });
     gpu::setDepthTest(false);
     gpu::setBlend(false);
 
@@ -158,7 +155,7 @@ void ReflectionProbe::prefilter() const {
     shader->setFloat("faceSize", static_cast<float>(faceSize));
     for (int level = 1; level < mipLevels; level++) {
         const auto size = static_cast<GLsizei>(faceSize >> level);
-        glViewport(0, 0, size, size);
+        gpu::setViewport(0, 0, size, size);
         shader->setFloat("roughness", static_cast<float>(level) /
                                           static_cast<float>(mipLevels - 1));
         for (int face = 0; face < 6; face++) {
@@ -180,8 +177,8 @@ void ReflectionProbe::prefilter() const {
     // The capture's mip chain is still bound on unit 0 for the cosine lobe.
     irradianceShader->bind();
     irradianceShader->setFloat("faceSize", static_cast<float>(faceSize));
-    glViewport(0, 0, static_cast<GLsizei>(irradianceSize),
-               static_cast<GLsizei>(irradianceSize));
+    gpu::setViewport(0, 0, static_cast<int32_t>(irradianceSize),
+                     static_cast<int32_t>(irradianceSize));
     for (int face = 0; face < 6; face++) {
         glNamedFramebufferTextureLayer(fbo, GL_COLOR_ATTACHMENT0,
                                        irradianceCube, 0, face);

@@ -3,6 +3,7 @@
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
 #include "gpu/gl.hpp"
+#include "gpu/pass.hpp"
 #include "logging/log.hpp"
 #include "render/light/reflectionprobe.hpp"
 
@@ -65,31 +66,25 @@ PointShadowMap::~PointShadowMap() {
 }
 
 void PointShadowMap::bind(const uint32_t light, const uint32_t face) const {
-    glGetIntegerv(GL_VIEWPORT, savedViewport.data());
-    glViewport(0, 0, static_cast<GLsizei>(faceSize),
-               static_cast<GLsizei>(faceSize));
     glNamedFramebufferTextureLayer(fbo, GL_COLOR_ATTACHMENT0, cubeArray, 0,
                                    static_cast<GLint>(light * 6 + face));
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    // The values are data: blending would mix them with the clear value.
-    savedBlend = glIsEnabled(GL_BLEND) != 0;
-    gpu::setBlend(false);
     // Cleared to the edge of the light's reach, so an empty direction reads
     // as lit. Not glClear, whose colour is the global grey.
-    constexpr std::array<float, 4> farDistance = { 1.F, 1.F, 1.F, 1.F };
-    constexpr float                farDepth    = 1.F;
-    glClearNamedFramebufferfv(fbo, GL_COLOR, 0, farDistance.data());
-    glClearNamedFramebufferfv(fbo, GL_DEPTH, 0, &farDepth);
+    gpu::beginPass({ .target     = { fbo },
+                     .width      = faceSize,
+                     .height     = faceSize,
+                     .clearColor = std::array{ 1.F, 1.F, 1.F, 1.F },
+                     .clearDepth = 1.F });
+    // The values are data: blending would mix them with the clear value.
+    savedBlend = gpu::currentState().blend;
+    gpu::setBlend(false);
 }
 
 void PointShadowMap::unbind() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (savedBlend) {
         gpu::setBlend(true);
     }
-    glViewport(savedViewport[0], savedViewport[1],
-               static_cast<GLsizei>(savedViewport[2]),
-               static_cast<GLsizei>(savedViewport[3]));
+    gpu::endPass();
 }
 
 void PointShadowMap::bindTexture(const uint8_t unit) const {
