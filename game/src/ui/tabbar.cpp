@@ -10,7 +10,6 @@
 #include <optional>
 #include <string_view>
 
-#include "gpu/shader.hpp"
 #include "input/activedevice.hpp"
 #include "input/inputsnapshot.hpp"
 #include "maze.hpp"
