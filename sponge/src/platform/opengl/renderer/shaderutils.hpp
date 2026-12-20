@@ -1,9 +1,9 @@
 // sponge/src/platform/opengl/renderer/shaderutils.hpp
 #pragma once
 
-#include "core/assetfiles.hpp"
+#include "asset/assetfiles.hpp"
+#include "asset/format/shaderpack.hpp"
 #include "logging/log.hpp"
-#include "scene/format/shaderpack.hpp"
 
 #include <string>
 #include <string_view>
@@ -16,10 +16,10 @@ inline std::string loadGlslSource(const std::string_view name) {
     static const auto sources = [] {
         const std::string          packName = "shaders/shaders.spnga";
         std::string                error;
-        const auto                 bytes = core::assets::read(packName, error);
-        scene::shaderpack::Sources result;
+        const auto                 bytes = asset::read(packName, error);
+        asset::shaderpack::Sources result;
         if (error.empty()) {
-            result = scene::shaderpack::read(bytes, packName, error);
+            result = asset::shaderpack::read(bytes, packName, error);
         }
         if (!error.empty()) {
             SPONGE_GL_ERROR("{}", error);

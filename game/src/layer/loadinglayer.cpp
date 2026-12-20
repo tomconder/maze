@@ -44,9 +44,9 @@ using sponge::event::Event;
 using sponge::event::EventDispatcher;
 using sponge::event::WindowResizeEvent;
 using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::scene::FontCreateInfo;
-using sponge::platform::opengl::scene::Model;
-using sponge::platform::opengl::scene::Quad;
+using sponge::render::FontCreateInfo;
+using sponge::render::Model;
+using sponge::render::Quad;
 
 LoadingLayer::LoadingLayer() : Layer("loading") {}
 

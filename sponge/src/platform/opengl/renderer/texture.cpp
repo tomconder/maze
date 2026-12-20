@@ -1,9 +1,9 @@
 #include "platform/opengl/renderer/texture.hpp"
 
-#include "core/assetfiles.hpp"
+#include "asset/assetfiles.hpp"
+#include "asset/format/ktx2.hpp"
 #include "logging/log.hpp"
 #include "platform/opengl/renderer/gl.hpp"
-#include "scene/format/ktx2.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -20,8 +20,8 @@ struct GlFormat {
     uint32_t type{ GL_UNSIGNED_BYTE };
 };
 
-GlFormat glFormatOf(const sponge::scene::ktx2::Format format) {
-    namespace ktx2 = sponge::scene::ktx2;
+GlFormat glFormatOf(const sponge::asset::ktx2::Format format) {
+    namespace ktx2 = sponge::asset::ktx2;
     switch (format) {
         case ktx2::formatR8G8B8Unorm:
             return { GL_RGB8, GL_RGB, false };
@@ -65,7 +65,7 @@ void Texture::loadFromFile(const std::string& assetName, const uint8_t flag) {
     assert(!assetName.empty());
 
     std::string error;
-    const auto  bytes = sponge::core::assets::read(assetName, error);
+    const auto  bytes = sponge::asset::read(assetName, error);
     if (!error.empty()) {
         SPONGE_GL_ERROR("Unable to read texture: {}", error);
         return;
@@ -77,7 +77,7 @@ void Texture::loadFromFile(const std::string& assetName, const uint8_t flag) {
 void Texture::loadFromKtx2(const std::span<const uint8_t> bytes,
                            const uint8_t                  flag) {
     std::string error;
-    const auto  image = sponge::scene::ktx2::read(bytes, error);
+    const auto  image = sponge::asset::ktx2::read(bytes, error);
     if (image.levels.empty()) {
         SPONGE_GL_ERROR("{}", error);
         return;

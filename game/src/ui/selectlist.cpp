@@ -33,7 +33,7 @@ SelectList::SelectList(const SelectListCreateInfo& createInfo) :
     textColor(createInfo.textColor),
     arrowDisabledColor(createInfo.arrowDisabledColor),
     tabularFigures(createInfo.tabularFigures),
-    quad(std::make_unique<sponge::platform::opengl::scene::Quad>()) {}
+    quad(std::make_unique<sponge::render::Quad>()) {}
 
 void SelectList::setItems(std::vector<std::string> newItems) {
     items = std::move(newItems);

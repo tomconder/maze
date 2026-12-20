@@ -20,8 +20,8 @@ Skills are in `agents/skills/<name>/SKILL.md`. Read the matching skill before yo
 
 * `architecture` — yeschef, asset pack, shaders, global invariants. Read before any cross-cutting change.
 * `game` — before you change `game/src`
-* `engine-core` — before you change `sponge/src` outside `platform/`
-* `platform-backends` — before you change `sponge/src/platform`
+* `engine-core` — before you change `sponge/src` outside `platform/`, `render/`, `audio/` and `imgui/`
+* `platform-backends` — before you change `sponge/src/{platform,render,audio,imgui}`
 * `build-and-run` — configure, build, run, pre-commit
 * `pull-requests` — PR title, body and merge
 * `vcpkg-port-updates` — port bumps and upstream PRs

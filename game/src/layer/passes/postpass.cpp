@@ -10,13 +10,13 @@
 
 namespace game::layer::passes {
 using sponge::platform::opengl::debug::GpuTimer;
-using sponge::platform::opengl::scene::Bloom;
-using sponge::platform::opengl::scene::DepthPrepass;
-using sponge::platform::opengl::scene::FXAA;
-using sponge::platform::opengl::scene::SceneTarget;
-using sponge::platform::opengl::scene::Ssao;
-using sponge::platform::opengl::scene::Ssr;
-using sponge::platform::opengl::scene::TAA;
+using sponge::platform::opengl::renderer::SceneTarget;
+using sponge::render::Bloom;
+using sponge::render::DepthPrepass;
+using sponge::render::FXAA;
+using sponge::render::Ssao;
+using sponge::render::Ssr;
+using sponge::render::TAA;
 
 Postpass::Postpass(const uint32_t width, const uint32_t height) :
     fxaa(std::make_unique<FXAA>(width, height)),

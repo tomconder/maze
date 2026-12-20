@@ -1,11 +1,11 @@
 #include "platform/glfw/core/application.hpp"
 
+#include "audio/audio.hpp"
 #include "core/timer.hpp"
 #include "debug/profiler.hpp"
 #include "event/applicationevent.hpp"
 #include "logging/log.hpp"
-#include "platform/audio/audio.hpp"
-#include "platform/glfw/logging/sink.hpp"
+#include "logging/messagesink.hpp"
 #include "platform/opengl/debug/diagnostics.hpp"
 #include "platform/opengl/debug/profiler.hpp"
 #include "platform/opengl/renderer/context.hpp"
@@ -144,7 +144,7 @@ Application* Application::instance = nullptr;
 Application::Application(ApplicationSpecification specification) :
     appSpec(std::move(specification)) {
     frameRateCap.store(appSpec.frameRateCap, std::memory_order_relaxed);
-    const auto guiSink = std::make_shared<imgui::Sink<std::mutex>>();
+    const auto guiSink = std::make_shared<logging::MessageSink<std::mutex>>();
     logging::Log::addSink(guiSink, logging::Log::fileFormatPattern);
 
     assert(!instance && "Application already exists!");
@@ -299,9 +299,11 @@ void Application::pushLayer(const std::shared_ptr<layer::Layer>& layer) const {
     layer->setActive(true);
 }
 
+// displayMode changes at once, and the GLFW window call runs on the main
+// thread.
 void Application::setDisplayMode(const sponge::core::DisplayMode mode) {
     displayMode = mode;
-    pendingDisplayMode.store(true, std::memory_order_release);
+    mainThreadRequests.post([this] { applyDisplayMode(); });
 }
 
 void Application::setMouseVisible(const bool value) const {
@@ -314,8 +316,7 @@ void Application::setMouseVisible(const bool value) const {
 }
 
 void Application::requestMouseVisible(const bool value) {
-    pendingMouseVisibleValue.store(value, std::memory_order_relaxed);
-    pendingMouseVisible.store(true, std::memory_order_release);
+    mainThreadRequests.post([this, value] { setMouseVisible(value); });
 }
 
 void Application::centerMouse() {
@@ -344,16 +345,16 @@ void Application::requestVerticalSync(const bool val) {
     // and only glfwSwapInterval is deferred to the thread that owns the
     // context.
     vsync = val;
-    pendingVerticalSyncValue.store(val, std::memory_order_relaxed);
-    pendingVerticalSync.store(true, std::memory_order_release);
+    renderThreadRequests.post([this, val] { setVerticalSync(val); });
 }
 
 void Application::setResolution(const uint32_t width, const uint32_t height) {
-    // Queue the change for the main thread, because GLFW window calls must come
-    // from the thread that created the window.
-    pendingResolutionW.store(width, std::memory_order_relaxed);
-    pendingResolutionH.store(height, std::memory_order_relaxed);
-    pendingResolution.store(true, std::memory_order_release);
+    mainThreadRequests.post(
+        [this, width, height] { applyResolution(width, height); });
+}
+
+void Application::setPendingViewport(const int32_t w, const int32_t h) {
+    renderThreadRequests.post([w, h] { RendererAPI::setViewport(0, 0, w, h); });
 }
 
 std::vector<sponge::core::Resolution> Application::getAvailableResolutions() {
@@ -379,7 +380,7 @@ bool Application::renderFrame() {
 
     SPONGE_PROFILE_SECTION("RenderThread:frame");
 
-    applyRenderThreadRequests();
+    renderThreadRequests.drain();
     drawLayers(elapsed);
 
     const auto flipStart = std::chrono::steady_clock::now();
@@ -391,23 +392,6 @@ bool Application::renderFrame() {
     loopTimes.renderTaskUs.store(microsSince(taskStart),
                                  std::memory_order_relaxed);
     return true;
-}
-
-void Application::applyRenderThreadRequests() {
-    if (pendingViewport.load(std::memory_order_acquire)) {
-        RendererAPI::setViewport(
-            0, 0, pendingViewportW.load(std::memory_order_relaxed),
-            pendingViewportH.load(std::memory_order_relaxed));
-        pendingViewport.store(false, std::memory_order_relaxed);
-    }
-
-    // glfwSwapInterval acts on the current context, which lives on this render
-    // thread (released from main in run()) and not on the main thread.
-    if (pendingVerticalSync.load(std::memory_order_acquire)) {
-        setVerticalSync(
-            pendingVerticalSyncValue.load(std::memory_order_relaxed));
-        pendingVerticalSync.store(false, std::memory_order_relaxed);
-    }
 }
 
 void Application::drawLayers(const double elapsed) {
@@ -460,29 +444,6 @@ void Application::frameSync() const {
     }
 }
 
-// glfwSetWindowMonitor deadlocks on Windows when it is called from the render
-// or update thread, because the Win32 message pump runs only on the main
-// thread. The display mode runs before the resolution so that the display mode
-// matches the actual OS state when the resize branch runs.
-void Application::applyPendingWindowRequests() {
-    if (pendingDisplayMode.load(std::memory_order_acquire)) {
-        applyDisplayMode();
-        pendingDisplayMode.store(false, std::memory_order_relaxed);
-    }
-
-    if (pendingResolution.load(std::memory_order_acquire)) {
-        applyResolution(pendingResolutionW.load(std::memory_order_relaxed),
-                        pendingResolutionH.load(std::memory_order_relaxed));
-        pendingResolution.store(false, std::memory_order_relaxed);
-    }
-
-    if (pendingMouseVisible.load(std::memory_order_acquire)) {
-        setMouseVisible(
-            pendingMouseVisibleValue.load(std::memory_order_relaxed));
-        pendingMouseVisible.store(false, std::memory_order_relaxed);
-    }
-}
-
 void Application::applyDisplayMode() {
     using sponge::core::DisplayMode;
     auto*      glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
@@ -513,8 +474,7 @@ void Application::applyDisplayMode() {
     appliedDisplayMode = displayMode;
 }
 
-// Runs after the display mode so the mode matches OS state. A borderless window
-// always keeps the desktop size.
+// A borderless window always keeps the desktop size.
 void Application::applyResolution(const uint32_t width, const uint32_t height) {
     auto*      glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
     const auto mm         = getPrimaryMonitorMode();
@@ -617,7 +577,7 @@ bool Application::runFrame(
                                  std::memory_order_relaxed);
     inputManager.recenterCursor();
     glfwPollEvents();
-    applyPendingWindowRequests();
+    mainThreadRequests.drain();
 
     // Wait for update thread before writing new snapshot data.
     const auto updateWaitStart = std::chrono::steady_clock::now();

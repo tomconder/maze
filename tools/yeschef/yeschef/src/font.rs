@@ -1,6 +1,6 @@
 //! Bakes a font into one `.spnga` file: the shaping tables the engine reads
 //! and an RGB atlas of LCD coverage as a KTX2 file
-//! (`sponge/src/scene/format/font.hpp` has the reasoning).
+//! (`sponge/src/asset/format/font.hpp` has the reasoning).
 //!
 //! Shaping at run time is table lookup: a glyph per codepoint, an advance per
 //! glyph and a kerning adjustment per glyph pair. The bake shapes with

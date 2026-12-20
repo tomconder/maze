@@ -3,10 +3,10 @@
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "layer/layer.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/mesh.hpp"
-#include "platform/opengl/scene/model.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
+#include "render/mesh/mesh.hpp"
+#include "render/mesh/model.hpp"
 #include "scene/orthocamera.hpp"
 
 #include <atomic>
@@ -44,16 +44,15 @@ public:
     void setActive(bool value);
 
 private:
-    std::shared_ptr<scene::OrthoCamera>                          orthoCamera;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad>       quad;
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
+    std::shared_ptr<scene::OrthoCamera>         orthoCamera;
+    std::unique_ptr<sponge::render::Quad>       quad;
+    std::shared_ptr<sponge::render::BitmapFont> font;
 
     std::thread parseThread;
 
-    std::vector<sponge::platform::opengl::scene::ModelCreateInfo> requests;
-    std::vector<sponge::platform::opengl::scene::ModelData>       parsedData;
-    std::vector<std::shared_ptr<sponge::platform::opengl::scene::Model>>
-        builtModels;
+    std::vector<sponge::render::ModelCreateInfo>        requests;
+    std::vector<sponge::render::ModelData>              parsedData;
+    std::vector<std::shared_ptr<sponge::render::Model>> builtModels;
 
     // buildOwner[i] == i: requests[i] parses and builds its own model.
     // buildOwner[i] < i: requests[i] shares requests[buildOwner[i]]'s path;
@@ -64,10 +63,9 @@ private:
     // parsedData[buildModelIndex]; buildingMeshes accumulates that model's
     // built meshes until all of them are ready, then becomes a Model and moves
     // to the next one.
-    std::vector<std::shared_ptr<sponge::platform::opengl::scene::Mesh>>
-                buildingMeshes;
-    std::size_t buildModelIndex = 0;
-    std::size_t buildMeshIndex  = 0;
+    std::vector<std::shared_ptr<sponge::render::Mesh>> buildingMeshes;
+    std::size_t                                        buildModelIndex = 0;
+    std::size_t                                        buildMeshIndex  = 0;
 
     // Fixed, monotonic progress: one step per mesh parsed plus one step per
     // mesh built (GPU-uploaded), sized upfront via Model::countMeshes() so

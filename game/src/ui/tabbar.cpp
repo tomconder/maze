@@ -15,9 +15,9 @@
 #include "maze.hpp"
 #include "platform/glfw/core/application.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
-#include "platform/opengl/scene/sprite.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
+#include "render/draw/sprite.hpp"
 #include "ui/keyhints.hpp"
 #include "ui/menufontsize.hpp"
 
@@ -51,16 +51,15 @@ Metrics metricsFor(const float windowWidth) {
 }
 
 // Highlight quad, built on first use — construction needs a GL context.
-const sponge::platform::opengl::scene::Quad& highlightQuad() {
-    static const auto quad =
-        std::make_unique<sponge::platform::opengl::scene::Quad>();
+const sponge::render::Quad& highlightQuad() {
+    static const auto quad = std::make_unique<sponge::render::Quad>();
     return *quad;
 }
 
 }  // namespace
 
 namespace game::ui {
-using sponge::platform::opengl::scene::BitmapFont;
+using sponge::render::BitmapFont;
 
 float tabIconSize(const float windowWidth) {
     return metricsFor(windowWidth).iconSize;

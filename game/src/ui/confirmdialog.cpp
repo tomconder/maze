@@ -22,13 +22,12 @@ constexpr float     cornerRadius    = 12.F;
 constexpr float     panelBorderSize = 2.F;
 }  // namespace
 
-ConfirmDialog::ConfirmDialog(
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font,
-    const uint32_t                                               fontSize) :
+ConfirmDialog::ConfirmDialog(std::shared_ptr<sponge::render::BitmapFont> font,
+                             const uint32_t fontSize) :
     font(std::move(font)),
     fontSize(fontSize),
     layout(std::make_unique<ConfirmLayout>()),
-    quad(std::make_unique<sponge::platform::opengl::scene::Quad>()),
+    quad(std::make_unique<sponge::render::Quad>()),
     acceptButton(makeMenuButton(acceptLabel, fontSize, this->font,
                                 glm::vec4{ 0.F }, textColor)),
     cancelButton(makeMenuButton(cancelLabel, fontSize, this->font,

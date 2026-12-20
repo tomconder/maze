@@ -4,7 +4,7 @@
 #include "logging/log.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
-#include "platform/opengl/scene/mesh.hpp"
+#include "render/mesh/mesh.hpp"
 
 #include <glm/ext/matrix_clip_space.hpp>
 
@@ -13,10 +13,10 @@
 namespace game::layer::passes {
 using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::renderer::RendererAPI;
-using sponge::platform::opengl::scene::AlphaPass;
-using sponge::platform::opengl::scene::Mesh;
-using sponge::platform::opengl::scene::PlanarReflection;
-using sponge::platform::opengl::scene::ReflectionProbe;
+using sponge::render::AlphaPass;
+using sponge::render::Mesh;
+using sponge::render::PlanarReflection;
+using sponge::render::ReflectionProbe;
 
 Reflectionpass::Reflectionpass(const bool planar, const uint32_t width,
                                const uint32_t                          height,

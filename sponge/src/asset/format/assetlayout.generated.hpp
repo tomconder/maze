@@ -1,0 +1,231 @@
+// Generated from tools/yeschef/format by cbindgen. Do not edit.
+// To change the layout, edit the Rust source and run
+//   UPDATE_LAYOUT_HEADER=1 cargo test
+// in tools/yeschef.
+
+#pragma once
+
+#include <cstdint>
+#include <cstddef>
+
+namespace sponge::asset::layout {
+
+/// Number of texture slots in a mesh entry. The order is albedo, normal,
+/// occlusion, emissive, metallic-roughness, diffuse transmission.
+constexpr static const size_t TEXTURE_SLOTS = 6;
+
+/// Model container version.
+constexpr static const uint32_t ASSET_VERSION = 9;
+
+/// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
+/// integer.
+constexpr static const uint64_t ASSET_MAGIC = 280369188947;
+
+/// Asset pack version.
+constexpr static const uint32_t ARCHIVE_VERSION = 1;
+
+/// Index magic, the bytes `SPNGPK\0\0` read as a little endian integer.
+constexpr static const uint64_t ARCHIVE_MAGIC = 82808165781587;
+
+/// Data file magic, the bytes `SPNGPD\0\0` read as a little endian integer.
+constexpr static const uint64_t ARCHIVE_DATA_MAGIC = 75111584387155;
+
+/// Each entry starts on a multiple of this many bytes in its data file.
+constexpr static const uint64_t ARCHIVE_ALIGNMENT = 4096;
+
+/// The only compression value that the readers accept.
+constexpr static const uint32_t ARCHIVE_COMPRESSION_NONE = 0;
+
+/// Font file magic, the bytes `SPNGF\0\0\0` read as a little endian integer.
+constexpr static const uint64_t FONT_MAGIC = 301844025427;
+
+/// Font file version. Increase when the layout or [`SUBPIXEL_PHASES`]
+/// changes.
+constexpr static const uint32_t FONT_VERSION = 3;
+
+/// Horizontal subpixel positions baked per glyph, in 1/4 pixel steps.
+constexpr static const uint32_t SUBPIXEL_PHASES = 4;
+
+/// A sphere and the simplification error inside it, in model units. The error
+/// is how far the simplified surface can be from LOD0.
+struct ClusterBounds {
+  float center[3];
+  float radius;
+  float error;
+};
+
+/// One cluster of a mesh's cluster LOD hierarchy: a range of the mesh indices.
+/// A view draws a cluster when its error test passes for `bounds` and fails
+/// for `parent`. `bounds.error` is 0 for a LOD0 cluster. `parent.error` is
+/// `FLT_MAX` for a cluster with no coarser version.
+struct MeshCluster {
+  uint32_t firstIndex;
+  uint32_t indexCount;
+  /// 0 is LOD0.
+  uint32_t depth;
+  ClusterBounds bounds;
+  ClusterBounds parent;
+};
+
+/// What a baked model stores and what the GPU reads. `normal` and `tangent`
+/// are signed normalized 10:10:10:2 integers (`GL_INT_2_10_10_10_REV`).
+/// Positions and UVs stay float.
+struct PackedVertex {
+  float position[3];
+  float texCoords[2];
+  /// xyz; w unused.
+  uint32_t normal;
+  /// xyz; w is the bitangent sign, -1 or 1.
+  uint32_t tangent;
+};
+
+/// KHR_texture_transform offset and scale. Rotation is not supported.
+struct UvTransform {
+  float offset[2];
+  float scale[2];
+};
+
+struct MeshUvTransforms {
+  UvTransform albedo;
+  UvTransform normal;
+  UvTransform occlusion;
+  UvTransform emissive;
+  UvTransform metallicRoughness;
+  UvTransform diffuseTransmission;
+};
+
+/// Start of a model container.
+struct AssetHeader {
+  /// The bytes of `ASSET_MAGIC`.
+  uint8_t magic[8];
+  uint32_t version;
+  /// `size_of::<PackedVertex>()` at bake time.
+  uint32_t vertexSize;
+  uint32_t meshCount;
+  uint32_t textureCount;
+};
+
+/// One mesh. The `mesh_count` entries follow the header. Vertex, index and
+/// cluster blobs start on a 16-byte boundary.
+struct MeshEntry {
+  uint32_t vertexOffset;
+  uint32_t vertexCount;
+  uint32_t indexOffset;
+  uint32_t indexCount;
+  /// `MeshCluster[cluster_count]`.
+  uint32_t clusterOffset;
+  /// At least 1.
+  uint32_t clusterCount;
+  /// Index into the texture table, or -1 when the slot is empty.
+  int32_t textureIndex[TEXTURE_SLOTS];
+  float metallicFactor;
+  float roughnessFactor;
+  float clearcoatFactor;
+  float clearcoatRoughnessFactor;
+  /// 0 opaque, 1 mask.
+  uint32_t alphaMode;
+  /// glTF MASK cutoff, else 0.
+  float alphaCutoff;
+  /// 0 or 1.
+  uint32_t doubleSided;
+  /// Linear RGBA.
+  float baseColorFactor[4];
+  /// rgb is the color, w the factor.
+  float diffuseTransmission[4];
+  MeshUvTransforms uvTransforms;
+};
+
+/// One KTX2 file stored whole. The `texture_count` entries follow the mesh
+/// entries.
+struct TextureEntry {
+  uint32_t offset;
+  uint32_t size;
+};
+
+/// Start of a font file.
+struct FontHeader {
+  /// The bytes of `FONT_MAGIC`.
+  uint8_t magic[8];
+  uint32_t version;
+  uint32_t slotCount;
+  uint32_t slotMapCount;
+  uint32_t tabularMapCount;
+  uint32_t sizeCount;
+  /// The KTX2 atlas, from the start of the file.
+  uint32_t ktx2Offset;
+  uint32_t ktx2Size;
+  /// [`hash`] of the source font file, little endian.
+  uint8_t sourceHash[8];
+};
+
+/// A codepoint and its glyph slot.
+struct FontSlotEntry {
+  uint32_t codepoint;
+  uint32_t slot;
+};
+
+/// Start of one size.
+struct FontSizeHeader {
+  uint32_t pixels;
+  float lineHeight;
+  float ascender;
+  uint32_t kerningCount;
+};
+
+/// The change in the first advance of a glyph pair.
+struct FontKerningEntry {
+  /// `first slot << 16 | second slot`.
+  uint32_t pair;
+  int32_t adjustment;
+};
+
+/// Atlas placement of one glyph at one size and phase. A width or height of 0
+/// means nothing to draw.
+struct FontGlyph {
+  float uvLeft;
+  float uvTop;
+  float uvWidth;
+  float uvHeight;
+  int32_t bearingX;
+  int32_t bearingY;
+  int32_t width;
+  int32_t height;
+};
+
+/// Start of the index.
+struct ArchiveHeader {
+  /// The bytes of `ARCHIVE_MAGIC`.
+  uint8_t magic[8];
+  uint32_t version;
+  uint32_t entryCount;
+  uint32_t dataFileCount;
+  uint32_t namesSize;
+  /// The same value in the index and in each data file of one build.
+  uint64_t buildId;
+};
+
+/// One asset in the index.
+struct ArchiveEntry {
+  /// From the start of the names block.
+  uint32_t nameOffset;
+  uint32_t nameSize;
+  uint32_t dataFile;
+  uint32_t compression;
+  /// From the start of the data file.
+  uint64_t offset;
+  /// Stored bytes.
+  uint64_t size;
+  /// Equals `size` when `compression` is 0.
+  uint64_t rawSize;
+};
+
+/// Start of a data file.
+struct ArchiveDataHeader {
+  /// The bytes of `ARCHIVE_DATA_MAGIC`.
+  uint8_t magic[8];
+  uint32_t version;
+  uint32_t dataFile;
+  uint64_t buildId;
+};
+
+}  // namespace sponge::asset::layout

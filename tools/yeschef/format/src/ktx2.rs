@@ -2,7 +2,7 @@
 //! fonts and environment maps.
 //!
 //! KTX2 is a standard format, so it stays out of cbindgen. The C++ reader in
-//! `sponge/src/scene/format/ktx2.cpp` reads what this writes. That reader needs
+//! `sponge/src/asset/format/ktx2.cpp` reads what this writes. That reader needs
 //! `vkFormat` alone. The data format descriptor and the level layout are there
 //! for outside KTX tools. Check them with `ktx validate`.
 

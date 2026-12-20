@@ -1,0 +1,53 @@
+#pragma once
+
+#include "platform/opengl/renderer/shader.hpp"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string_view>
+
+namespace sponge::render {
+
+class Bloom {
+public:
+    Bloom(uint32_t width, uint32_t height);
+    ~Bloom();
+
+    Bloom(const Bloom&)            = delete;
+    Bloom& operator=(const Bloom&) = delete;
+
+    // Extracts and blurs from `sceneTexId`, which must be linear HDR — the
+    // threshold is a radiance value, so feeding it a tone-mapped image makes
+    // the setting meaningless.
+    void process(uint32_t sceneTexId, float threshold) const;
+
+    uint32_t getBloomTexture() const {
+        return upTextures[0];
+    }
+
+    void resize(uint32_t newWidth, uint32_t newHeight);
+
+private:
+    static constexpr std::string_view extractShaderName = "bloom_extract";
+    static constexpr std::string_view downShaderName    = "bloom_down";
+    static constexpr std::string_view upShaderName      = "bloom_up";
+    static constexpr int              numLevels         = 5;
+
+    std::shared_ptr<platform::opengl::renderer::Shader> extractShader;
+    std::shared_ptr<platform::opengl::renderer::Shader> downShader;
+    std::shared_ptr<platform::opengl::renderer::Shader> upShader;
+
+    // RGBA16F: image stores cannot write RGB16F. Level i is
+    // (width >> (i+1)) x (height >> (i+1)).
+    std::array<uint32_t, numLevels> downTextures{};
+    std::array<uint32_t, numLevels> upTextures{};
+
+    uint32_t width  = 0;
+    uint32_t height = 0;
+
+    void createTextures();
+    void destroyTextures();
+};
+
+}  // namespace sponge::render

@@ -48,7 +48,7 @@ jobs:
                   # header that cargo test compares against, and the Slang
                   # version in vcpkg.json.
                   yeschef_changed=false
-                  YESCHEF_FILES=$(echo "$CHANGED_FILES" | grep -E "^(tools/yeschef/|sponge/src/scene/format/assetlayout\.generated\.hpp$|vcpkg\.json$|\.github/workflows/build\.yml$)" || true)
+                  YESCHEF_FILES=$(echo "$CHANGED_FILES" | grep -E "^(tools/yeschef/|sponge/src/asset/format/assetlayout\.generated\.hpp$|vcpkg\.json$|\.github/workflows/build\.yml$)" || true)
                   if [ -n "$YESCHEF_FILES" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
                     yeschef_changed=true
                   fi

@@ -1,10 +1,10 @@
 #pragma once
 
+#include "math/frustum.hpp"
 #include "platform/opengl/renderer/shader.hpp"
-#include "platform/opengl/scene/cube.hpp"
-#include "platform/opengl/scene/depthprepass.hpp"
-#include "platform/opengl/scene/occlusionculler.hpp"
-#include "scene/frustum.hpp"
+#include "render/draw/cube.hpp"
+#include "render/visibility/depthprepass.hpp"
+#include "render/visibility/occlusionculler.hpp"
 #include "thread/mazerenderframe.hpp"
 
 #include <cstddef>
@@ -21,7 +21,7 @@ public:
     Prepass(uint32_t width, uint32_t height, size_t objectCount);
 
     // The depth, normal and velocity targets the prepass fills.
-    sponge::platform::opengl::scene::DepthPrepass& target() const {
+    sponge::render::DepthPrepass& target() const {
         return *depth;
     }
 
@@ -39,19 +39,18 @@ public:
 
     // Tests every object's bounds against the depth just drawn. The results
     // apply from the next frame.
-    void queryOcclusion(const thread::MazeRenderFrame&          frame,
-                        const std::vector<sponge::scene::AABB>& bounds) const;
+    void queryOcclusion(const thread::MazeRenderFrame&         frame,
+                        const std::vector<sponge::math::AABB>& bounds) const;
 
     // Draws the light cubes into the bound scene target.
     void drawLightCubes(const thread::MazeRenderFrame& frame,
                         float                          cubeScale) const;
 
 private:
-    std::unique_ptr<sponge::platform::opengl::scene::Cube> cube;
+    std::unique_ptr<sponge::render::Cube> cube;
     // One frame of latency; see occlusionculler.hpp.
-    std::unique_ptr<sponge::platform::opengl::scene::OcclusionCuller>
-        occlusionCuller;
-    std::unique_ptr<sponge::platform::opengl::scene::DepthPrepass> depth;
+    std::unique_ptr<sponge::render::OcclusionCuller> occlusionCuller;
+    std::unique_ptr<sponge::render::DepthPrepass>    depth;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>
         depthPrepassShader;
     std::shared_ptr<sponge::platform::opengl::renderer::Shader>

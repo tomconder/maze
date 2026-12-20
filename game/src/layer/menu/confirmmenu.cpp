@@ -3,8 +3,8 @@
 #include "input/inputcontext.hpp"
 #include "platform/glfw/core/application.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
 #include "ui/menufontsize.hpp"
 
@@ -18,8 +18,8 @@ namespace {
 constexpr std::string_view fontName = "inter";
 constexpr std::string_view fontPath = "/fonts/inter.spnga";
 
-std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> menuFont;
-std::shared_ptr<game::scene::OrthoCamera>                    orthoCamera;
+std::shared_ptr<sponge::render::BitmapFont> menuFont;
+std::shared_ptr<game::scene::OrthoCamera>   orthoCamera;
 }  // namespace
 
 namespace game::layer::menu {
@@ -31,8 +31,8 @@ using sponge::event::MouseScrolledEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::platform::glfw::core::Application;
 using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::scene::FontCreateInfo;
-using sponge::platform::opengl::scene::Quad;
+using sponge::render::FontCreateInfo;
+using sponge::render::Quad;
 
 ConfirmMenu::ConfirmMenu() : Layer("confirm") {}
 

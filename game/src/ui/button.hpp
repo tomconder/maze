@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 
 #include <glm/glm.hpp>
 #include <yoga/Yoga.h>
@@ -14,14 +14,14 @@
 namespace game::ui {
 
 struct ButtonCreateInfo {
-    std::string                                                  message;
-    uint32_t                                                     fontSize;
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    glm::vec4                                                    buttonColor;
-    glm::vec3                                                    textColor;
-    float     cornerRadius = 0.F;
-    float     borderWidth  = 0.F;
-    glm::vec4 borderColor  = glm::vec4(0.F);
+    std::string                                 message;
+    uint32_t                                    fontSize;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    glm::vec4                                   buttonColor;
+    glm::vec3                                   textColor;
+    float                                       cornerRadius = 0.F;
+    float                                       borderWidth  = 0.F;
+    glm::vec4                                   borderColor  = glm::vec4(0.F);
 };
 
 class Button {
@@ -65,14 +65,14 @@ private:
 
     bool hover = false;
 
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad>       quad;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    std::unique_ptr<sponge::render::Quad>       quad;
 };
 
-std::unique_ptr<Button> makeMenuButton(
-    std::string_view message, uint32_t fontSize,
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font,
-    const glm::vec4& buttonColor, const glm::vec3& textColor);
+std::unique_ptr<Button>
+    makeMenuButton(std::string_view message, uint32_t fontSize,
+                   std::shared_ptr<sponge::render::BitmapFont> font,
+                   const glm::vec4& buttonColor, const glm::vec3& textColor);
 
 void updateMenuButtonVisuals(Button* button, bool selected,
                              const glm::vec4& selectedColor);

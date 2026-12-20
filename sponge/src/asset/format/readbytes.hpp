@@ -1,0 +1,18 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace sponge::asset {
+
+// Whole file as bytes. Returns empty on any failure.
+std::vector<uint8_t> readBytes(const std::string& path);
+
+// Exactly `size` bytes at `offset`. Returns empty on any failure, which
+// includes a range that is not inside the file.
+std::vector<uint8_t> readRange(const std::string& path, uint64_t offset,
+                               std::size_t size);
+
+}  // namespace sponge::asset

@@ -1,12 +1,13 @@
 #pragma once
 
+#include "app/requestqueue.hpp"
+#include "imgui/glfwmanager.hpp"
+#include "imgui/noopmanager.hpp"
 #include "layer/layer.hpp"
 #include "layer/layerstack.hpp"
 #include "logging/log.hpp"
 #include "platform/glfw/core/inputmanager.hpp"
 #include "platform/glfw/core/window.hpp"
-#include "platform/glfw/imgui/glfwmanager.hpp"
-#include "platform/glfw/imgui/noopmanager.hpp"
 #include "platform/opengl/renderer/context.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
 #include "thread/worker.hpp"
@@ -15,7 +16,6 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -37,8 +37,6 @@ struct ApplicationSpecification {
     // Most frames a second the loop runs, where 0 means no cap.
     uint32_t frameRateCap = 0;
 };
-
-using logging::LogItem;
 
 class Application {
 public:
@@ -103,21 +101,6 @@ public:
     // start(), from the main thread.
     [[nodiscard]] static uint32_t getRefreshRate();
 
-    // Any thread can log, so both calls lock. fn runs under the lock and must
-    // not log.
-    template <typename Fn>
-    void forEachMessage(Fn&& fn) const {
-        std::scoped_lock lock(messagesMutex);
-        for (const auto& item : messages) {
-            fn(item);
-        }
-    }
-
-    void addMessage(const LogItem& item) {
-        std::scoped_lock lock(messagesMutex);
-        messages.emplace_back(item);
-    }
-
     void setMouseVisible(bool value) const;
 
     // Thread-safe request to change mouse visibility from a non-main thread
@@ -127,11 +110,9 @@ public:
 
     void centerMouse();
 
-    void setPendingViewport(const int32_t w, const int32_t h) {
-        pendingViewportW.store(w, std::memory_order_relaxed);
-        pendingViewportH.store(h, std::memory_order_relaxed);
-        pendingViewport.store(true, std::memory_order_release);
-    }
+    // Thread-safe. The render thread sets the viewport at the start of its
+    // next frame.
+    void setPendingViewport(int32_t w, int32_t h);
 
     static Application& get() {
         return *instance;
@@ -173,13 +154,11 @@ public:
 private:
     // Render thread.
     bool renderFrame();
-    void applyRenderThreadRequests();
     void drawLayers(double elapsed);
 
     // Main thread, in run().
     void primeFrame();
     void frameSync() const;
-    void applyPendingWindowRequests();
     void applyDisplayMode();
     void applyResolution(uint32_t width, uint32_t height);
     void limitFrameRate(
@@ -195,9 +174,6 @@ private:
     std::unique_ptr<opengl::renderer::RendererAPI> renderer;
 
     std::shared_ptr<Window> window;
-
-    mutable std::mutex   messagesMutex;
-    std::vector<LogItem> messages;
 
     sponge::core::DisplayMode displayMode = sponge::core::DisplayMode::Windowed;
     // The mode the OS window is in; only the main loop writes it.
@@ -228,34 +204,14 @@ private:
     // Signals quit from a render-thread layer back to the main loop.
     std::atomic<bool> renderThreadQuit{ false };
 
-    // Deferred viewport update; applied by render thread at start of each
-    // frame.
-    std::atomic<bool>    pendingViewport{ false };
-    std::atomic<int32_t> pendingViewportW{ 0 };
-    std::atomic<int32_t> pendingViewportH{ 0 };
+    // Calls from other threads that must run on the main thread, which owns
+    // the GLFW window. glfwSetWindowMonitor deadlocks on Windows from any other
+    // thread, because the Win32 message pump runs only on the main thread.
+    sponge::app::RequestQueue mainThreadRequests;
 
-    // Deferred resolution change requested from render-thread layers (e.g.
-    // OptionLayer). Applied on main thread to keep all GLFW window ops on the
-    // thread that owns the window.
-    std::atomic<bool>     pendingResolution{ false };
-    std::atomic<uint32_t> pendingResolutionW{ 0 };
-    std::atomic<uint32_t> pendingResolutionH{ 0 };
-
-    // displayMode changes immediately in setDisplayMode(), and the GLFW window
-    // call runs on the main thread to avoid deadlocking the Win32 message pump.
-    std::atomic<bool> pendingDisplayMode{ false };
-
-    // Deferred mouse-visibility change requested from update-thread layers
-    // (e.g. MazeLayer's pause handling). glfwSetInputMode must run on the
-    // thread that owns the window.
-    std::atomic<bool> pendingMouseVisible{ false };
-    std::atomic<bool> pendingMouseVisibleValue{ false };
-
-    // Deferred vsync change requested from update-thread or render-thread
-    // layers (e.g. OptionLayer, ImGuiLayer). glfwSwapInterval must run on
-    // the thread that owns the window/context.
-    std::atomic<bool> pendingVerticalSync{ false };
-    std::atomic<bool> pendingVerticalSyncValue{ false };
+    // Calls from other threads that must run on the render thread, which owns
+    // the GL context.
+    sponge::app::RequestQueue renderThreadRequests;
 
     std::atomic<uint32_t> frameRateCap{ 0 };
 

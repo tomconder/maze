@@ -35,7 +35,7 @@ Slider::Slider(const SliderCreateInfo& createInfo) :
     fontSize(createInfo.fontSize),
     textColor(createInfo.textColor),
     arrowDisabledColor(createInfo.arrowDisabledColor),
-    quad(std::make_unique<sponge::platform::opengl::scene::Quad>()) {}
+    quad(std::make_unique<sponge::render::Quad>()) {}
 
 float Slider::getValue() const {
     return value;

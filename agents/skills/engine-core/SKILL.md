@@ -1,6 +1,6 @@
 ---
 name: engine-core
-description: "Use before changing code in sponge/src outside platform/: layers, events, input types, settings, logging, Worker, CPU-side scene types, asset reading. Paths are relative to sponge/src."
+description: "Use before changing code in sponge/src outside platform/, render/, audio/ and imgui/: layers, events, input, settings, logging, Worker, math, asset reading. Paths are relative to sponge/src."
 ---
 
 # Engine Core
@@ -15,11 +15,14 @@ Does NOT own maze gameplay — see the `game` skill.
 * `layer/layer.hpp` — `Layer` lifecycle: `onAttach` / `onDetach` / `onEvent` / `onUpdate` / `onRender` / `onFrameSync`.
 * `layer/layerstack.hpp` — `pushLayer` (game) vs `pushOverlay` (on top).
 * `thread/worker.hpp` — `Worker`: `kick` then `waitForComplete`. Application owns two: update + render.
-* `core/assetfiles.hpp` — `core::assets::read(name)` for every baked asset, which includes the scene YAML and the audio. The asset pack (`assets.spnidx`) in the resource folder is the only source; there is no loose-file fallback. Names are relative to the asset root. The pack is case sensitive, so spell a name as the manifest does.
+* `asset/assetfiles.hpp` — `asset::read(name)` for every baked asset, which includes the scene YAML and the audio. The asset pack (`assets.spnidx`) in the resource folder is the only source; there is no loose-file fallback. Names are relative to the asset root. The pack is case sensitive, so spell a name as the manifest does.
 * `core/settings.hpp` — process-global key/value store; not thread-safe.
-* `input/gameaction.hpp`, `input/inputsnapshot.hpp` — game-facing actions. Physical devices bind in GLFW `InputManager`.
+* `input/gameaction.hpp`, `input/inputsnapshot.hpp` — game-facing actions.
+* `input/actionmap.hpp` — `ActionMap`: the bindings of each context, key overrides from `Settings`, rebinding, and the rules that turn `DeviceState` into an `InputSnapshot`. The GLFW `InputManager` fills `DeviceState` and owns the `ActionMap`.
+* `logging/messagebuffer.hpp` — `MessageBuffer::get()`: every log line since startup, for the debug UI. `MessageSink` feeds it.
+* `app/requestqueue.hpp` — `RequestQueue`: calls posted from any thread and run by the thread that owns the queue.
 
-`scene/` here is CPU-side (font atlas, mesh data). GPU types live in `platform/opengl/scene/`.
+`asset/format/` is CPU-side (font atlas, mesh data), and `math/` holds `Frustum` and the cluster LOD cut. GPU types live in `render/` and `platform/opengl/renderer/`.
 
 ## Contracts & Invariants
 
@@ -27,7 +30,7 @@ Does NOT own maze gameplay — see the `game` skill.
 * `Layer::runsOnUpdateThread()` defaults to `false`: `onUpdate()` runs on the **render** thread (GL context current; `onRender()` unused). Opt in with `true` only when update work must be GL-free and overlap render; then `onUpdate()` must issue **no GL calls** and `onRender()` does the GPU work.
 * `onFrameSync()` runs on the **main** thread while both workers are idle. Publish the snapshot render[N] will read here — never a slot the update thread might still write.
 * `Worker` is kick-then-wait. Do not kick a worker that still has a task; the Application loop owns that discipline.
-* New `GameAction` values go in `input/gameaction.hpp` and get bound in `platform/glfw/core/inputmanager.*`. Game code reads `InputSnapshot`, not raw keys.
+* New `GameAction` values go in `input/gameaction.hpp` and get bound in `ActionMap::buildDefaultBindings()` (`input/actionmap.cpp`). Game code reads `InputSnapshot`, not raw keys.
 
 ## Patterns
 
@@ -41,7 +44,7 @@ New setting: `Settings::get*` / `set` with a dotted key; persist with `Settings:
 
 * Don't call GLFW/GL from this tree; extend `platform/` instead.
 * Don't put maze-specific types here (`MazeRenderFrame` belongs in `game/src/thread/`).
-* Don't treat `scene/` as the renderer — that's `platform/opengl/scene/`.
+* Don't put GL code in `asset/` or `math/` — that goes in `render/`.
 * Don't assume `onUpdate()` is GL-free; it isn't unless `runsOnUpdateThread()` is true.
 
 ## Related Context

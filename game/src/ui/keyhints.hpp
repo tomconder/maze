@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/sprite.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/sprite.hpp"
 #include "ui/layouttypes.hpp"
 
 #include <glm/glm.hpp>
@@ -25,8 +25,7 @@ struct KeyHint {
 };
 
 // Prompt sprite by name, from the UI atlas.
-const sponge::platform::opengl::scene::Sprite&
-    promptSprite(std::string_view name);
+const sponge::render::Sprite& promptSprite(std::string_view name);
 
 // Vertical space the bar occupies; the layout reserves it along the bottom of
 // the window.
@@ -42,8 +41,8 @@ float keyHintGap(float windowWidth);
 bool usingGamepad();
 
 // Measures a text with the font.
-TextMeasure fontMeasure(
-    const std::shared_ptr<sponge::platform::opengl::scene::BitmapFont>& font);
+TextMeasure
+    fontMeasure(const std::shared_ptr<sponge::render::BitmapFont>& font);
 
 // Indices of the hints at the left margin, Back first so it sits in the same
 // place on every menu, then the hints marked leftAligned, and of the rest,
@@ -75,12 +74,11 @@ struct KeyHintRects {
 // Draws the hints where the layout put them, showing the gamepad prompt while
 // the gamepad is the device in use. hovered is the index of the hint under the
 // mouse.
-void renderKeyHints(
-    std::span<const KeyHint>                                            hints,
-    const std::shared_ptr<sponge::platform::opengl::scene::BitmapFont>& font,
-    const glm::mat4& projection, float windowWidth,
-    std::span<const KeyHintRects> rects,
-    std::optional<size_t>         hovered = std::nullopt);
+void renderKeyHints(std::span<const KeyHint>                           hints,
+                    const std::shared_ptr<sponge::render::BitmapFont>& font,
+                    const glm::mat4& projection, float windowWidth,
+                    std::span<const KeyHintRects> rects,
+                    std::optional<size_t>         hovered = std::nullopt);
 
 // Index of the hint under the point.
 std::optional<size_t> hitTestKeyHints(std::span<const KeyHintRects> rects,

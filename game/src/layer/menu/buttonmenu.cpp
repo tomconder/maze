@@ -28,8 +28,8 @@ using sponge::event::MouseMovedEvent;
 using sponge::event::WindowResizeEvent;
 using sponge::platform::glfw::core::Application;
 using sponge::platform::opengl::renderer::AssetManager;
-using sponge::platform::opengl::scene::FontCreateInfo;
-using sponge::platform::opengl::scene::Quad;
+using sponge::render::FontCreateInfo;
+using sponge::render::Quad;
 
 ButtonMenu::ButtonMenu(ButtonMenuStyle style) :
     Layer(style.name), menuStyle(std::move(style)) {}

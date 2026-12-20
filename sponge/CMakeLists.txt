@@ -6,22 +6,43 @@ file(
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
         src/*.hpp
+        src/app/*.hpp
+        src/asset/*.hpp
+        src/asset/format/*.hpp
+        src/audio/*.hpp
         src/core/*.hpp
         src/debug/*.hpp
         src/event/*.hpp
+        src/imgui/*.hpp
         src/input/*.hpp
         src/layer/*.hpp
         src/logging/*.hpp
-        src/scene/*.hpp
-        src/scene/format/*.hpp
+        src/math/*.hpp
+        src/render/draw/*.hpp
+        src/render/effect/*.hpp
+        src/render/light/*.hpp
+        src/render/mesh/*.hpp
+        src/render/visibility/*.hpp
         src/thread/*.hpp)
 
 file(
         GLOB SOURCE_FILES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        src/core/*.cpp src/event/*.cpp src/input/*.cpp src/layer/*.cpp
-        src/logging/*.cpp src/scene/*.cpp src/scene/format/*.cpp src/thread/*.cpp)
+        src/asset/*.cpp
+        src/asset/format/*.cpp
+        src/audio/*.cpp
+        src/core/*.cpp
+        src/input/*.cpp
+        src/layer/*.cpp
+        src/logging/*.cpp
+        src/math/*.cpp
+        src/render/draw/*.cpp
+        src/render/effect/*.cpp
+        src/render/light/*.cpp
+        src/render/mesh/*.cpp
+        src/render/visibility/*.cpp
+        src/thread/*.cpp)
 
 # OpenGL
 message(STATUS "Including OpenGL platform files")
@@ -29,15 +50,14 @@ file(
         GLOB OPENGL_HEADERS
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        src/platform/opengl/debug/*.hpp src/platform/opengl/renderer/*.hpp
-        src/platform/opengl/scene/*.hpp)
+        src/platform/opengl/debug/*.hpp src/platform/opengl/renderer/*.hpp)
 list(APPEND HEADER_FILES ${OPENGL_HEADERS})
 file(
         GLOB OPENGL_SOURCES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
         deps/glad2/src/gl.c src/platform/opengl/debug/*.cpp
-        src/platform/opengl/renderer/*.cpp src/platform/opengl/scene/*.cpp)
+        src/platform/opengl/renderer/*.cpp)
 list(APPEND SOURCE_FILES ${OPENGL_SOURCES})
 
 # glfw
@@ -45,39 +65,20 @@ message(STATUS "Including glfw platform files")
 file(
         GLOB GLFW_HEADERS
         LIST_DIRECTORIES false
-        src/platform/glfw/core/*.hpp src/platform/glfw/logging/*.hpp)
+        src/platform/glfw/core/*.hpp)
 list(APPEND HEADER_FILES ${GLFW_HEADERS})
 file(
         GLOB GLFW_SOURCES
         LIST_DIRECTORIES false
-        src/platform/glfw/core/*.cpp src/platform/glfw/input/*.cpp
-        src/platform/glfw/logging/*.cpp)
+        src/platform/glfw/core/*.cpp)
 list(APPEND SOURCE_FILES ${GLFW_SOURCES})
 
-# audio
-message(STATUS "Including audio platform files")
-file(
-        GLOB AUDIO_HEADERS
-        LIST_DIRECTORIES false
-        src/platform/audio/*.hpp)
-list(APPEND HEADER_FILES ${AUDIO_HEADERS})
-file(
-        GLOB AUDIO_SOURCES
-        LIST_DIRECTORIES false
-        src/platform/audio/*.cpp)
-list(APPEND SOURCE_FILES ${AUDIO_SOURCES})
-
 if (ENABLE_IMGUI)
-    message(STATUS "Including imgui platform files")
-    file(
-            GLOB IMGUI_HEADERS
-            LIST_DIRECTORIES false
-            src/imgui/*.hpp src/platform/glfw/imgui/*.hpp)
-    list(APPEND HEADER_FILES ${IMGUI_HEADERS})
+    message(STATUS "Including imgui files")
     file(
             GLOB IMGUI_SOURCES
             LIST_DIRECTORIES false
-            src/imgui/*.cpp src/platform/glfw/imgui/*.cpp)
+            src/imgui/*.cpp)
     list(APPEND SOURCE_FILES ${IMGUI_SOURCES})
 endif ()
 

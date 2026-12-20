@@ -10,7 +10,7 @@
 #include "platform/glfw/core/application.hpp"
 #include "platform/opengl/renderer/assetmanager.hpp"
 #include "platform/opengl/renderer/rendererapi.hpp"
-#include "platform/opengl/scene/mesh.hpp"
+#include "render/mesh/mesh.hpp"
 #include "scene/gamecamera.hpp"
 #include "scene/light.hpp"
 
@@ -31,15 +31,14 @@
 namespace {
 constexpr std::string_view cameraName = "maze";
 
-constexpr int32_t maxPointLights =
-    sponge::platform::opengl::scene::ClusteredLights::maxLights;
+constexpr int32_t maxPointLights = sponge::render::ClusteredLights::maxLights;
 
 // Largest on-screen error a cluster may have, in pixels.
 constexpr float lodPixelError = 0.5F;
 
 // Scales by the largest axis scale, so a non-uniform scale gives a sphere
 // and an error that are too large, never too small.
-sponge::scene::ClusterBounds toWorld(const sponge::scene::ClusterBounds& bounds,
+sponge::asset::ClusterBounds toWorld(const sponge::asset::ClusterBounds& bounds,
                                      const glm::mat4&                    model,
                                      const float scale) {
     return { glm::vec3(model * glm::vec4(bounds.center, 1.F)),
@@ -48,19 +47,19 @@ sponge::scene::ClusterBounds toWorld(const sponge::scene::ClusterBounds& bounds,
 
 // The clusters of every mesh whose world error is at most texelSize while
 // their parent's error is over it. It does not depend on the camera.
-sponge::scene::ClusterCut makeShadowCut(
-    const std::span<const sponge::scene::MeshCluster>       worldClusters,
-    const std::vector<std::vector<sponge::scene::MeshCut>>& objectMeshClusters,
-    const float                                             texelSize) {
+sponge::math::ClusterCut makeShadowCut(
+    const std::span<const sponge::asset::MeshCluster>      worldClusters,
+    const std::vector<std::vector<sponge::math::MeshCut>>& objectMeshClusters,
+    const float                                            texelSize) {
     const auto passes =
-        [texelSize](const sponge::scene::ClusterBounds& bounds) {
+        [texelSize](const sponge::asset::ClusterBounds& bounds) {
             return bounds.error <= texelSize;
         };
-    sponge::scene::ClusterCut cut;
+    sponge::math::ClusterCut cut;
     cut.meshes.resize(objectMeshClusters.size());
     for (size_t i = 0; i < objectMeshClusters.size(); i++) {
         for (const auto slice : objectMeshClusters[i]) {
-            cut.meshes[i].push_back(sponge::scene::appendCut(
+            cut.meshes[i].push_back(sponge::math::appendCut(
                 worldClusters.subspan(slice.first, slice.count), passes,
                 cut.ranges));
         }
@@ -83,19 +82,19 @@ using sponge::platform::opengl::debug::GpuTimer;
 using sponge::platform::opengl::renderer::AssetManager;
 using sponge::platform::opengl::renderer::DepthFunc;
 using sponge::platform::opengl::renderer::RendererAPI;
+using sponge::platform::opengl::renderer::SceneTarget;
 using sponge::platform::opengl::renderer::Shader;
-using sponge::platform::opengl::scene::AlphaPass;
-using sponge::platform::opengl::scene::ClusteredLights;
-using sponge::platform::opengl::scene::Mesh;
-using sponge::platform::opengl::scene::Model;
-using sponge::platform::opengl::scene::ModelCreateInfo;
-using sponge::platform::opengl::scene::PlanarReflection;
-using sponge::platform::opengl::scene::PointShadowMap;
-using sponge::platform::opengl::scene::ReflectionProbe;
-using sponge::platform::opengl::scene::SceneTarget;
-using sponge::platform::opengl::scene::ShadowMap;
-using sponge::platform::opengl::scene::TAA;
-using sponge::platform::opengl::scene::ToneMapper;
+using sponge::platform::opengl::renderer::ToneMapper;
+using sponge::render::AlphaPass;
+using sponge::render::ClusteredLights;
+using sponge::render::Mesh;
+using sponge::render::Model;
+using sponge::render::ModelCreateInfo;
+using sponge::render::PlanarReflection;
+using sponge::render::PointShadowMap;
+using sponge::render::ReflectionProbe;
+using sponge::render::ShadowMap;
+using sponge::render::TAA;
 using thread::AntiAliasing;
 
 namespace {
@@ -152,15 +151,15 @@ void MazeLayer::computeWorldBounds() {
         const auto& model       = objectModels[i];
         const auto& modelMatrix = objectModelMatrices[i];
 
-        std::vector<sponge::scene::AABB> meshBounds;
+        std::vector<sponge::math::AABB> meshBounds;
         meshBounds.reserve(model->getMeshCount());
-        sponge::scene::AABB objectBounds{
+        sponge::math::AABB objectBounds{
             glm::vec3(std::numeric_limits<float>::max()),
             glm::vec3(std::numeric_limits<float>::lowest())
         };
         for (size_t m = 0; m < model->getMeshCount(); m++) {
             const auto worldBounds =
-                sponge::scene::transform(model->getMeshBounds(m), modelMatrix);
+                sponge::math::transform(model->getMeshBounds(m), modelMatrix);
             objectBounds.min = glm::min(objectBounds.min, worldBounds.min);
             objectBounds.max = glm::max(objectBounds.max, worldBounds.max);
             meshBounds.push_back(worldBounds);
@@ -172,7 +171,7 @@ void MazeLayer::computeWorldBounds() {
             std::max({ glm::length(glm::vec3(modelMatrix[0])),
                        glm::length(glm::vec3(modelMatrix[1])),
                        glm::length(glm::vec3(modelMatrix[2])) });
-        std::vector<sponge::scene::MeshCut> meshClusters;
+        std::vector<sponge::math::MeshCut> meshClusters;
         meshClusters.reserve(model->getMeshCount());
         for (size_t m = 0; m < model->getMeshCount(); m++) {
             const auto clusters = model->getMeshClusters(m);
@@ -198,7 +197,7 @@ void MazeLayer::computeWorldBounds() {
 
 void MazeLayer::seedRenderFrames() {
     const auto sharedMeshBounds =
-        std::make_shared<const std::vector<std::vector<sponge::scene::AABB>>>(
+        std::make_shared<const std::vector<std::vector<sponge::math::AABB>>>(
             objectMeshWorldBounds);
 
     // Static after this: bake into both snapshot slots once, not per frame.
@@ -433,14 +432,14 @@ void MazeLayer::cullCamera(thread::MazeRenderFrame& frame) {
 
     // Unjittered: the frustum a jittered MVP implies is the same one, off
     // by a sub-pixel translation not worth the extra matrix.
-    const sponge::scene::Frustum frustum(frame.cameraViewProj);
+    const sponge::math::Frustum frustum(frame.cameraViewProj);
 
     // proj[1][1] is 1 / tan(fovY / 2).
     const float pixelsPerUnit = static_cast<float>(frame.screenHeight) *
                                 frame.cameraProjection[1][1] * 0.5F;
-    const auto  passes = [&](const sponge::scene::ClusterBounds& bounds) {
-        return sponge::scene::pixelError(bounds, frame.cameraPos, pixelsPerUnit,
-                                         frame.nearPlane) <= lodPixelError;
+    const auto  passes = [&](const sponge::asset::ClusterBounds& bounds) {
+        return sponge::math::pixelError(bounds, frame.cameraPos, pixelsPerUnit,
+                                        frame.nearPlane) <= lodPixelError;
     };
     auto& cut = frame.cameraCut;
     cut.ranges.clear();
@@ -467,7 +466,7 @@ void MazeLayer::cullCamera(thread::MazeRenderFrame& frame) {
             const auto slice = objectMeshClusters[i][m];
             const auto clusters =
                 std::span(worldClusters).subspan(slice.first, slice.count);
-            meshCut[m] = sponge::scene::appendCut(clusters, passes, cut.ranges);
+            meshCut[m] = sponge::math::appendCut(clusters, passes, cut.ranges);
             if (meshCut[m].count == 0) {
                 // No clusters (a mesh built without a hierarchy): LOD0.
                 indices += frame.objectModels[i]->getMeshLod0IndexCount(m);
@@ -528,8 +527,8 @@ void MazeLayer::capturePlanar(thread::MazeRenderFrame&    frame,
                 frame.planarIndex  = *planarObject;
                 frame.planarActive = true;
 
-                const sponge::scene::Frustum frustum(frame.cameraProjection *
-                                                     view);
+                const sponge::math::Frustum frustum(frame.cameraProjection *
+                                                    view);
                 frame.planarObjectVisible.resize(objectWorldBounds.size());
                 for (size_t i = 0; i < objectWorldBounds.size(); i++) {
                     frame.planarObjectVisible[i] =
@@ -577,14 +576,14 @@ void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
                 1e5F;
             if (!lodOff && (!shadowCuts[c] || shadowCutTexel[c] != texelSize)) {
                 shadowCuts[c] =
-                    std::make_shared<const sponge::scene::ClusterCut>(
+                    std::make_shared<const sponge::math::ClusterCut>(
                         makeShadowCut(worldClusters, objectMeshClusters,
                                       texelSize));
                 shadowCutTexel[c] = texelSize;
             }
             frame.shadowCuts[c] = lodOff ? nullptr : shadowCuts[c];
 
-            const sponge::scene::Frustum lightFrustum(
+            const sponge::math::Frustum lightFrustum(
                 frame.lightSpaceMatrices[c]);
             for (size_t i = 0; i < objectMeshWorldBounds.size(); i++) {
                 const auto& bounds  = objectMeshWorldBounds[i];

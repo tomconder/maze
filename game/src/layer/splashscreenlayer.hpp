@@ -3,8 +3,8 @@
 #include "event/applicationevent.hpp"
 #include "event/event.hpp"
 #include "layer/layer.hpp"
-#include "platform/opengl/scene/quad.hpp"
-#include "platform/opengl/scene/sprite.hpp"
+#include "render/draw/quad.hpp"
+#include "render/draw/sprite.hpp"
 #include "scene/orthocamera.hpp"
 
 #include <glm/glm.hpp>
@@ -25,8 +25,8 @@ public:
 private:
     std::shared_ptr<scene::OrthoCamera> orthoCamera;
 
-    std::unique_ptr<sponge::platform::opengl::scene::Sprite> logoSprite;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad>   backgroundQuad;
+    std::unique_ptr<sponge::render::Sprite> logoSprite;
+    std::unique_ptr<sponge::render::Quad>   backgroundQuad;
 
     bool onWindowResize(const sponge::event::WindowResizeEvent& event) const;
 };

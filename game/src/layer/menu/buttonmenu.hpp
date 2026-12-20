@@ -4,8 +4,8 @@
 #include "event/event.hpp"
 #include "event/mouseevent.hpp"
 #include "layer/layer.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 #include "scene/orthocamera.hpp"
 #include "ui/button.hpp"
 #include "ui/confirmgate.hpp"
@@ -76,11 +76,11 @@ protected:
 private:
     ButtonMenuStyle menuStyle;
 
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    std::shared_ptr<scene::OrthoCamera>                          camera;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad>       quad;
-    std::unique_ptr<ui::MenuLayout>                              layout;
-    std::vector<std::unique_ptr<ui::Button>>                     buttons;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    std::shared_ptr<scene::OrthoCamera>         camera;
+    std::unique_ptr<sponge::render::Quad>       quad;
+    std::unique_ptr<ui::MenuLayout>             layout;
+    std::vector<std::unique_ptr<ui::Button>>    buttons;
 
     size_t          selected = 0;
     ui::ConfirmGate confirmGate;

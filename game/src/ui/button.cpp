@@ -1,6 +1,6 @@
 #include "ui/button.hpp"
 
-#include "platform/audio/audio.hpp"
+#include "audio/audio.hpp"
 #include "ui/rowparts.hpp"
 #include "ui/yogarect.hpp"
 
@@ -21,7 +21,7 @@ Button::Button(const ButtonCreateInfo& createInfo) :
     borderColor(createInfo.borderColor) {
     font = createInfo.font;
 
-    quad = std::make_unique<sponge::platform::opengl::scene::Quad>();
+    quad = std::make_unique<sponge::render::Quad>();
 }
 
 void Button::attach(const YGNodeRef box) {
@@ -62,10 +62,10 @@ void Button::setFontSize(const uint32_t size) {
     textSize = size;
 }
 
-std::unique_ptr<Button> makeMenuButton(
-    std::string_view message, const uint32_t fontSize,
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font,
-    const glm::vec4& buttonColor, const glm::vec3& textColor) {
+std::unique_ptr<Button>
+    makeMenuButton(std::string_view message, const uint32_t fontSize,
+                   std::shared_ptr<sponge::render::BitmapFont> font,
+                   const glm::vec4& buttonColor, const glm::vec3& textColor) {
     return std::make_unique<Button>(ButtonCreateInfo{
         .message      = std::string(message),
         .fontSize     = fontSize,
@@ -94,7 +94,7 @@ void updateMenuButtonVisuals(Button* button, const bool selected,
 }
 
 void playHoverClick() {
-    sponge::platform::audio::Audio::play("audio/click.wav");
+    sponge::audio::Audio::play("audio/click.wav");
 }
 
 void updateButtonHover(Button* button, const glm::vec2& pos) {

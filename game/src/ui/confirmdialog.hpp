@@ -1,8 +1,8 @@
 #pragma once
 
 #include "platform/glfw/core/inputmanager.hpp"
-#include "platform/opengl/scene/bitmapfont.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/bitmapfont.hpp"
+#include "render/draw/quad.hpp"
 #include "ui/button.hpp"
 #include "ui/confirmlayout.hpp"
 
@@ -21,9 +21,8 @@ enum class ConfirmResult : uint8_t { Pending = 0, Accepted, Cancelled };
 // Accept and a Cancel button. The countdown running out counts as Cancelled.
 class ConfirmDialog {
 public:
-    ConfirmDialog(
-        std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font,
-        uint32_t                                                     fontSize);
+    ConfirmDialog(std::shared_ptr<sponge::render::BitmapFont> font,
+                  uint32_t                                    fontSize);
 
     // seconds <= 0 shows no countdown and never times out. defaultAccept
     // picks the selected button: Accept for a change that is easy to undo,
@@ -44,15 +43,15 @@ public:
     ConfirmResult onUpdate(double elapsedTime, float width, float height);
 
 private:
-    std::string                                                  title;
-    std::string                                                  message;
-    std::shared_ptr<sponge::platform::opengl::scene::BitmapFont> font;
-    uint32_t                                                     fontSize;
+    std::string                                 title;
+    std::string                                 message;
+    std::shared_ptr<sponge::render::BitmapFont> font;
+    uint32_t                                    fontSize;
 
-    std::unique_ptr<ConfirmLayout>                         layout;
-    std::unique_ptr<sponge::platform::opengl::scene::Quad> quad;
-    std::unique_ptr<Button>                                acceptButton;
-    std::unique_ptr<Button>                                cancelButton;
+    std::unique_ptr<ConfirmLayout>        layout;
+    std::unique_ptr<sponge::render::Quad> quad;
+    std::unique_ptr<Button>               acceptButton;
+    std::unique_ptr<Button>               cancelButton;
 
     bool  acceptChosen = true;
     bool  timed        = false;

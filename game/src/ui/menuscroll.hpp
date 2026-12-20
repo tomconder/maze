@@ -8,7 +8,7 @@
 #include <cstddef>
 
 #include "platform/opengl/renderer/rendererapi.hpp"
-#include "platform/opengl/scene/quad.hpp"
+#include "render/draw/quad.hpp"
 #include "ui/menulayout.hpp"
 
 namespace game::ui {
@@ -158,7 +158,7 @@ public:
         dragging = false;
     }
 
-    void render(const sponge::platform::opengl::scene::Quad& quad) const {
+    void render(const sponge::render::Quad& quad) const {
         if (!overflows()) {
             return;
         }
