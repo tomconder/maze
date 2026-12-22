@@ -1,11 +1,11 @@
 site_name: Maze
 site_description: 'A nice walk through a maze'
 site_author: 'Tom Conder <tom@itstom.co>'
-site_url: 'https://github.com/tomconder/maze'
+site_url: 'https://tomconder.github.io/maze/'
 
 repo_name: 'maze'
 repo_url: 'https://github.com/tomconder/maze'
-edit_uri: 'tree/main/docs/'
+edit_uri: 'edit/main/docs/docs/'
 remote_branch: gh-pages
 
 docs_dir: 'docs'
@@ -17,6 +17,7 @@ nav:
 theme:
     name: material
     features:
+        - content.action.edit
         - content.code.annotation
         - content.code.copy
         - content.tabs.link
