@@ -8,11 +8,6 @@ Do not attribute AI in code comments, commit messages and pull request descripti
 * Make architecture decisions for the long term. If the change in front of you only warrants a stopgap, take it and say so — name the ceiling and what would force the real fix. Flag the larger decision; do not fold it into the current change unasked.
 * Study how established libraries and frameworks solve similar problems. Adopt their patterns and conventions rather than inventing an approach from scratch.
 
-## Communication
-
-* Use as few words as possible in comments, commit messages and replies. Pick each word with care.
-* No praise or superlatives. State the facts.
-
 ## Code style
 
 * Name recurring or meaningful magic numbers and strings with constants or enums. Keep self-explanatory one-off values inline. Always name values that come from a spec (e.g. HTTP 200).
