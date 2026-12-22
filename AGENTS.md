@@ -12,11 +12,9 @@ Do not attribute AI in code comments, commit messages and pull request descripti
 
 * Name recurring or meaningful magic numbers and strings with constants or enums. Keep self-explanatory one-off values inline. Always name values that come from a spec (e.g. HTTP 200).
 * Use enums, not booleans, for function parameters.
-* Keep function names under 30 characters.
 * Reduce indentation. Use early return and `continue` instead of nesting.
 * Always use `{}`, even for one-line `if`.
 * Separate logical blocks with empty lines.
-* Comment what a block does and why. Keep it short. Use examples. Use ASCII drawings for whole systems.
 
 ## Design
 
