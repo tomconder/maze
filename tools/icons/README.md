@@ -8,35 +8,25 @@ See <https://game-icons.net/1x1/lorc/maze.html>
 
 | File                             | Used by                       |
 |----------------------------------|-------------------------------|
-| `tools/icons/maze.png`           | master copy of the docs logo  |
-| `docs/docs/static/icon/maze.png` | docs logo                     |
+| `docs/docs/static/icon/maze.svg` | docs logo                     |
 | `docs/docs/static/icon/maze.ico` | docs favicon                  |
 | `game/bundle/icons/maze.ico`     | Windows executable and window |
 
-## Install the tools
-
-The tools install with cargo, which comes with [Rust](https://rustup.rs/).
-
-```text
-cargo install resvg svico oxipng
-```
-
 ## Regenerate the icons
 
-Run these from `tools/icons`.
+Install [svico](https://docs.rs/crate/svico/latest) with cargo, which comes
+with [Rust](https://rustup.rs/).
 
-1. Render the png and optimize it
+```text
+cargo install svico
+```
 
-   ```text
-   resvg --width 512 --height 512 maze.svg maze.png
-   oxipng --zopfli -o max --strip safe --scale16 maze.png
-   ```
+After changing `maze.svg`, run the script from PowerShell at the repository
+root.
 
-2. Copy `maze.png` to `docs/docs/static/icon`
+```text
+./tools/icons/make_icons.ps1
+```
 
-3. Create the ico, which holds the 16, 32, 128 and 256 pixel sizes, and copy
-   it to the game and the docs. From PowerShell:
-
-   ```text
-   ./make_ico.ps1
-   ```
+It creates `maze.ico`, which holds the 16, 32, 128 and 256 pixel sizes, copies
+it to the game and the docs, and copies `maze.svg` to the docs.

@@ -30,7 +30,7 @@ theme:
         - toc.follow
     language: en
     favicon: static/icon/maze.ico
-    logo: static/icon/maze.png
+    logo: static/icon/maze.svg
     palette:
         - media: '(prefers-color-scheme: light)'
           scheme: default
