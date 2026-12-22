@@ -1,5 +1,6 @@
 //! Compresses an image to BC7 or BC5 with a full mip chain, as a KTX2 file.
 
+use crate::bake::{read_file, write_file};
 use anyhow::{Context, Result, bail};
 use ctt_bc7f::bindings::cPackBC7FlagDefaultPartiallyAnalytical;
 use rayon::prelude::*;
@@ -219,13 +220,12 @@ pub fn encode(image: &Rgba, kind: TextureKind, alpha_cutoff: f32) -> Result<Vec<
 /// a sprite sheet, because a single large image forces the whole sheet up to
 /// the next size.
 pub fn convert(from: &Path, to: &Path) -> Result<()> {
-    let bytes =
-        std::fs::read(from).with_context(|| format!("unable to read {}", from.display()))?;
+    let bytes = read_file(from)?;
     let decoded =
         image::decode(&bytes).with_context(|| format!("unable to decode {}", from.display()))?;
     let file =
         encode(&decoded, TextureKind::Color, 0.0).with_context(|| from.display().to_string())?;
-    std::fs::write(to, &file).with_context(|| format!("unable to write {}", to.display()))?;
+    write_file(to, &file)?;
     Ok(())
 }
 

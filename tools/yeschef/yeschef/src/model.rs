@@ -10,6 +10,7 @@
 //!    LOD0 only.
 //! 4. Pack the normal and tangent into 10:10:10:2 integers.
 
+use crate::bake::write_file;
 use crate::import::{self, AlphaMode, Mesh, Model, Vertex};
 use crate::texture::{self, TextureKind};
 use anyhow::{Context, Result, bail};
@@ -366,7 +367,7 @@ pub fn convert(from: &Path, to: &Path) -> Result<()> {
         bail!("no meshes imported from {}", from.display());
     }
     let bytes = bake(&model)?;
-    std::fs::write(to, &bytes).with_context(|| format!("unable to write {}", to.display()))?;
+    write_file(to, &bytes)?;
     Ok(())
 }
 
