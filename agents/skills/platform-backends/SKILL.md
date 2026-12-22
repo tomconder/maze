@@ -56,7 +56,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`.
   * `render/visibility/` - `DepthPrepass`, `OcclusionCuller`.
 * `gpu/debug/` - GL diagnostics/profiler, debug-build only.
-* `platform/{windows,osx,linux}/core/*file.*` - the only OS-specific file I/O
+* `platform/{windows,linux}/core/*file.*` - the only OS-specific file I/O
   shims; everything else is GLFW-portable.
 
 ## Contracts & Invariants
@@ -293,8 +293,8 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
 
 * Don't call GLFW or raw GL functions from `game/src` or engine-core code;
   add/extend a wrapper here instead.
-* Don't add OS-specific code outside `windows/`, `osx/`, `linux/` — those
-  three directories exist so the rest of the tree stays portable.
+* Don't add OS-specific code outside `windows/` and `linux/` — those
+  two directories exist so the rest of the tree stays portable.
 
 ## Related Context
 

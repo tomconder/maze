@@ -18,14 +18,6 @@ Use magick to create a ico file
 "c:\Program Files\ImageMagick-7.1.0-Q16-HDRI\magick.exe" icon-16.png icon-32.png icon-128.png icon-256.png maze.ico
 ```
 
-## Creating Icon for Mac
-
-Use `iconutils` that is provided by Apple.
-
-```text
-iconutil --convert icns --out maze.icns maze.iconset
-```
-
 ## Optimize Icon
 
 Use oxipng to optimize png files by stripping metadata and reducing color depth.

@@ -57,20 +57,6 @@ if (WIN32)
 
     add_executable(game WIN32 ${SOURCE_FILES} ${HEADER_FILES} maze.rc)
     target_include_directories(game PRIVATE bundle/icons)
-elseif (APPLE)
-    set(MACOSX_BUNDLE_ICON_FILE maze.icns)
-    set(MACOSX_BUNDLE_BUNDLE_NAME ${CMAKE_PROJECT_NAME})
-    set(MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
-    set(MACOSX_BUNDLE_LONG_VERSION_STRING ${PROJECT_VERSION})
-    set(MACOSX_BUNDLE_COPYRIGHT ${COPYRIGHT})
-    set(MACOSX_BUNDLE_GUI_IDENTIFIER co.itstom.Maze)
-    set(MACOSX_DEPLOYMENT_TARGET "10.9")
-
-    set(app_icon_macos "bundle/icons/maze.icns")
-    set_source_files_properties(${app_icon_macos}
-            PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
-    add_executable(game MACOSX_BUNDLE ${SOURCE_FILES} ${HEADER_FILES}
-            ${app_icon_macos})
 else ()
     add_executable(game ${SOURCE_FILES} ${HEADER_FILES})
 endif ()
@@ -106,12 +92,7 @@ foreach (LICENSE IN LISTS THIRD_PARTY_LICENSES)
     endif ()
 endforeach ()
 
-if (APPLE)
-    set(NOTICES_FILE
-            "$<TARGET_BUNDLE_CONTENT_DIR:game>/Resources/THIRD-PARTY-NOTICES.txt")
-else ()
-    set(NOTICES_FILE "$<TARGET_FILE_DIR:game>/THIRD-PARTY-NOTICES.txt")
-endif ()
+set(NOTICES_FILE "$<TARGET_FILE_DIR:game>/THIRD-PARTY-NOTICES.txt")
 
 include(${CMAKE_SOURCE_DIR}/cmake/ConvertAssets.cmake)
 
@@ -144,11 +125,7 @@ if (CMAKE_SKIP_INSTALL_RULES)
     return()
 endif ()
 
-if (APPLE)
-    set(ASSET_DEPLOY_DIR $<TARGET_BUNDLE_CONTENT_DIR:game>/Resources)
-else ()
-    set(ASSET_DEPLOY_DIR $<TARGET_FILE_DIR:game>/assets)
-endif ()
+set(ASSET_DEPLOY_DIR $<TARGET_FILE_DIR:game>/assets)
 
 # Always-run target (file(COPY) skips up-to-date files) so shader edits deploy
 # even when the game target does not relink.
@@ -165,26 +142,13 @@ add_custom_target(
 add_dependencies(copy_assets convert_assets)
 add_dependencies(game copy_assets)
 
-if (APPLE)
-    install(TARGETS game BUNDLE DESTINATION .)
-
-    set(APPS "$<TARGET_BUNDLE_DIR:game>")
-
-    install(
-            CODE "
-        set(BU_CHMOD_BUNDLE_ITEMS ON)
-        include(BundleUtilities)
-        fixup_bundle(\"${APPS}\" \"${LIBS}\" \"${DIRS}\"\)"
-            COMPONENT Runtime)
-else ()
-    install(TARGETS game RUNTIME DESTINATION .)
-    install(FILES $<TARGET_RUNTIME_DLLS:game> ${NOTICES_FILE} DESTINATION .)
-    # Same script as the copy above, so the exclusions live in one place.
-    # install(DIRECTORY) cannot drop the folders the exclusions leave empty.
-    install(CODE "
-        set(SRC_DIR [=[${CMAKE_SOURCE_DIR}/assets]=])
-        set(DST_DIR \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/assets\")
-        set(SRC_BAKED [=[${DEPLOY_BAKED_DIR}]=])
-        set(EXCLUDE_REGEX [=[${DEPLOY_EXCLUDE_REGEX}]=])
-        include([=[${CMAKE_SOURCE_DIR}/cmake/CopyAssets.cmake]=])")
-endif ()
+install(TARGETS game RUNTIME DESTINATION .)
+install(FILES $<TARGET_RUNTIME_DLLS:game> ${NOTICES_FILE} DESTINATION .)
+# Same script as the copy above, so the exclusions live in one place.
+# install(DIRECTORY) cannot drop the folders the exclusions leave empty.
+install(CODE "
+    set(SRC_DIR [=[${CMAKE_SOURCE_DIR}/assets]=])
+    set(DST_DIR \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/assets\")
+    set(SRC_BAKED [=[${DEPLOY_BAKED_DIR}]=])
+    set(EXCLUDE_REGEX [=[${DEPLOY_EXCLUDE_REGEX}]=])
+    include([=[${CMAKE_SOURCE_DIR}/cmake/CopyAssets.cmake]=])")

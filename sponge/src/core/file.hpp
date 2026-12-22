@@ -12,9 +12,7 @@ public:
 
 }  // namespace sponge::core
 
-#if __APPLE__
-#include "platform/osx/core/osxfile.hpp"
-#elif _WIN32 || WIN32
+#if _WIN32 || WIN32
 #include "platform/windows/core/winfile.hpp"
 #elif __linux__
 #include "platform/linux/core/linuxfile.hpp"

@@ -55,7 +55,7 @@ if (ENABLE_PROFILING)
 endif (ENABLE_PROFILING)
 
 option(ENABLE_SANITIZERS
-        "Builds with AddressSanitizer, LeakSanitizer and UBSan (Linux and macOS)" OFF)
+        "Builds with AddressSanitizer, LeakSanitizer and UBSan (Linux)" OFF)
 
 option(ENABLE_IMGUI "Enables compilation with the imgui user interface library"
         OFF)
