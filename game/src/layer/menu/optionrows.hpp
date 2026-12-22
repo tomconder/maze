@@ -103,6 +103,13 @@ inline constexpr std::array<std::string_view, 3> displayModeLabels = {
 inline constexpr size_t shadowQualityCount = 3;
 inline constexpr size_t aaModeCount        = 3;
 
+struct AspectRatioFilter {
+    std::string_view label;
+    uint32_t         numerator;
+    uint32_t         denominator;
+    bool             approximate = false;
+};
+
 // What the monitors give the rows. A window supplies the real lists; a layout
 // dump without a window supplies stand-ins.
 struct OptionRowData {

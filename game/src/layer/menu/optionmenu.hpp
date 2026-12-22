@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/window.hpp"
 #include "layer/menu/optionrows.hpp"
 #include "layer/menu/scrollmenu.hpp"
 #include "ui/checkbox.hpp"
@@ -7,11 +8,14 @@
 #include "ui/selectlist.hpp"
 #include "ui/slider.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace game::layer::menu {
 
@@ -24,28 +28,35 @@ public:
 private:
     // Every row applies as soon as it changes. A display mode change opens
     // the confirm layer and is undone unless it is accepted.
-    bool pendingVsync                = false;
-    bool pendingFrameRateCap         = false;
-    bool pendingAmbientOcclusion     = true;
-    bool pendingBloom                = true;
-    bool pendingSubsurfaceScattering = false;
+    std::vector<sponge::core::Resolution> availableResolutions;
+    std::vector<sponge::core::Resolution> filteredResolutions;
+    std::vector<AspectRatioFilter>        validAspectRatioFilters;
+    std::vector<std::string_view>         aspectLabels;
+    std::vector<std::string>              resolutionLabels;
+    std::optional<size_t>                 currentAspectRatioIndex;
+    std::optional<size_t>                 currentResolutionIndex;
+
+    // The display mode a change replaced, until the player accepts it.
+    std::optional<sponge::core::DisplayMode> previousDisplayMode;
 
     std::unique_ptr<ui::SelectList> aspectRatioList;
     std::unique_ptr<ui::SelectList> resolutionList;
     std::unique_ptr<ui::SelectList> displayModeList;
     std::unique_ptr<ui::SelectList> shadowQualityList;
     std::unique_ptr<ui::SelectList> antiAliasingList;
-    std::unique_ptr<ui::Checkbox>   verticalSyncCheckbox;
-    std::unique_ptr<ui::Checkbox>   frameRateCapCheckbox;
     std::unique_ptr<ui::Slider>     frameRateSlider;
-    std::unique_ptr<ui::Checkbox>   ambientOcclusionCheckbox;
-    std::unique_ptr<ui::Checkbox>   bloomCheckbox;
-    std::unique_ptr<ui::Checkbox>   subsurfaceScatteringCheckbox;
+    // By row; null for the rows that are not checkboxes.
+    std::array<std::unique_ptr<ui::Checkbox>, optionRowCount> checkboxes;
 
     // Widget backing a row, or nullptr when the row is not of that kind.
     ui::SelectList* listFor(OptionMenuItem item) const;
     ui::Checkbox*   checkboxFor(OptionMenuItem item) const;
-    bool*           pendingFor(OptionMenuItem item);
+    bool            isChecked(OptionMenuItem item) const;
+
+    // The applied index the dot strip lights for the cycling rows.
+    std::optional<size_t> appliedIndexFor(OptionMenuItem item) const;
+
+    size_t findAspectRatioIndex(uint32_t width, uint32_t height) const;
 
     void cycleList(OptionMenuItem item, int delta);
 
