@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../static/icon/maze.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.484c7ddc.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -93,7 +93,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#capture-flags-debug-builds" class="md-skip">
+        <a href="#capture-flags-builds-with-enable_capture" class="md-skip">
           Skip to content
         </a>
       
@@ -111,7 +111,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Maze" class="md-header__button md-logo" aria-label="Maze" data-md-component="logo">
       
-  <img src="../static/icon/maze.png" alt="logo">
+  <img src="../static/icon/maze.svg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -248,7 +248,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Maze" class="md-nav__button md-logo" aria-label="Maze" data-md-component="logo">
       
-  <img src="../static/icon/maze.png" alt="logo">
+  <img src="../static/icon/maze.svg" alt="logo">
 
     </a>
     Maze
@@ -445,9 +445,9 @@
   
 
 
-<h1 id="capture-flags-debug-builds">Capture flags (debug builds)<a class="headerlink" href="#capture-flags-debug-builds" title="Permanent link">&para;</a></h1>
+<h1 id="capture-flags-builds-with-enable_capture">Capture flags (builds with <code>ENABLE_CAPTURE</code>)<a class="headerlink" href="#capture-flags-builds-with-enable_capture" title="Permanent link">&para;</a></h1>
 <blockquote>
-<p>These arguments exist only in debug builds. A release build ignores them and starts normally.</p>
+<p>These arguments exist only when CMake sets <code>ENABLE_CAPTURE</code>, which the debug presets do. A release build needs <code>-DENABLE_CAPTURE=ON</code> or the <code>windows-release-capture</code> preset. Without it the flags are ignored and the game starts normally.</p>
 </blockquote>
 <p>A capture run skips the splash and intro screens and loads the maze. (<code>--capture-menu</code> shows one menu screen instead, and <code>--capture-menu</code> with <code>--dump-yoga</code> opens no window.) It uses a 1600x900 window by default, with vsync off, so
 runs compare. The camera turns once over the run, unless <code>--capture-walk</code> moves it. The run writes its results to the working directory and then exits.</p>
@@ -556,11 +556,12 @@ runs compare. The camera turns once over the run, unless <code>--capture-walk</c
 <p>Notes:</p>
 <ul>
 <li>The back buffer cannot show NaN: it reads as black. Use the float stages. PNG files hold 8 bits, so radiance above 1 and NaN
-  do not show in them; the <code>.pfm</code> files keep them. Debug builds link libspng for the PNG files.</li>
+  do not show in them; the <code>.pfm</code> files keep them. Builds with <code>ENABLE_CAPTURE</code> link libspng for the PNG files.</li>
 <li>A stage read stalls the GPU. Without <code>--dump-nan-stats</code>, only the last frame is read, so the frame times stay valid.
   With <code>--dump-nan-stats</code>, every frame stalls, and no timing file is written.</li>
-<li>Debug builds run slower than release builds, and the CPU cost is higher. Use a capture run to compare passes with each
-  other, not to measure the speed of a release build. A 600-frame <code>--dump-nan-stats</code> run takes minutes.</li>
+<li>Debug builds run slower than release builds, and the CPU cost is higher. Use a debug capture run to compare passes with
+  each other. To measure the speed of a release build, build it with <code>ENABLE_CAPTURE</code>. <code>--capture-scene=lodtest</code> needs a
+  debug build, because a release build does not bake that scene. A 600-frame <code>--dump-nan-stats</code> run takes minutes.</li>
 </ul>
 
 
@@ -686,10 +687,10 @@ runs compare. The camera turns once over the run, unless <code>--capture-walk</c
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.annotation", "content.code.copy", "content.tabs.link", "navigation.expand", "navigation.footer", "navigation.indexes", "navigation.path", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.annotation", "content.code.copy", "content.tabs.link", "navigation.expand", "navigation.footer", "navigation.indexes", "navigation.path", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

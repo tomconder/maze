@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="static/icon/maze.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="assets/stylesheets/main.484c7ddc.min.css">
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="stylesheets/extra.css">
     
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -111,7 +111,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="." title="Maze" class="md-header__button md-logo" aria-label="Maze" data-md-component="logo">
       
-  <img src="static/icon/maze.png" alt="logo">
+  <img src="static/icon/maze.svg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -248,7 +248,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="." title="Maze" class="md-nav__button md-logo" aria-label="Maze" data-md-component="logo">
       
-  <img src="static/icon/maze.png" alt="logo">
+  <img src="static/icon/maze.svg" alt="logo">
 
     </a>
     Maze
@@ -620,7 +620,7 @@
 <li>Physically based rendering with glTF 2.0 materials, clear coat and diffuse transmission</li>
 <li>Point and directional lights with clustered light culling</li>
 <li>Exponential variance shadow maps</li>
-<li>Bloom, SSAO, screen-space and planar reflections, reflection probe, refraction</li>
+<li>Bloom, SSAO, screen-space and planar reflections, reflection probe</li>
 <li>AgX, ACES, Filmic or Reinhard tone mapping</li>
 <li>FXAA or temporal anti-aliasing</li>
 <li>Frustum and occlusion culling</li>
@@ -678,53 +678,45 @@ CMake.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>ci-linux-debug</code></td>
+<td><code>linux-debug</code></td>
 <td>Linux debug build</td>
 </tr>
 <tr>
-<td><code>ci-linux-release</code></td>
+<td><code>linux-release</code></td>
 <td>Linux release build</td>
 </tr>
 <tr>
-<td><code>ci-osx-debug</code></td>
-<td>MacOS debug build</td>
+<td><code>linux-sanitize</code></td>
+<td>Linux debug build with sanitizers</td>
 </tr>
 <tr>
-<td><code>ci-osx-release</code></td>
-<td>MacOS release build</td>
+<td><code>windows-debug</code></td>
+<td>Windows debug build</td>
 </tr>
 <tr>
-<td><code>ci-windows-debug</code></td>
-<td>Windows debug build (uses sccache)</td>
+<td><code>windows-release</code></td>
+<td>Windows release build</td>
 </tr>
 <tr>
-<td><code>ci-windows-release</code></td>
-<td>Windows release build (uses sccache)</td>
-</tr>
-<tr>
-<td><code>windows-clang-debug</code></td>
-<td>Windows clang debug build</td>
-</tr>
-<tr>
-<td><code>windows-clang-release</code></td>
-<td>Windows clang release build</td>
+<td><code>windows-release-capture</code></td>
+<td>Windows release build with the capture flags</td>
 </tr>
 </tbody>
 </table>
+<p>Set <code>CMAKE_C_COMPILER_LAUNCHER=sccache</code> and <code>CMAKE_CXX_COMPILER_LAUNCHER=sccache</code> in the environment to cache compiles.</p>
 <p>To use the preset on Windows:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cmake.exe -B build --preset windows-clang-release
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cmake.exe -B build --preset windows-release
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>cmake.exe --build build --target game
 </code></pre></div>
 <h2 id="running">Running<a class="headerlink" href="#running" title="Permanent link">&para;</a></h2>
 <p>On Windows, you can find the maze executable will be found in the build directory.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>build\maze\maze.exe
 </code></pre></div>
-<p>Or, for MacOS, the app bundle will be found in the build directory.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>build/maze/maze.app
-</code></pre></div>
+<p>macOS is not supported. See the macOS note in
+<a href="https://github.com/tomconder/maze/blob/main/docs/vulkan-migration.md">vulkan-migration.md</a>.</p>
 <p>Run <code>maze</code> from its own directory. It loads its assets from a path that is relative to the working directory. From any
 other directory no assets load and the window stays grey.</p>
-<p>Debug builds also take capture flags that render a fixed run, or one menu screen at any window size, and write the
+<p>Builds with <code>ENABLE_CAPTURE</code> (the debug presets) also take capture flags that render a fixed run, or one menu screen at any window size, and write the
 results to files. See <a href="capture/">Capture flags</a>.</p>
 
 
@@ -850,10 +842,10 @@ results to files. See <a href="capture/">Capture flags</a>.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["content.code.annotation", "content.code.copy", "content.tabs.link", "navigation.expand", "navigation.footer", "navigation.indexes", "navigation.path", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["content.code.annotation", "content.code.copy", "content.tabs.link", "navigation.expand", "navigation.footer", "navigation.indexes", "navigation.path", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="assets/javascripts/bundle.79ae519e.min.js"></script>
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
