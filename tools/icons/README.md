@@ -1,37 +1,43 @@
 # maze icon
 
-Icon by [Lorc](https://lorcblog.blogspot.com/) under [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+Icon by [Lorc](https://lorcblog.blogspot.com/) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 See <https://game-icons.net/1x1/lorc/maze.html>
 
-## Creating Icon for Windows
+`maze.svg` is the source. The other icon files are generated from it.
 
-Use cups to install `ImageMagick`
+| File                             | Used by                       |
+|----------------------------------|-------------------------------|
+| `tools/icons/maze.png`           | master copy of the docs logo  |
+| `docs/docs/static/icon/maze.png` | docs logo                     |
+| `docs/docs/static/icon/maze.ico` | docs favicon                  |
+| `game/bundle/icons/maze.ico`     | Windows executable and window |
 
-```text
-choco install imagemagick
-```
+## Install the tools
 
-Run these from `tools/icons` to regenerate the png files from `maze.svg`
-
-```text
-magick -background none maze.svg -resize 16x16 icon-16.png
-magick -background none maze.svg -resize 32x32 icon-32.png
-magick -background none maze.svg -resize 128x128 icon-128.png
-magick -background none maze.svg -resize 256x256 icon-256.png
-magick -background none maze.svg -resize 512x512 maze.png
-```
-
-Use magick to create a ico file
+The tools install with cargo, which comes with [Rust](https://rustup.rs/).
 
 ```text
-"c:\Program Files\ImageMagick-7.1.0-Q16-HDRI\magick.exe" icon-16.png icon-32.png icon-128.png icon-256.png maze.ico
+cargo install resvg svico oxipng
 ```
 
-## Optimize Icon
+## Regenerate the icons
 
-Use oxipng to optimize png files by stripping metadata and reducing color depth.
+Run these from `tools/icons`.
 
-```text
-oxipng --zopfli -o max --strip safe --scale16 .\*.png
-```
+1. Render the png and optimize it
+
+   ```text
+   resvg --width 512 --height 512 maze.svg maze.png
+   oxipng --zopfli -o max --strip safe --scale16 maze.png
+   ```
+
+2. Create the ico, which holds the 16, 32, 128 and 256 pixel sizes
+
+   ```text
+   svico maze.svg -s 16,32,128,256
+   ```
+
+3. Copy `maze.png` to `docs/docs/static/icon`. Copy `maze.ico` to
+   `docs/docs/static/icon` and `game/bundle/icons`, then delete
+   `tools/icons/maze.ico`
