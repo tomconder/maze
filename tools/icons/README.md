@@ -12,6 +12,16 @@ Use cups to install `ImageMagick`
 choco install imagemagick
 ```
 
+Run these from `tools/icons` to regenerate the png files from `maze.svg`
+
+```text
+magick -background none maze.svg -resize 16x16 icon-16.png
+magick -background none maze.svg -resize 32x32 icon-32.png
+magick -background none maze.svg -resize 128x128 icon-128.png
+magick -background none maze.svg -resize 256x256 icon-256.png
+magick -background none maze.svg -resize 512x512 maze.png
+```
+
 Use magick to create a ico file
 
 ```text
