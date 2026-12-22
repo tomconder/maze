@@ -97,17 +97,6 @@
             }
         },
         {
-            "name": "host-mac",
-            "displayName": "Host OS - Mac",
-            "description": "Specifies Mac host condition for configure preset",
-            "hidden": true,
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Darwin"
-            }
-        },
-        {
             "name": "host-linux",
             "displayName": "Host OS - Linux",
             "description": "Specifies Linux host condition for configure preset",
@@ -166,28 +155,6 @@
             "displayName": "Windows x64 - Release with capture flags",
             "description": "Release build that takes the --capture-* flags, to measure performance",
             "inherits": ["base-windows", "ninja", "release", "capture", "clang", "vcpkg"]
-        },
-        {
-            "name": "base-osx",
-            "description": "Mac OSX arch",
-            "hidden": true,
-            "inherits": ["default", "host-mac"],
-            "architecture": {
-                "value": "x64",
-                "strategy": "external"
-            }
-        },
-        {
-            "name": "osx-debug",
-            "displayName": "Mac OS X - Debug",
-            "description": "Sets debug build type and mac arch",
-            "inherits": ["base-osx", "debug", "imgui", "capture", "ninja", "vcpkg"]
-        },
-        {
-            "name": "osx-release",
-            "displayName": "Mac OS X - Release",
-            "description": "Sets release build type and mac arch",
-            "inherits": ["base-osx", "ninja", "release", "vcpkg"]
         },
         {
             "name": "base-linux",

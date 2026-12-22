@@ -1,6 +1,6 @@
 ---
 name: build-and-run
-description: "Use to configure, build, run or pre-commit check the maze executable on Windows, macOS or Linux."
+description: "Use to configure, build, run or pre-commit check the maze executable on Windows or Linux."
 ---
 
 # Building
@@ -39,12 +39,6 @@ build\maze\maze.exe
 Run it from its own directory. `File::getResourceDir()` returns the relative
 path `assets` on Windows and Linux, so a different working directory loads no
 assets and the window stays grey.
-
-Or, for MacOS, the app bundle is in the build directory:
-
-```
-build/maze/maze.app
-```
 
 Debug capture flags and Linux leak checks: see `docs/capture-flags.md`. Run from the build directory.
 

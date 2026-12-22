@@ -87,8 +87,6 @@ Use a configuration preset to compile `maze`. Possible values are:
 | `linux-debug`             | Linux debug build                              |
 | `linux-release`           | Linux release build                            |
 | `linux-sanitize`          | Linux debug build with sanitizers              |
-| `osx-debug`               | MacOS debug build                              |
-| `osx-release`             | MacOS release build                            |
 | `windows-debug`           | Windows debug build                            |
 | `windows-release`         | Windows release build                          |
 | `windows-release-capture` | Windows release build with the capture flags   |
@@ -110,11 +108,8 @@ On Windows, you can find the maze executable will be found in the build director
 build\maze\maze.exe
 ```
 
-Or, for MacOS, the app bundle will be found in the build directory.
-
-```
-build/maze/maze.app
-```
+macOS is not supported. See the macOS note in
+[vulkan-migration.md](https://github.com/tomconder/maze/blob/main/docs/vulkan-migration.md).
 
 Run `maze` from its own directory. It loads its assets from a path that is relative to the working directory. From any
 other directory no assets load and the window stays grey.
