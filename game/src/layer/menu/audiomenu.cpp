@@ -90,38 +90,18 @@ void AudioMenu::renderRow(sponge::render::DrawList& list, const size_t row,
 
 void AudioMenu::onRowKeys(const size_t                        row,
                           const sponge::input::InputSnapshot& input) {
-    using sponge::input::GameAction;
-    const auto item = static_cast<AudioMenuItem>(row);
-
-    auto& slider = *sliders[row];
-
-    bool changed = false;
-    if (input.isActive(GameAction::MenuLeft)) {
-        changed = slider.step(-volumeStep);
-    }
-    if (input.isActive(GameAction::MenuRight)) {
-        changed = slider.step(volumeStep) || changed;
-    }
-    if (changed) {
-        applyVolume(item, true);
+    if (sliders[row]->stepFromKeys(input, volumeStep)) {
+        applyVolume(static_cast<AudioMenuItem>(row), true);
     }
 }
 
 bool AudioMenu::onRowPressed(const size_t row, const glm::vec2& mouse) {
-    const auto item   = static_cast<AudioMenuItem>(row);
-    auto&      slider = *sliders[row];
-
-    if (slider.isInsideTrack(mouse.x)) {
-        slider.setValue(slider.valueAtX(mouse.x));
-        applyVolume(item, false);
-        return true;
+    const auto item  = static_cast<AudioMenuItem>(row);
+    const auto press = sliders[row]->press(mouse.x, volumeStep);
+    if (press != ui::SliderPress::None) {
+        applyVolume(item, press == ui::SliderPress::Stepped);
     }
-    if (const auto arrow = slider.arrowAt(mouse.x); arrow != 0) {
-        if (slider.step(static_cast<float>(arrow) * volumeStep)) {
-            applyVolume(item, true);
-        }
-    }
-    return false;
+    return press == ui::SliderPress::Dragged;
 }
 
 void AudioMenu::onRowDrag(const size_t row, const glm::vec2& mouse) {

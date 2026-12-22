@@ -3,6 +3,7 @@
 #include <fmt/format.h>
 #include <yoga/Yoga.h>
 
+#include "input/gameaction.hpp"
 #include "ui/rowlayout.hpp"
 
 #include <algorithm>
@@ -50,6 +51,31 @@ bool Slider::step(const float delta) {
     const bool  changed  = newValue != value;
     value                = newValue;
     return changed;
+}
+
+bool Slider::stepFromKeys(const sponge::input::InputSnapshot& input,
+                          const float                         stepSize) {
+    using sponge::input::GameAction;
+    bool changed = false;
+    if (input.isActive(GameAction::MenuLeft)) {
+        changed = step(-stepSize);
+    }
+    if (input.isActive(GameAction::MenuRight)) {
+        changed = step(stepSize) || changed;
+    }
+    return changed;
+}
+
+SliderPress Slider::press(const float mouseX, const float stepSize) {
+    if (isInsideTrack(mouseX)) {
+        setValue(valueAtX(mouseX));
+        return SliderPress::Dragged;
+    }
+    const auto arrow = arrowAt(mouseX);
+    if (arrow != 0 && step(static_cast<float>(arrow) * stepSize)) {
+        return SliderPress::Stepped;
+    }
+    return SliderPress::None;
 }
 
 void Slider::setValueText(std::string text) {

@@ -32,12 +32,7 @@
 #include "ui/selectlist.hpp"
 
 namespace {
-struct AspectRatioFilter {
-    std::string_view label;
-    uint32_t         numerator;
-    uint32_t         denominator;
-    bool             approximate = false;
-};
+using game::layer::menu::AspectRatioFilter;
 
 constexpr auto aspectRatioFilters = std::to_array<AspectRatioFilter>({
     { .label = "4:3", .numerator = 4, .denominator = 3 },
@@ -67,20 +62,24 @@ constexpr float frameRateSpan = static_cast<float>(
 // One key press or arrow click moves the frame rate slider 5 frames a second.
 constexpr float frameRateSliderStep = 5.F / frameRateSpan;
 
+constexpr const char* frameRateCapKey = "video.frameRateCap";
+constexpr const char* maxFrameRateKey = "video.maxFrameRate";
+
+std::string resolutionLabel(const sponge::core::Resolution& res) {
+    return fmt::format("{} × {}", res.width, res.height);
+}
+
+void saveSetting(const char* key, const uint32_t value) {
+    sponge::core::Settings::set(key, value);
+    sponge::core::Settings::save();
+}
+
 float frameRateToSlider(const uint32_t fps) {
     const auto clamped = std::clamp(fps, game::layer::menu::minFrameRate,
                                     game::layer::menu::maxFrameRate);
     return static_cast<float>(clamped - game::layer::menu::minFrameRate) /
            frameRateSpan;
 }
-
-std::vector<sponge::core::Resolution> availableResolutions;
-std::vector<sponge::core::Resolution> filteredResolutions;
-std::vector<AspectRatioFilter>        validAspectRatioFilters;
-std::vector<std::string_view>         aspectLabels;
-std::vector<std::string>              resolutionLabels;
-std::optional<size_t>                 currentAspectRatioIndex;
-std::optional<size_t>                 currentResolutionIndex;
 
 bool matchesAspectRatio(const AspectRatioFilter& filter, const uint32_t width,
                         const uint32_t height) {
@@ -98,7 +97,62 @@ bool matchesAspectRatio(const AspectRatioFilter& filter, const uint32_t width,
     return exact;
 }
 
-size_t findAspectRatioIndex(const uint32_t width, const uint32_t height) {
+static_assert(game::layer::menu::displayModeLabels.size() ==
+              static_cast<size_t>(sponge::core::DisplayMode::Count));
+
+using game::layer::menu::OptionMenuItem;
+using game::layer::menu::optionRows;
+
+constexpr size_t rowCount = game::layer::menu::optionRowCount;
+
+// A heading is a label only: it is never selected, hovered or clicked.
+constexpr bool isHeading(const OptionMenuItem item) {
+    return game::layer::menu::optionRows[static_cast<size_t>(item)].kind ==
+           game::layer::menu::OptionRowKind::Heading;
+}
+
+// The list rows show the enum values in order.
+static_assert(game::layer::menu::aaModeCount ==
+              static_cast<size_t>(game::thread::AntiAliasing::Count));
+static_assert(game::layer::menu::shadowQualityCount ==
+              static_cast<size_t>(game::layer::ShadowQuality::Count));
+
+game::layer::menu::ScrollMenuStyle optionStyle() {
+    return {
+        .name     = "options",
+        .tab      = game::ui::OptionTab::Display,
+        .rowCount = rowCount,
+        .keyHints = game::layer::menu::adjustKeyHints,
+        .firstRow = static_cast<size_t>(OptionMenuItem::DisplayMode),
+    };
+}
+}  // namespace
+
+namespace game::layer::menu {
+
+OptionMenu::OptionMenu() : ScrollMenu(optionStyle()) {}
+
+std::optional<size_t>
+    OptionMenu::appliedIndexFor(const OptionMenuItem item) const {
+    switch (item) {
+        case OptionMenuItem::AspectRatio:
+            return currentAspectRatioIndex;
+        case OptionMenuItem::Resolution:
+            return currentResolutionIndex;
+        case OptionMenuItem::DisplayMode:
+            return static_cast<size_t>(game::Maze::get().getDisplayMode());
+        case OptionMenuItem::AntiAliasing:
+            return static_cast<size_t>(game::Maze::get().getAntiAliasing());
+        case OptionMenuItem::ShadowQuality:
+            return static_cast<size_t>(
+                game::Maze::get().getMazeLayer()->getShadowQuality());
+        default:
+            return std::nullopt;
+    }
+}
+
+size_t OptionMenu::findAspectRatioIndex(const uint32_t width,
+                                        const uint32_t height) const {
     const auto g  = std::gcd(width, height);
     const auto rw = width / g;
     const auto rh = height / g;
@@ -120,63 +174,6 @@ size_t findAspectRatioIndex(const uint32_t width, const uint32_t height) {
                0;
 }
 
-static_assert(game::layer::menu::displayModeLabels.size() ==
-              static_cast<size_t>(sponge::core::DisplayMode::Count));
-
-// The display mode a change replaced, until the player accepts it.
-std::optional<sponge::core::DisplayMode> previousDisplayMode;
-
-using game::layer::menu::OptionMenuItem;
-using game::layer::menu::optionRows;
-
-constexpr size_t rowCount = game::layer::menu::optionRowCount;
-
-// A heading is a label only: it is never selected, hovered or clicked.
-constexpr bool isHeading(const OptionMenuItem item) {
-    return game::layer::menu::optionRows[static_cast<size_t>(item)].kind ==
-           game::layer::menu::OptionRowKind::Heading;
-}
-
-// The list rows show the enum values in order.
-static_assert(game::layer::menu::aaModeCount ==
-              static_cast<size_t>(game::thread::AntiAliasing::Count));
-static_assert(game::layer::menu::shadowQualityCount ==
-              static_cast<size_t>(game::layer::ShadowQuality::Count));
-
-// The applied index the dot strip lights for the cycling rows.
-std::optional<size_t> appliedIndexFor(const OptionMenuItem item) {
-    switch (item) {
-        case OptionMenuItem::AspectRatio:
-            return currentAspectRatioIndex;
-        case OptionMenuItem::Resolution:
-            return currentResolutionIndex;
-        case OptionMenuItem::DisplayMode:
-            return static_cast<size_t>(game::Maze::get().getDisplayMode());
-        case OptionMenuItem::AntiAliasing:
-            return static_cast<size_t>(game::Maze::get().getAntiAliasing());
-        case OptionMenuItem::ShadowQuality:
-            return static_cast<size_t>(
-                game::Maze::get().getMazeLayer()->getShadowQuality());
-        default:
-            return std::nullopt;
-    }
-}
-
-game::layer::menu::ScrollMenuStyle optionStyle() {
-    return {
-        .name     = "options",
-        .tab      = game::ui::OptionTab::Display,
-        .rowCount = rowCount,
-        .keyHints = game::layer::menu::adjustKeyHints,
-        .firstRow = static_cast<size_t>(OptionMenuItem::DisplayMode),
-    };
-}
-}  // namespace
-
-namespace game::layer::menu {
-
-OptionMenu::OptionMenu() : ScrollMenu(optionStyle()) {}
-
 void OptionMenu::onAttach() {
     ScrollMenu::onAttach();
 
@@ -197,8 +194,7 @@ void OptionMenu::onAttach() {
     }
     resolutionLabels.clear();
     for (const auto& res : availableResolutions) {
-        resolutionLabels.push_back(
-            fmt::format("{} × {}", res.width, res.height));
+        resolutionLabels.push_back(resolutionLabel(res));
     }
 
     const ui::SelectListCreateInfo selectCreateInfo{
@@ -217,11 +213,11 @@ void OptionMenu::onAttach() {
     shadowQualityList = std::make_unique<ui::SelectList>(selectCreateInfo);
     antiAliasingList  = std::make_unique<ui::SelectList>(selectCreateInfo);
 
-    verticalSyncCheckbox         = std::make_unique<ui::Checkbox>();
-    frameRateCapCheckbox         = std::make_unique<ui::Checkbox>();
-    ambientOcclusionCheckbox     = std::make_unique<ui::Checkbox>();
-    bloomCheckbox                = std::make_unique<ui::Checkbox>();
-    subsurfaceScatteringCheckbox = std::make_unique<ui::Checkbox>();
+    for (size_t row = 0; row < optionRows.size(); row++) {
+        if (optionRows[row].kind == OptionRowKind::Checkbox) {
+            checkboxes[row] = std::make_unique<ui::Checkbox>();
+        }
+    }
 
     aspectRatioList->setItems({ aspectLabels.begin(), aspectLabels.end() });
 
@@ -273,8 +269,8 @@ bool OptionMenu::takesInput() const {
 bool OptionMenu::isSelectable(const size_t row) const {
     const auto item = static_cast<OptionMenuItem>(row);
     // The slider is a label until the cap is on.
-    return !isHeading(item) &&
-           (item != OptionMenuItem::MaxFrameRate || pendingFrameRateCap);
+    return !isHeading(item) && (item != OptionMenuItem::MaxFrameRate ||
+                                isChecked(OptionMenuItem::FrameRateCap));
 }
 
 void OptionMenu::onOpened() {
@@ -307,7 +303,7 @@ void OptionMenu::renderRow(sponge::render::DrawList& list, const size_t row,
         selectList->onUpdate(list, y, label);
     } else {
         renderRowLabel(list, row, y, label, textColor);
-        checkboxFor(item)->onUpdate(list, y, *pendingFor(item));
+        checkboxFor(item)->onUpdate(list, y);
     }
 }
 
@@ -316,14 +312,7 @@ void OptionMenu::onRowKeys(const size_t                        row,
     using sponge::input::GameAction;
     const auto item = static_cast<OptionMenuItem>(row);
     if (item == OptionMenuItem::MaxFrameRate) {
-        bool changed = false;
-        if (input.isActive(GameAction::MenuLeft)) {
-            changed = frameRateSlider->step(-frameRateSliderStep);
-        }
-        if (input.isActive(GameAction::MenuRight)) {
-            changed = frameRateSlider->step(frameRateSliderStep) || changed;
-        }
-        if (changed) {
+        if (frameRateSlider->stepFromKeys(input, frameRateSliderStep)) {
             applyFrameRate(true);
         }
         return;
@@ -345,18 +334,11 @@ bool OptionMenu::onRowPressed(const size_t row, const glm::vec2& mouse) {
     const auto y    = std::get<1>(rowRect(row));
     const auto item = static_cast<OptionMenuItem>(row);
     if (item == OptionMenuItem::MaxFrameRate) {
-        auto& slider = *frameRateSlider;
-        if (slider.isInsideTrack(mouse.x)) {
-            slider.setValue(slider.valueAtX(mouse.x));
-            applyFrameRate(false);
-            return true;
+        const auto press = frameRateSlider->press(mouse.x, frameRateSliderStep);
+        if (press != ui::SliderPress::None) {
+            applyFrameRate(press == ui::SliderPress::Stepped);
         }
-        if (const auto arrow = slider.arrowAt(mouse.x); arrow != 0) {
-            if (slider.step(static_cast<float>(arrow) * frameRateSliderStep)) {
-                applyFrameRate(true);
-            }
-        }
-        return false;
+        return press == ui::SliderPress::Dragged;
     }
     if (auto* const list = listFor(item); list != nullptr) {
         if (list->isInsideLeft(mouse.x)) {
@@ -431,37 +413,11 @@ ui::SelectList* OptionMenu::listFor(const OptionMenuItem item) const {
 }
 
 ui::Checkbox* OptionMenu::checkboxFor(const OptionMenuItem item) const {
-    switch (item) {
-        case OptionMenuItem::VerticalSync:
-            return verticalSyncCheckbox.get();
-        case OptionMenuItem::FrameRateCap:
-            return frameRateCapCheckbox.get();
-        case OptionMenuItem::AmbientOcclusion:
-            return ambientOcclusionCheckbox.get();
-        case OptionMenuItem::Bloom:
-            return bloomCheckbox.get();
-        case OptionMenuItem::SubsurfaceScattering:
-            return subsurfaceScatteringCheckbox.get();
-        default:
-            return nullptr;
-    }
+    return checkboxes[static_cast<size_t>(item)].get();
 }
 
-bool* OptionMenu::pendingFor(const OptionMenuItem item) {
-    switch (item) {
-        case OptionMenuItem::VerticalSync:
-            return &pendingVsync;
-        case OptionMenuItem::FrameRateCap:
-            return &pendingFrameRateCap;
-        case OptionMenuItem::AmbientOcclusion:
-            return &pendingAmbientOcclusion;
-        case OptionMenuItem::Bloom:
-            return &pendingBloom;
-        case OptionMenuItem::SubsurfaceScattering:
-            return &pendingSubsurfaceScattering;
-        default:
-            return nullptr;
-    }
+bool OptionMenu::isChecked(const OptionMenuItem item) const {
+    return checkboxFor(item)->isChecked();
 }
 
 // delta < 0 steps back, otherwise forward. No-op on non-cycling rows.
@@ -496,17 +452,13 @@ void OptionMenu::cycleList(const OptionMenuItem item, const int delta) {
         case OptionMenuItem::ShadowQuality: {
             const auto quality = static_cast<ShadowQuality>(index);
             Maze::get().getMazeLayer()->setShadowQuality(quality);
-            sponge::core::Settings::set("video.shadowQuality",
-                                        static_cast<uint32_t>(quality));
-            sponge::core::Settings::save();
+            saveSetting("video.shadowQuality", static_cast<uint32_t>(quality));
             break;
         }
         case OptionMenuItem::AntiAliasing: {
             const auto aaMode = static_cast<thread::AntiAliasing>(index);
             Maze::get().setAntiAliasing(aaMode);
-            sponge::core::Settings::set("video.aa",
-                                        static_cast<uint32_t>(aaMode));
-            sponge::core::Settings::save();
+            saveSetting("video.aa", static_cast<uint32_t>(aaMode));
             break;
         }
         default:
@@ -516,37 +468,34 @@ void OptionMenu::cycleList(const OptionMenuItem item, const int delta) {
 }
 
 void OptionMenu::togglePending(const OptionMenuItem item) {
-    auto* const pending = pendingFor(item);
-    if (pending == nullptr) {
+    auto* const box = checkboxFor(item);
+    if (box == nullptr) {
         return;
     }
-    *pending = !*pending;
+    box->toggle();
+    const bool on = box->isChecked();
 
     // Vsync and the effects below apply on the spot and need no confirmation.
     switch (item) {
         case OptionMenuItem::VerticalSync:
-            Maze::get().requestVerticalSync(pendingVsync);
-            sponge::core::Settings::set("video.vsync", pendingVsync);
+            Maze::get().requestVerticalSync(on);
+            sponge::core::Settings::set("video.vsync", on);
             break;
         case OptionMenuItem::FrameRateCap:
-            Maze::get().setFrameRateCap(pendingFrameRateCap ? frameRate() : 0);
-            sponge::core::Settings::set("video.frameRateCap",
-                                        pendingFrameRateCap);
+            Maze::get().setFrameRateCap(on ? frameRate() : 0);
+            sponge::core::Settings::set(frameRateCapKey, on);
             break;
         case OptionMenuItem::AmbientOcclusion:
-            Maze::get().getMazeLayer()->setSsaoEnabled(pendingAmbientOcclusion);
-            sponge::core::Settings::set("video.ssaoEnabled",
-                                        pendingAmbientOcclusion);
+            Maze::get().getMazeLayer()->setSsaoEnabled(on);
+            sponge::core::Settings::set("video.ssaoEnabled", on);
             break;
         case OptionMenuItem::Bloom:
-            Maze::get().setBloomEnabled(pendingBloom);
-            sponge::core::Settings::set("video.bloomEnabled", pendingBloom);
+            Maze::get().setBloomEnabled(on);
+            sponge::core::Settings::set("video.bloomEnabled", on);
             break;
         case OptionMenuItem::SubsurfaceScattering:
-            Maze::get().getMazeLayer()->setTranslucencyEnabled(
-                pendingSubsurfaceScattering);
-            sponge::core::Settings::set("video.translucencyEnabled",
-                                        pendingSubsurfaceScattering);
+            Maze::get().getMazeLayer()->setTranslucencyEnabled(on);
+            sponge::core::Settings::set("video.translucencyEnabled", on);
             break;
         default:
             break;
@@ -564,10 +513,10 @@ uint32_t OptionMenu::frameRate() const {
 void OptionMenu::applyFrameRate(const bool save) {
     const auto fps = frameRate();
     frameRateSlider->setValueText(std::to_string(fps));
-    if (pendingFrameRateCap) {
+    if (isChecked(OptionMenuItem::FrameRateCap)) {
         Maze::get().setFrameRateCap(fps);
     }
-    sponge::core::Settings::set("video.maxFrameRate", fps);
+    sponge::core::Settings::set(maxFrameRateKey, fps);
     if (save) {
         sponge::core::Settings::save();
     }
@@ -595,7 +544,7 @@ void OptionMenu::filterResolutions() {
     std::vector<std::string> resItems;
     resItems.reserve(filteredResolutions.size());
     for (const auto& res : filteredResolutions) {
-        resItems.emplace_back(fmt::format("{} × {}", res.width, res.height));
+        resItems.emplace_back(resolutionLabel(res));
     }
     resolutionList->setItems(std::move(resItems));
 
@@ -631,10 +580,8 @@ void OptionMenu::resolveDisplayChange(const ui::ConfirmResult result) {
         return;
     }
     if (result == ui::ConfirmResult::Accepted) {
-        sponge::core::Settings::set(
-            "video.displayMode",
-            static_cast<uint32_t>(Maze::get().getDisplayMode()));
-        sponge::core::Settings::save();
+        saveSetting("video.displayMode",
+                    static_cast<uint32_t>(Maze::get().getDisplayMode()));
     } else if (previousDisplayMode) {
         Maze::get().setDisplayMode(*previousDisplayMode);
     }
@@ -646,20 +593,21 @@ void OptionMenu::resolveDisplayChange(const ui::ConfirmResult result) {
 void OptionMenu::syncPendingCheckboxState() {
     displayModeList->setSelectedIndex(
         static_cast<size_t>(Maze::get().getDisplayMode()));
-    pendingVsync = Maze::get().hasVerticalSync();
+    checkboxFor(OptionMenuItem::VerticalSync)
+        ->setChecked(Maze::get().hasVerticalSync());
     // Settings holds the cap and its value; the slider keeps its own value
     // while the cap is off.
-    pendingFrameRateCap =
-        sponge::core::Settings::getBool("video.frameRateCap", true);
-    frameRateSlider->setValue(
-        frameRateToSlider(sponge::core::Settings::getUInt32(
-            "video.maxFrameRate", defaultFrameRate)));
+    checkboxFor(OptionMenuItem::FrameRateCap)
+        ->setChecked(sponge::core::Settings::getBool(frameRateCapKey, true));
+    frameRateSlider->setValue(frameRateToSlider(
+        sponge::core::Settings::getUInt32(maxFrameRateKey, defaultFrameRate)));
     frameRateSlider->setValueText(std::to_string(frameRate()));
-    pendingAmbientOcclusion =
-        Maze::get().getMazeLayer()->settings().ssaoEnabled;
-    pendingBloom = Maze::get().isBloomEnabled();
-    pendingSubsurfaceScattering =
-        Maze::get().getMazeLayer()->isTranslucencyEnabled();
+    checkboxFor(OptionMenuItem::AmbientOcclusion)
+        ->setChecked(Maze::get().getMazeLayer()->settings().ssaoEnabled);
+    checkboxFor(OptionMenuItem::Bloom)
+        ->setChecked(Maze::get().isBloomEnabled());
+    checkboxFor(OptionMenuItem::SubsurfaceScattering)
+        ->setChecked(Maze::get().getMazeLayer()->isTranslucencyEnabled());
 
     antiAliasingList->setSelectedIndex(
         static_cast<size_t>(Maze::get().getAntiAliasing()));
@@ -674,7 +622,7 @@ void OptionMenu::updateChangeStatus() {
         static_cast<size_t>(sponge::core::DisplayMode::Borderless);
     aspectRatioList->setDisabled(borderless);
     resolutionList->setDisabled(borderless);
-    frameRateSlider->setDisabled(!pendingFrameRateCap);
+    frameRateSlider->setDisabled(!isChecked(OptionMenuItem::FrameRateCap));
 
     const auto window = Maze::get().getWindow();
     const auto curW   = window->getWidth();

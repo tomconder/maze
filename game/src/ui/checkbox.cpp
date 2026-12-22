@@ -26,8 +26,7 @@ void Checkbox::attach(const YGNodeRef row) {
     rowNode = row;
 }
 
-void Checkbox::onUpdate(sponge::render::DrawList& list, const float y,
-                        const bool checked) {
+void Checkbox::onUpdate(sponge::render::DrawList& list, const float y) {
     const auto box = partRect(rowNode, boxPart, y);
     list.quad(*quad, { box.x, box.y },
               { box.x + box.width, box.y + box.height },

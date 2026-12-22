@@ -18,13 +18,24 @@ public:
     // the row.
     void attach(YGNodeRef row);
 
+    bool isChecked() const {
+        return checked;
+    }
+    void setChecked(const bool value) {
+        checked = value;
+    }
+    void toggle() {
+        checked = !checked;
+    }
+
     // y is where the row starts; the rows scroll and the nodes do not.
-    void onUpdate(sponge::render::DrawList& list, float y, bool checked);
+    void onUpdate(sponge::render::DrawList& list, float y);
 
     bool isInside(float mouseX, float mouseY, float y) const;
 
 private:
     YGNodeRef rowNode = nullptr;
+    bool      checked = false;
 
     std::unique_ptr<sponge::render::Quad> quad;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "input/inputsnapshot.hpp"
 #include "render/draw/bitmapfont.hpp"
 #include "render/draw/drawlist.hpp"
 #include "render/draw/quad.hpp"
@@ -17,6 +18,14 @@
 
 namespace game::ui {
 
+// What a press on a row did. Dragged starts a drag, which the layer follows
+// with valueAtX/setValue; Stepped is a finished change.
+enum class SliderPress : uint8_t {
+    None,
+    Dragged,
+    Stepped,
+};
+
 struct SliderCreateInfo {
     std::shared_ptr<sponge::render::BitmapFont> font;
     uint32_t                                    fontSize;
@@ -26,9 +35,9 @@ struct SliderCreateInfo {
 
 // A 0..1 value on a horizontal track, drawn as "label < ==track== > 100%",
 // the arrows dimming at the ends. Renders and hit-tests only, same split as
-// Checkbox and SelectList — mouse drag state, keyboard/gamepad stepping and
-// settings persistence are the owning layer's job, driven through
-// isInsideTrack/valueAtX/setValue/step.
+// Checkbox and SelectList — mouse drag state and settings persistence are the
+// owning layer's job. It reads the keys and the press through
+// stepFromKeys/press, and a drag through valueAtX/setValue.
 //
 // The parts are Yoga nodes in the row the slider is attached to, which
 // layoutSlider() builds and sizes: the label takes the free width, then the
@@ -44,6 +53,13 @@ public:
     // Nudges the value by delta (positive or negative), clamped to [0, 1].
     // Returns true if the value actually changed, for keyboard/gamepad steps.
     bool step(float delta);
+
+    // MenuLeft and MenuRight step the value by step. Returns true if it moved.
+    bool stepFromKeys(const sponge::input::InputSnapshot& input, float step);
+
+    // A press at mouseX: on the track it jumps to that value, on an arrow it
+    // steps by step. The caller has already row-bound the click.
+    SliderPress press(float mouseX, float step);
 
     // Text drawn in place of the percentage. Empty goes back to the percentage.
     void setValueText(std::string text);
