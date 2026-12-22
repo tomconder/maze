@@ -32,12 +32,11 @@ Run these from `tools/icons`.
    oxipng --zopfli -o max --strip safe --scale16 maze.png
    ```
 
-2. Create the ico, which holds the 16, 32, 128 and 256 pixel sizes
+2. Copy `maze.png` to `docs/docs/static/icon`
+
+3. Create the ico, which holds the 16, 32, 128 and 256 pixel sizes, and copy
+   it to the game and the docs. From PowerShell:
 
    ```text
-   svico maze.svg -s 16,32,128,256
+   ./make_ico.ps1
    ```
-
-3. Copy `maze.png` to `docs/docs/static/icon`. Copy `maze.ico` to
-   `docs/docs/static/icon` and `game/bundle/icons`, then delete
-   `tools/icons/maze.ico`
