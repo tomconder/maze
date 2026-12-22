@@ -7,6 +7,7 @@
 //! HarfRust to fill the tables and fails if a glyph or a pair needs more than
 //! those hold.
 
+use crate::bake::{read_file, write_file};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShaperFont, Tag};
 use rayon::prelude::*;
@@ -575,7 +576,7 @@ pub fn convert(
             stale = Some(message);
         }
     }
-    std::fs::write(to, &file).with_context(|| format!("unable to write {}", to.display()))?;
+    write_file(to, &file)?;
     if let Some(message) = stale {
         backdate(to).with_context(|| format!("unable to date {}", to.display()))?;
         println!("warning: using the drawn atlas: {message}");
@@ -594,10 +595,6 @@ fn backdate(path: &Path) -> std::io::Result<()> {
         .set_modified(SystemTime::now() - TEN_YEARS)
 }
 
-fn read_file(path: &Path) -> Result<Vec<u8>> {
-    std::fs::read(path).with_context(|| format!("unable to read {}", path.display()))
-}
-
 /// Writes the KTX2 atlas of a baked font to its own file and prints the layout
 /// ID of the font.
 pub fn extract_atlas(font: &Path, to: &Path) -> Result<()> {
@@ -606,7 +603,7 @@ pub fn extract_atlas(font: &Path, to: &Path) -> Result<()> {
         .and_then(|(_, atlas)| Ok((atlas, layout_id(&file)?)))
         .map_err(|e| anyhow!(e))
         .with_context(|| font.display().to_string())?;
-    std::fs::write(to, atlas).with_context(|| format!("unable to write {}", to.display()))?;
+    write_file(to, atlas)?;
     println!("layout {layout}");
     Ok(())
 }
@@ -653,7 +650,7 @@ fn with_atlas(file: &[u8], atlas: &[u8]) -> Result<Vec<u8>> {
 pub fn insert_atlas(from: &Path, font: &Path) -> Result<()> {
     let out = with_atlas(&read_file(font)?, &read_file(from)?)
         .with_context(|| format!("unable to put {} in {}", from.display(), font.display()))?;
-    std::fs::write(font, out).with_context(|| format!("unable to write {}", font.display()))
+    write_file(font, out)
 }
 
 #[cfg(test)]

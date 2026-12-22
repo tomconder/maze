@@ -16,6 +16,7 @@
 //! roughness 1) because the `gltf` crate does not say whether the object was
 //! there. A primitive with no material keeps the `Mesh` defaults.
 
+use crate::bake::read_file;
 use crate::image::{self, Rgba};
 use anyhow::{Context, Result, bail};
 use base64::Engine as _;
@@ -212,8 +213,7 @@ fn parse(bytes: &[u8]) -> Result<gltf::Gltf> {
 }
 
 pub fn load(path: &Path) -> Result<Model> {
-    let bytes =
-        std::fs::read(path).with_context(|| format!("unable to read {}", path.display()))?;
+    let bytes = read_file(path)?;
     let gltf = parse(&bytes).with_context(|| format!("unable to parse {}", path.display()))?;
     let base = path.parent().unwrap_or(Path::new(""));
 
@@ -298,7 +298,7 @@ fn read_uri(uri: &str, base: &Path) -> Result<Vec<u8>> {
             .context("malformed base64 data URI");
     }
     let file = base.join(percent_decode(uri));
-    std::fs::read(&file).with_context(|| format!("unable to read {}", file.display()))
+    read_file(&file)
 }
 
 /// Decodes the `%20` style escapes of a URI path.

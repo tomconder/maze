@@ -1,5 +1,6 @@
 //! Compiles the manifest's Slang stages to GLSL 450 and packs them.
 
+use crate::bake::write_file;
 use anyhow::{Context, Result, anyhow};
 use rayon::prelude::*;
 use shader_slang as slang;
@@ -82,8 +83,7 @@ pub fn pack(
         sources.insert(stage.name.to_string(), code.expect("every stage compiled"));
     }
     let bytes = shaderpack::write(&sources).map_err(|error| anyhow!(error))?;
-    std::fs::write(output, &bytes)
-        .with_context(|| format!("unable to write {}", output.display()))?;
+    write_file(output, &bytes)?;
     Ok(())
 }
 

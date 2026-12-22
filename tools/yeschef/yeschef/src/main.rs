@@ -18,13 +18,12 @@ mod pack;
 mod shaders;
 mod texture;
 
-use anyhow::{Context, Result};
-use bake::{Baker, Job, collect_files};
+use anyhow::Result;
+use bake::{Baker, Job, collect_files, read_file, write_file};
 use clap::{ArgGroup, Parser};
 use manifest::Manifest;
 use notices::{Licenses, write_notices};
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -135,14 +134,7 @@ fn bake_manifest(cli: &Cli, manifest_path: &Path, output_dir: &Path) -> Result<(
     }
     let mut baker = Baker::new(manifest_path, output_dir).map_err(Failure::Bake)?;
 
-    bake_all(
-        &mut baker,
-        &manifest,
-        !cli.no_line_directives,
-        !cli.no_debug_assets,
-        cli.allow_stale_atlas,
-    )
-    .map_err(Failure::Bake)?;
+    bake_all(&mut baker, &manifest, cli).map_err(Failure::Bake)?;
 
     for orphan in baker.sweep_orphans().map_err(Failure::Bake)? {
         println!(
@@ -185,13 +177,8 @@ fn bake_manifest(cli: &Cli, manifest_path: &Path, output_dir: &Path) -> Result<(
 
 /// Lists a job per output in the order the sections appear in the manifest,
 /// then runs them all on the pool.
-fn bake_all(
-    baker: &mut Baker,
-    manifest: &Manifest,
-    line_directives: bool,
-    debug_assets: bool,
-    allow_stale_atlas: bool,
-) -> Result<()> {
+fn bake_all(baker: &mut Baker, manifest: &Manifest, cli: &Cli) -> Result<()> {
+    let debug_assets = !cli.no_debug_assets;
     let mut jobs = Vec::new();
 
     for model in &manifest.models {
@@ -232,7 +219,13 @@ fn bake_all(
         let mut inputs = vec![from.clone()];
         inputs.extend(saved.iter().map(|saved| saved.file.clone()));
         jobs.push(Job::new(&font.output, inputs, move |to| {
-            font::convert(&from, to, &font.sizes, saved.as_ref(), allow_stale_atlas)
+            font::convert(
+                &from,
+                to,
+                &font.sizes,
+                saved.as_ref(),
+                cli.allow_stale_atlas,
+            )
         }));
     }
 
@@ -256,9 +249,7 @@ fn bake_all(
         jobs.push(Job::new(&file.output, vec![from.clone()], move |to| {
             // Not fs::copy, which on Windows keeps the time of the source. The
             // output would then look old, and the job would run on every build.
-            let bytes =
-                fs::read(&from).with_context(|| format!("unable to read {}", from.display()))?;
-            fs::write(to, bytes).with_context(|| format!("unable to write {}", to.display()))
+            write_file(to, read_file(&from)?)
         }));
     }
 
@@ -283,7 +274,7 @@ fn bake_all(
             collect_files(folder, &mut inputs)?;
         }
         jobs.push(Job::new(&shaders.output, inputs, move |to| {
-            shaders::pack(&stages, to, line_directives)
+            shaders::pack(&stages, to, !cli.no_line_directives)
         }));
     }
 

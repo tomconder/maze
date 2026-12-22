@@ -5,6 +5,7 @@
 //! chain, so a sprite drawn well below native size does not alias.
 //! Model textures cannot be atlased, because they repeat.
 
+use crate::bake::{read_file, write_file};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use yeschef_format::ktx2::{self, Format};
@@ -125,8 +126,7 @@ pub fn pack_atlas(sprites: &[(&str, Rgba)]) -> Result<(Vec<u8>, u32, u32)> {
 pub fn convert(sprites: &[(String, PathBuf)], to: &Path) -> Result<()> {
     let mut images = Vec::with_capacity(sprites.len());
     for (name, path) in sprites {
-        let bytes =
-            std::fs::read(path).with_context(|| format!("unable to read {}", path.display()))?;
+        let bytes = read_file(path)?;
         let decoded = image::decode(&bytes)
             .with_context(|| format!("unable to decode {}", path.display()))?;
         if decoded.width == 0 || decoded.height == 0 {
@@ -135,7 +135,7 @@ pub fn convert(sprites: &[(String, PathBuf)], to: &Path) -> Result<()> {
         images.push((name.as_str(), decoded));
     }
     let (file, ..) = pack_atlas(&images)?;
-    std::fs::write(to, &file).with_context(|| format!("unable to write {}", to.display()))?;
+    write_file(to, &file)?;
     Ok(())
 }
 

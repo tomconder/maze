@@ -1,5 +1,6 @@
 //! The third-party notices file.
 
+use crate::bake::{read_file, write_file};
 use anyhow::{Context, Result, bail};
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,8 +21,7 @@ pub fn write_notices(output: &Path, licenses: &Licenses) -> Result<Option<usize>
     for (name, files) in licenses {
         text.extend_from_slice(format!("{rule}\n{name}\n{rule}\n\n").as_bytes());
         for path in files {
-            let mut contents =
-                fs::read(path).with_context(|| format!("unable to read {}", path.display()))?;
+            let mut contents = read_file(path)?;
             if contents.is_empty() {
                 bail!("unable to read {}", path.display());
             }
@@ -42,7 +42,7 @@ pub fn write_notices(output: &Path, licenses: &Licenses) -> Result<Option<usize>
         fs::create_dir_all(parent)
             .with_context(|| format!("unable to create {}", parent.display()))?;
     }
-    fs::write(output, &text).with_context(|| format!("unable to write {}", output.display()))?;
+    write_file(output, &text)?;
     Ok(Some(text.len()))
 }
 

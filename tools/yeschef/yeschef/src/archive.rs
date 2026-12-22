@@ -4,7 +4,7 @@
 //! The build ID is 64 bit FNV-1a over these bytes, for each entry in name
 //! order: the name, the size as a little endian `u64`, then the content.
 
-use crate::bake::{Baker, up_to_date};
+use crate::bake::{Baker, read_file, up_to_date};
 use anyhow::{Context, Result, ensure};
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Write};
@@ -57,8 +57,7 @@ pub fn write(root: &Path, names: &[String], out: &Path, cap: u64) -> Result<Vec<
     index.build_id = hash(&[]);
     for (name, entry) in &index.entries {
         let path = root.join(name);
-        let content =
-            fs::read(&path).with_context(|| format!("unable to read {}", path.display()))?;
+        let content = read_file(&path)?;
         for part in [name.as_bytes(), &entry.size.to_le_bytes(), &content] {
             index.build_id = hash_from(index.build_id, part);
         }
