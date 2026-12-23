@@ -1,0 +1,456 @@
+#include "gpu/commands.hpp"
+
+#include "gpu/hazardcheck.hpp"
+#include "gpu/vulkan/drawstate.hpp"
+#include "gpu/vulkan/dynamicstate.hpp"
+#include "gpu/vulkan/images.hpp"
+#include "gpu/vulkan/pipelines.hpp"
+#include "gpu/vulkan/resources.hpp"
+#include "gpu/vulkan/targets.hpp"
+#include "logging/log.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <vector>
+
+namespace sponge::gpu {
+
+namespace {
+
+namespace vk = vulkan;
+
+// A uniform block in one frame's memory starts at a multiple of this. 256 is
+// the most the spec allows for minUniformBufferOffsetAlignment.
+constexpr VkDeviceSize uniformAlignment   = 256;
+constexpr VkDeviceSize uniformMemoryBytes = 8U * 1024U * 1024U;
+
+struct UniformMemory {
+    uint32_t     buffer = 0;
+    VkBuffer     handle = VK_NULL_HANDLE;
+    void*        mapped = nullptr;
+    VkDeviceSize used   = 0;
+};
+
+std::array<UniformMemory, vk::framesInFlight> uniformMemory;
+
+PFN_vkCmdPushDescriptorSetKHR pushDescriptors = nullptr;
+
+// The images a compute shader wrote since the last barrier for them. They are
+// in the general layout.
+std::vector<uint32_t> writtenImages;
+
+// A barrier on the memory of the storage buffers that compute shaders use.
+void storageBufferBarrier(const VkCommandBuffer       commands,
+                          const VkPipelineStageFlags2 srcStage,
+                          const VkAccessFlags2        srcAccess,
+                          const VkPipelineStageFlags2 dstStage,
+                          const VkAccessFlags2        dstAccess) {
+    VkMemoryBarrier2 barrier{ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
+    barrier.srcStageMask  = srcStage;
+    barrier.srcAccessMask = srcAccess;
+    barrier.dstStageMask  = dstStage;
+    barrier.dstAccessMask = dstAccess;
+    VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+    dependency.memoryBarrierCount = 1;
+    dependency.pMemoryBarriers    = &barrier;
+    vkCmdPipelineBarrier2(commands, &dependency);
+}
+
+// A 1x1 image for a unit that has no texture, or whose texture the pass draws
+// to, so the descriptor is valid. A 2D one is white, the others hold zero.
+// Returns 0 for a view type that has none.
+uint32_t fallbackTexture(const VkImageViewType type) {
+    constexpr uint32_t cubeFaces = 6;
+    const auto         layered   = [](const VkImageViewType viewType,
+                                      const uint32_t        layers) {
+        return vk::createLayeredImage({
+            .format   = VK_FORMAT_R16G16B16A16_SFLOAT,
+            .viewType = viewType,
+            .width    = 1,
+            .height   = 1,
+            .layers   = layers,
+        });
+    };
+    switch (type) {
+        case VK_IMAGE_VIEW_TYPE_2D: {
+            static const uint32_t id = [] {
+                constexpr std::array<uint8_t, 4> white{ 255, 255, 255, 255 };
+                const vk::LevelData              level{ white, 1, 1 };
+                return vk::createTexture2D(VK_FORMAT_R8G8B8A8_UNORM,
+                                           std::span(&level, 1),
+                                           vk::Filtering::Exact);
+            }();
+            return id;
+        }
+        case VK_IMAGE_VIEW_TYPE_2D_ARRAY: {
+            static const uint32_t id = layered(type, 1);
+            return id;
+        }
+        case VK_IMAGE_VIEW_TYPE_CUBE: {
+            static const uint32_t id = layered(type, cubeFaces);
+            return id;
+        }
+        case VK_IMAGE_VIEW_TYPE_CUBE_ARRAY: {
+            static const uint32_t id = layered(type, cubeFaces);
+            return id;
+        }
+        default:
+            return 0;
+    }
+}
+
+// A zero filled buffer for a storage binding that has none.
+uint32_t fallbackStorage() {
+    constexpr size_t      fallbackStorageBytes = 64U * 1024U;
+    static const uint32_t id                   = [] {
+        const std::vector<uint8_t> zero(fallbackStorageBytes);
+        return vk::createBuffer(VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, zero.data(),
+                                zero.size());
+    }();
+    return id;
+}
+
+bool isAttachmentLayout(const VkImageLayout layout) {
+    return layout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL ||
+           layout == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+}
+
+// Copies the block to the memory of the frame and returns where it is.
+bool uploadBlock(vk::BoundBlock& block, VkDeviceSize& offset) {
+    auto& memory = uniformMemory[vk::state().frameNumber % vk::framesInFlight];
+    if (block.uploaded && !*block.dirty) {
+        offset = block.offset;
+        return true;
+    }
+
+    const VkDeviceSize start = (memory.used + uniformAlignment - 1) /
+                               uniformAlignment * uniformAlignment;
+    if (start + block.size > uniformMemoryBytes) {
+        SPONGE_GL_ERROR("Out of uniform memory in a frame");
+        return false;
+    }
+    std::memcpy(static_cast<uint8_t*>(memory.mapped) + start, block.data,
+                block.size);
+    memory.used    = start + block.size;
+    block.uploaded = true;
+    block.offset   = static_cast<uint32_t>(start);
+    *block.dirty   = false;
+    offset         = start;
+    return true;
+}
+
+// Opens a pass on the swapchain image if a draw comes with none, as GL draws
+// to the default framebuffer.
+bool ensurePass() {
+    if (vk::state().pass.commands != VK_NULL_HANDLE) {
+        return true;
+    }
+    if (!vk::beginBackbufferRendering(nullptr)) {
+        return false;
+    }
+    vk::recordDynamicState();
+    return true;
+}
+
+// Pushes the descriptors of the bound program, one per binding of the shader.
+bool pushResources(const VkCommandBuffer     commands,
+                   const VkPipelineBindPoint bindPoint,
+                   const vk::DrawPipeline&   pipeline) {
+    auto& draw = vk::drawState();
+    if (pushDescriptors == nullptr) {
+        pushDescriptors =
+            reinterpret_cast<PFN_vkCmdPushDescriptorSetKHR>(vkGetDeviceProcAddr(
+                vk::state().device.device, "vkCmdPushDescriptorSetKHR"));
+    }
+
+    std::vector<VkWriteDescriptorSet>   writes;
+    std::vector<VkDescriptorBufferInfo> buffers;
+    std::vector<VkDescriptorImageInfo>  images;
+    buffers.reserve(pipeline.bindings.size());
+    images.reserve(pipeline.bindings.size());
+    for (const vk::SetBinding& binding : pipeline.bindings) {
+        VkWriteDescriptorSet write{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        write.dstBinding      = binding.binding;
+        write.descriptorCount = 1;
+        write.descriptorType  = binding.type;
+
+        if (binding.type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
+            const auto block = std::ranges::find(draw.blocks, binding.binding,
+                                                 &vk::BoundBlock::binding);
+            if (block == draw.blocks.end()) {
+                SPONGE_GL_ERROR("Uniform block {} is not bound",
+                                binding.binding);
+                return false;
+            }
+            VkDeviceSize offset = 0;
+            if (!uploadBlock(*block, offset)) {
+                return false;
+            }
+            const auto& memory =
+                uniformMemory[vk::state().frameNumber % vk::framesInFlight];
+            buffers.push_back({ memory.handle, offset, block->size });
+            write.pBufferInfo = &buffers.back();
+        } else if (binding.type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
+            vk::Buffer   buffer;
+            VkBuffer     handle = VK_NULL_HANDLE;
+            VkDeviceSize offset = 0;
+            // A buffer the game did not bind reads as zero on GL.
+            const uint32_t id = binding.binding < draw.storage.size() ?
+                                    draw.storage[binding.binding] :
+                                    0;
+            if (id == 0 || !vk::findBuffer(id, buffer) ||
+                !vk::resolveBuffer(id, handle, offset)) {
+                if (!vk::findBuffer(fallbackStorage(), buffer) ||
+                    !vk::resolveBuffer(fallbackStorage(), handle, offset)) {
+                    SPONGE_GL_ERROR("Storage buffer {} is not bound",
+                                    binding.binding);
+                    return false;
+                }
+            }
+            buffers.push_back({ handle, offset, buffer.size });
+            write.pBufferInfo = &buffers.back();
+        } else if (binding.type == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER) {
+            uint32_t id = binding.binding < draw.textures.size() ?
+                              draw.textures[binding.binding] :
+                              0;
+            // Reading an image that the pass draws to is undefined on GL. A
+            // fallback keeps the descriptor valid.
+            vk::Image  image;
+            const bool found = id != 0 && vk::findImage(id, image);
+            if (found && isAttachmentLayout(image.layout)) {
+                SPONGE_GL_WARN("Texture {} on unit {} is still an attachment",
+                               id, binding.binding);
+            }
+            if (!found || isAttachmentLayout(image.layout)) {
+                if (!vk::findImage(fallbackTexture(binding.imageViewType),
+                                   image)) {
+                    SPONGE_GL_ERROR("Texture unit {} is not bound",
+                                    binding.binding);
+                    return false;
+                }
+            }
+            images.push_back({ image.sampler, image.view, image.layout });
+            write.pImageInfo = &images.back();
+        } else if (binding.type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
+            const uint32_t id = binding.binding < draw.writeImages.size() ?
+                                    draw.writeImages[binding.binding] :
+                                    0;
+            vk::Image      image;
+            if (id == 0 || !vk::findImage(id, image)) {
+                SPONGE_GL_ERROR("Write image {} is not bound", binding.binding);
+                return false;
+            }
+            images.push_back(
+                { VK_NULL_HANDLE, image.view, VK_IMAGE_LAYOUT_GENERAL });
+            write.pImageInfo = &images.back();
+        } else {
+            SPONGE_GL_ERROR("Descriptor type {} is not supported",
+                            static_cast<int>(binding.type));
+            return false;
+        }
+        writes.push_back(write);
+    }
+    if (!writes.empty()) {
+        pushDescriptors(commands, bindPoint, pipeline.layout, 0,
+                        static_cast<uint32_t>(writes.size()), writes.data());
+    }
+
+    return true;
+}
+
+bool prepareDraw(const Topology topology) {
+    auto& draw = vk::drawState();
+    if (draw.program == 0) {
+        SPONGE_GL_ERROR("A draw has no shader bound");
+        return false;
+    }
+    if (!ensurePass()) {
+        return false;
+    }
+    vk::DrawPipeline pipeline;
+    if (!vk::pipelineFor(topology, pipeline)) {
+        return false;
+    }
+    const VkCommandBuffer commands = vk::state().pass.commands;
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      pipeline.pipeline);
+    if (draw.polygonOffset) {
+        vkCmdSetDepthBias(commands, draw.offsetUnits, 0.F, draw.offsetFactor);
+    }
+
+    if (!pushResources(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline)) {
+        return false;
+    }
+
+    // The buffers of the vertex array.
+    vk::VertexBinding binding;
+    if (!vk::findVertexBinding(draw.vertexArray, binding)) {
+        return true;
+    }
+    VkBuffer     buffer = VK_NULL_HANDLE;
+    VkDeviceSize offset = 0;
+    if (vk::resolveBuffer(binding.vertexBuffer, buffer, offset)) {
+        vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
+    }
+    if (vk::resolveBuffer(binding.indexBuffer, buffer, offset)) {
+        vkCmdBindIndexBuffer(commands, buffer, offset, VK_INDEX_TYPE_UINT32);
+    }
+    return true;
+}
+
+}  // namespace
+
+namespace vulkan {
+
+DrawState& drawState() {
+    static DrawState& instance = *new DrawState;
+    return instance;
+}
+
+void resetUniformMemory(const uint32_t slot) {
+    auto& memory = uniformMemory[slot];
+    if (memory.buffer == 0) {
+        memory.buffer = createBuffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                                     nullptr, uniformMemoryBytes);
+        Buffer buffer;
+        if (findBuffer(memory.buffer, buffer)) {
+            memory.handle = buffer.handle;
+            memory.mapped = buffer.mapped;
+        }
+    }
+    memory.used = 0;
+    // A block has to be copied again into the memory of the new frame.
+    for (auto& block : drawState().blocks) {
+        block.uploaded = false;
+    }
+}
+
+void dispatchCompute(const Barrier writes, const uint32_t groupsX,
+                     const uint32_t groupsY, const uint32_t groupsZ) {
+    const auto&  draw = drawState();
+    DrawPipeline pipeline;
+    if (!computePipelineFor(pipeline)) {
+        return;
+    }
+
+    // Vulkan runs a dispatch outside a rendering.
+    const Suspended       suspended = suspendRendering();
+    const VkCommandBuffer commands  = frameCommands();
+
+    for (const SetBinding& binding : pipeline.bindings) {
+        if (binding.type != VK_DESCRIPTOR_TYPE_STORAGE_IMAGE ||
+            binding.binding >= draw.writeImages.size()) {
+            continue;
+        }
+        const uint32_t id = draw.writeImages[binding.binding];
+        transition(commands, id, VK_IMAGE_LAYOUT_GENERAL);
+        if (std::ranges::find(writtenImages, id) == writtenImages.end()) {
+            writtenImages.push_back(id);
+        }
+    }
+    // A dispatch of an earlier frame may still read or write the buffers.
+    if (writes == Barrier::StorageBuffer) {
+        storageBufferBarrier(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                             VK_ACCESS_2_SHADER_STORAGE_READ_BIT |
+                                 VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                             VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                             VK_ACCESS_2_SHADER_STORAGE_READ_BIT |
+                                 VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    }
+
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE,
+                      pipeline.pipeline);
+    if (pushResources(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline)) {
+        vkCmdDispatch(commands, groupsX, groupsY, groupsZ);
+    }
+    resumeRendering(suspended);
+}
+
+}  // namespace vulkan
+
+void bindWriteImage(const uint32_t unit, const TextureHandle texture,
+                    const ColorFormat) {
+    auto& writeImages = vulkan::drawState().writeImages;
+    if (unit >= writeImages.size()) {
+        SPONGE_GL_ERROR("Write image unit {} is out of range", unit);
+        return;
+    }
+    writeImages[unit] = texture.id;
+}
+
+void barrier(const Barrier kind) {
+    noteBarrier(kind);
+    switch (kind) {
+        case Barrier::StorageBuffer: {
+            const auto suspended = vulkan::suspendRendering();
+            storageBufferBarrier(vulkan::frameCommands(),
+                                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                                 VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
+                                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                                     VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                                 VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
+            vulkan::resumeRendering(suspended);
+            return;
+        }
+        case Barrier::SampledTexture: {
+            if (writtenImages.empty()) {
+                return;
+            }
+            // The images go back to the layout a shader samples them in.
+            const auto suspended = vulkan::suspendRendering();
+            for (const uint32_t id : writtenImages) {
+                vulkan::transition(vulkan::frameCommands(), id,
+                                   VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            }
+            writtenImages.clear();
+            vulkan::resumeRendering(suspended);
+            return;
+        }
+    }
+}
+
+void drawArrays(const Topology topology, const uint32_t vertexCount) {
+    if (prepareDraw(topology)) {
+        vkCmdDraw(vulkan::state().pass.commands, vertexCount, 1, 0, 0);
+    }
+}
+
+void drawArraysInstanced(const Topology topology, const uint32_t vertexCount,
+                         const uint32_t instanceCount) {
+    if (prepareDraw(topology)) {
+        vkCmdDraw(vulkan::state().pass.commands, vertexCount, instanceCount, 0,
+                  0);
+    }
+}
+
+void drawIndexed(const IndexRange& range) {
+    if (prepareDraw(Topology::Triangles)) {
+        vkCmdDrawIndexed(vulkan::state().pass.commands, range.indexCount, 1,
+                         range.firstIndex, range.baseVertex, 0);
+    }
+}
+
+void multiDrawIndexed(const std::span<const IndexRange> ranges) {
+    if (ranges.empty() || !prepareDraw(Topology::Triangles)) {
+        return;
+    }
+    for (const auto& range : ranges) {
+        vkCmdDrawIndexed(vulkan::state().pass.commands, range.indexCount, 1,
+                         range.firstIndex, range.baseVertex, 0);
+    }
+}
+
+void enablePolygonOffset(const float factor, const float units) {
+    auto& draw         = vulkan::drawState();
+    draw.polygonOffset = true;
+    draw.offsetFactor  = factor;
+    draw.offsetUnits   = units;
+}
+
+void disablePolygonOffset() {
+    vulkan::drawState().polygonOffset = false;
+}
+
+}  // namespace sponge::gpu

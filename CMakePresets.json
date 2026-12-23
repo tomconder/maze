@@ -146,6 +146,25 @@
             "inherits": ["windows-debug", "vulkan"]
         },
         {
+            "name": "windows-debug-vkbackend",
+            "displayName": "Windows x64 - Debug with the Vulkan backend",
+            "description": "The engine on the Vulkan backend. ImGui is off until it has a Vulkan backend.",
+            "inherits": ["windows-debug-vulkan"],
+            "cacheVariables": {
+                "GPU_BACKEND": "VULKAN",
+                "ENABLE_IMGUI": "OFF"
+            }
+        },
+        {
+            "name": "windows-release-vkbackend",
+            "displayName": "Windows x64 - Release with the Vulkan backend",
+            "description": "Release build on the Vulkan backend with the --capture-* flags, to measure performance",
+            "inherits": ["windows-release-capture", "vulkan"],
+            "cacheVariables": {
+                "GPU_BACKEND": "VULKAN"
+            }
+        },
+        {
             "name": "windows-release",
             "displayName": "Windows x64 - Release",
             "description": "Sets release build type and x64 arch",
