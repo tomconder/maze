@@ -132,6 +132,20 @@
             "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "vcpkg"]
         },
         {
+            "name": "vulkan",
+            "description": "Builds the Vulkan skeleton",
+            "hidden": true,
+            "cacheVariables": {
+                "ENABLE_VULKAN": "ON",
+                "VCPKG_MANIFEST_FEATURES": "vulkan"
+            }
+        },
+        {
+            "name": "windows-debug-vulkan",
+            "displayName": "Windows x64 - Debug with the Vulkan skeleton",
+            "inherits": ["windows-debug", "vulkan"]
+        },
+        {
             "name": "windows-release",
             "displayName": "Windows x64 - Release",
             "description": "Sets release build type and x64 arch",

@@ -71,6 +71,9 @@ if (ENABLE_CAPTURE)
     add_definitions(-DENABLE_CAPTURE)
 endif (ENABLE_CAPTURE)
 
+option(ENABLE_VULKAN
+        "Builds the Vulkan skeleton; needs the vulkan vcpkg feature" OFF)
+
 if (EXISTS "${CMAKE_SOURCE_DIR}/.git")
     set(default_build_type "Debug")
 endif ()
@@ -95,3 +98,7 @@ add_subdirectory(sponge)
 add_subdirectory(tools/yeschef)
 
 add_subdirectory(game)
+
+if (ENABLE_VULKAN)
+    add_subdirectory(tools/vulkan_skeleton)
+endif ()

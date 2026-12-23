@@ -57,5 +57,23 @@
       "name": "yoga",
       "version>=": "3.2.2"
     }
-  ]
+  ],
+  "features": {
+    "vulkan": {
+      "description": "Vulkan migration skeleton",
+      "dependencies": [
+        {
+          "name": "imgui",
+          "features": [
+            "vulkan-binding"
+          ]
+        },
+        "vk-bootstrap",
+        "spirv-reflect",
+        "vulkan-headers",
+        "vulkan-memory-allocator",
+        "vulkan-validationlayers"
+      ]
+    }
+  }
 }
