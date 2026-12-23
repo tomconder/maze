@@ -81,14 +81,7 @@ pub fn compile_all(
     let results: Vec<Result<()>> = (0..workers)
         .into_par_iter()
         .map(|_| {
-            let result = work(
-                &modules,
-                &search,
-                line_directives,
-                &next,
-                &failed,
-                &code,
-            );
+            let result = work(&modules, &search, line_directives, &next, &failed, &code);
             if result.is_err() {
                 failed.store(true, Ordering::SeqCst);
             }
