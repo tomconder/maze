@@ -69,7 +69,7 @@ the `engine-core` and `platform-backends` skills.
   Only one is ever active; `ui/tabbar.hpp` draws the shared tab strip and owns
   the swap (`showOptionTab`) and the wraparound next/prev order
   (`cycleTab`). The tab strip is a row of five nodes at the top of the Yoga root (`MenuLayoutSpec::optionTab`):
-  the two prompt icons around one node per tab. Label sizes come from the font (`setTabLabelSizes()`), and `renderTabBar()` draws where `MenuLayout::tabBarRects()` says. Each tab is a Yoga row of a marker dot and its label (`layoutTab()`): its box is the highlight, and only the active tab draws the dot. The headless `--dump-yoga` measures them with `capture/fontmetrics.hpp`, which needs no GL. `KeyMapMenu` rebinds keys through
+  the two prompt icons around one node per tab. Label sizes come from the font (`setTabLabelSizes()`), and `renderTabBar()` draws where `MenuLayout::tabBarRects()` says. Each tab is a Yoga row of a marker dot and its label (`layoutTab()`): its box is the highlight, and only the active tab draws the dot. The headless `--dump-yoga` measures them with `capture/fontmetrics.hpp`, which needs no GPU. `KeyMapMenu` rebinds keys through
   `InputManager::requestRebind()`; the key capture and the settings write both
   happen on the main thread, never in the layer. `AudioMenu`'s volume rows
   are `ui::Slider` (drag, click-to-jump, clicks on the arrows, and
@@ -79,8 +79,8 @@ the `engine-core` and `platform-backends` skills.
   The parts of a row are Yoga nodes, built and sized by the functions in
   `ui/rowlayout.hpp` (`layoutSlider()`, `layoutSelect()`, `layoutCheckbox()`,
   `layoutHeading()`, `layoutBinding()`, `layoutButton()`). They need only a
-  `TextMeasure` and the font size, no GL, and they build a row's nodes the
-  first time and size them every time. A layer lists its rows in a GL-free
+  `TextMeasure` and the font size, no GPU, and they build a row's nodes the
+  first time and size them every time. A layer lists its rows in a GPU-free
   header (`layer/menu/audiorows.hpp`, `optionrows.hpp`, `keymaprows.hpp`) and
   overrides `ScrollMenu::layoutRows()`, which `recalculateLayout()`
   calls; `ButtonMenu` and `ConfirmLayout` call `layoutButton()` the same
@@ -160,8 +160,8 @@ the `engine-core` and `platform-backends` skills.
 ## Contracts & Invariants
 
 * Only `MazeLayer` opts into `runsOnUpdateThread()`. Its `onUpdate()` runs on
-  the update thread and must issue **no GL calls**; `onRender()` runs on the
-  render thread and owns all GL commands. Other game layers keep the default
+  the update thread and must issue **no GPU calls**; `onRender()` runs on the
+  render thread and owns all GPU commands. Other game layers keep the default
   (`false`) so `onUpdate()` runs on the render thread. See the double-buffered
   `renderFrames` / `renderReadIndex` in `mazelayer.hpp`.
 * TAA's previous-frame state — `prevCameraViewProj` and
@@ -178,7 +178,7 @@ the `engine-core` and `platform-backends` skills.
   params — go through `settingsMutex`.
 * Deferred state that must apply on a specific thread (viewport and
   post-process resize, shadow map FBO rebuild) is set via an atomic flag +
-  payload and consumed in `onRender()` on the GL thread; don't apply it inline
+  payload and consumed in `onRender()` on the render thread; don't apply it inline
   where it's requested.
 * Every key in `assets/scenes/maze.yaml` is optional and falls back to the
   defaults in `scene/scenefile.hpp`, so a partial
@@ -264,7 +264,7 @@ the `engine-core` and `platform-backends` skills.
 
 ## Anti-patterns
 
-* Don't call GLFW or raw GL from this tree; go through sponge platform wrappers.
+* Don't call GLFW or raw Vulkan from this tree; go through sponge platform wrappers.
 * Don't put engine primitives here (buffers, shaders, Worker) — those belong in
   `sponge/src`.
 * Don't apply viewport / post-process / shadow-FBO changes on the update thread.

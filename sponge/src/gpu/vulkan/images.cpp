@@ -181,7 +181,7 @@ uint32_t createTexture2D(const VkFormat                   format,
     allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
     if (vmaCreateImage(s.allocator, &info, &allocation, &image.handle,
                        &image.allocation, nullptr) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("Image {}x{} failed", image.width, image.height);
+        SPONGE_GPU_ERROR("Image {}x{} failed", image.width, image.height);
         return 0;
     }
 
@@ -346,7 +346,7 @@ uint32_t createAttachment(const AttachmentKind kind, const VkFormat format,
     allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
     if (vmaCreateImage(s.allocator, &info, &allocation, &image.handle,
                        &image.allocation, nullptr) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("Attachment {}x{} failed", width, height);
+        SPONGE_GPU_ERROR("Attachment {}x{} failed", width, height);
         return 0;
     }
 
@@ -398,8 +398,8 @@ uint32_t createLayeredImage(const LayeredInfo& layered) {
     allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
     if (vmaCreateImage(s.allocator, &info, &allocation, &image.handle,
                        &image.allocation, nullptr) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("Image {}x{}x{} failed", layered.width, layered.height,
-                        layered.layers);
+        SPONGE_GPU_ERROR("Image {}x{}x{} failed", layered.width, layered.height,
+                         layered.layers);
         return 0;
     }
 

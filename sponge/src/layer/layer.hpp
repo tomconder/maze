@@ -32,7 +32,7 @@ public:
     // update[N-1] here so render[N] sees a deterministic, completed frame.
     virtual void onFrameSync() {}
 
-    // True if onUpdate() runs on the update thread (GL-free; onRender() does
+    // True if onUpdate() runs on the update thread (GPU-free; onRender() does
     // GPU work).
     virtual bool runsOnUpdateThread() const {
         return false;

@@ -55,7 +55,7 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
     vao->bind();
 
     // A tight-fitting mesh's own AABB sits at almost exactly its rendered
-    // depth, so GL_LEQUAL against the depth just rasterized for that same
+    // depth, so LessEqual against the depth just rasterized for that same
     // object is a coin flip between the proxy's and the mesh's independently
     // built matrices — worst up close, where depth precision stops rounding
     // the noise away. Bias the proxy toward the camera so it reliably reads

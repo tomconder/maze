@@ -1,6 +1,6 @@
 ---
 name: platform-backends
-description: "Use before changing code in sponge/src/platform, gpu, render, audio or imgui: GLFW, OpenGL, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src."
+description: "Use before changing code in sponge/src/platform, gpu, render, audio or imgui: GLFW, Vulkan, audio, OS shims, clustered lighting, shadows, anti-aliasing. Paths are relative to sponge/src."
 ---
 
 # Platform Backends
@@ -8,7 +8,7 @@ description: "Use before changing code in sponge/src/platform, gpu, render, audi
 Everything that talks to the OS, the window, or the GPU directly. Game code
 (`game/src`) and the rest of the engine (`sponge/src/{app,asset,core,debug,
 event,input,layer,logging,math,thread}`) should stay platform-agnostic and go
-through these backends rather than calling GLFW/OpenGL/OS APIs directly.
+through these backends rather than calling GLFW/Vulkan/OS APIs directly.
 
 ## Layout
 
@@ -33,13 +33,10 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   each other and of master.
 * `imgui/` - `GLFWManager` (real ImGui backend, built when
   `ENABLE_IMGUI`) vs `NoopManager` (stub for release builds). The GPU part of the
-  ImGui backend is in `gpu/imguirenderer.hpp`, implemented in `gpu/gl/` and
-  `gpu/vulkan/`.
-* `gpu/` - the GPU API. The headers are in `gpu/`; the OpenGL code that
-  implements them is in `gpu/gl/` (`GPU_BACKEND`, CMake cache, only `GL`
-  or `VULKAN`, preset `windows-debug-vkbackend`; `gpu/gl/gl.hpp` is the one
-  place that includes glad; `gpu/vulkan/` is not finished and draws nothing). Backend
-  independent code, such as `hazardcheck`, stays in `gpu/`. Primitives: `Context`, `RendererAPI` (the GL state that
+  ImGui backend is in `gpu/imguirenderer.hpp`, implemented in `gpu/vulkan/`.
+* `gpu/` - the GPU API. The headers are in `gpu/`; the Vulkan code that
+  implements them is in `gpu/vulkan/`. Backend
+  independent code, such as `hazardcheck`, stays in `gpu/`. Primitives: `Context`, `RendererAPI` (the state that
   `Application` sets up), buffers (`vertexbuffer`, `indexbuffer`, `vertexarray`, `ssbo`), `Shader`,
   `Texture`, `SceneTarget`, `AssetManager`.
   `gpu/commands.hpp` has the free functions game code calls between passes
@@ -47,15 +44,15 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   `flush`, `pushGroup`, `barrier`). `gpu/pass.hpp` has `beginPass` and `endPass` for render
   targets. `PassInfo::state` is the full `PipelineState` a pass draws with; a
   pass that needs a state other than the default sets it there, and `endPass`
-  puts back the one it replaced. `Shader::dispatch` takes the `Barrier` kind it writes; call `barrier()` with it before the next shader is bound. A Debug build asserts that (`gpu/hazardcheck.hpp`). Shader uniforms are block members only: `Shader` has no loose `glUniform` path, so a texture is bound to its `[[vk::binding]]` unit. A GPU object is deleted with `destroyLater()` (`gpu/deletionqueue.hpp`), never `glDelete*`: it waits `deletionDelayFrames` frames. `setScissor` measures from the top left of the viewport. Render target row 0 is the picture bottom (NDC y = -1); see `docs/vulkan-migration.md` Phase 2. `PassInfo::reads` lists the textures a pass samples; a Debug
+  puts back the one it replaced. `Shader::dispatch` takes the `Barrier` kind it writes; call `barrier()` with it before the next shader is bound. A Debug build asserts that (`gpu/hazardcheck.hpp`). Shader uniforms are block members only: `Shader` has no loose uniform path, so a texture is bound to its `[[vk::binding]]` unit. A GPU object is deleted with `destroyLater()` (`gpu/deletionqueue.hpp`), never a direct delete: it waits `deletionDelayFrames` frames. `setScissor` measures from the top left of the viewport. Render target row 0 is the picture bottom (NDC y = -1); see `docs/vulkan-migration.md` Phase 2. `PassInfo::reads` lists the textures a pass samples; a Debug
   build asserts that none of them is an attachment of the target. A pass that
   samples a texture lists it there. A `FramebufferHandle` carries the `TargetFormats` of its
   attachments, so a target built by hand has to fill them in, and a `VertexArray`
   records its `VertexLayout`. A backend that builds pipelines reads both. A texture crosses to game code as a
   `gpu::TextureHandle` (`gpu/texturehandle.hpp`), never a raw `uint32_t`.
 * `render/` - render features built on the primitives, in namespace
-  `sponge::render`. They call no GL: a hook (`tools/scripts/check_gpu_state_calls.py`)
-  fails on any `gl` call or GL include under `render/` and `game/`. A GPU object
+  `sponge::render`. They call no GPU: a hook (`tools/scripts/check_gpu_state_calls.py`)
+  fails on any raw GPU id or backend include under `render/` and `game/`. A GPU object
   is a `gpu/` class that owns it: `CubeMap` and `CubeFaceTarget` (cube faces),
   `LayerTarget` (array or cube array layers, one depth buffer), `MultiTarget`
   (several colours and a sampled depth), `RenderTarget`, `StorageTexture` (a
@@ -70,26 +67,22 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
     `ReflectionProbe`, `PlanarReflection`.
   * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`.
   * `render/visibility/` - `DepthPrepass`, `OcclusionCuller`.
-* `gpu/debug/` - GL diagnostics/profiler, debug-build only.
+* `gpu/debug/` - GPU diagnostics/profiler, debug-build only.
 * `platform/{windows,linux}/core/*file.*` - the only OS-specific file I/O
   shims; everything else is GLFW-portable.
 
 ## Contracts & Invariants
 
-* The context is OpenGL 4.5 core. Create GL objects with `glCreate*` and
-  set them up with the named (direct state access) calls:
-  `glTextureStorage2D`, `glNamedFramebufferTexture`, `glNamedBufferStorage`,
-  `glVertexArrayVertexBuffer` and so on. Bind only to draw: a framebuffer
-  as the target, a VAO, and textures with `glBindTextureUnit`. Never mix in
-  `glGen*` + bind-to-edit: a DSA call on a name from `glGen*` that was never
-  bound is `GL_INVALID_OPERATION`. Texture storage is immutable, so a resize
-  deletes and recreates the texture (`renderer::createRenderTarget`).
-* `Application` owns the GLFW window and the GL context. Anything that must
+* The backend is Vulkan 1.3: dynamic rendering, synchronization2, VMA. A
+  GPU object is deleted with `destroyLater()`. Texture storage is immutable,
+  so a resize deletes and recreates the texture. Read `docs/vulkan-migration.md`
+  for the design.
+* `Application` owns the GLFW window and the Vulkan context. Anything that must
   run on the thread owning the window/context (vsync, mouse visibility,
   fullscreen toggle, resolution change, viewport resize) is posted from other
   threads to one of `Application`'s two `app::RequestQueue`s:
   `mainThreadRequests` for GLFW window calls and `renderThreadRequests` for
-  calls that need the GL context. Each thread drains its queue once a frame
+  calls that need the GPU context. Each thread drains its queue once a frame
   and runs the calls in the order they were posted — never call the GLFW
   function directly from a layer's update thread.
 * The main loop only paces itself through the blocking swap, which a minimised
@@ -122,7 +115,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   is (request queue above) — never rebuild the FBO from the thread
   that requested the change.
 * `PointShadowMap` shadows the first `maxLights` (8) point lights, one cube
-  map each, in one `GL_TEXTURE_CUBE_MAP_ARRAY` (R16F, 512 px a face, about
+  map each, in one a cube array texture (R16F, 512 px a face, about
   25 MB). A texel is the distance from the light to the nearest surface,
   divided by the light's range, so a lookup needs only the direction and the
   clear value of 1 reads as lit. The lit shader (`shadowPoint()` in
@@ -137,11 +130,11 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   mesh outside the frustum cannot shadow that face. That holds only while
   shadow casters are static.
   The faces use `ReflectionProbe::faceView()`, and the draw runs with
-  `GL_BLEND` off and clears with `glClearNamedFramebufferfv`, like the
+  blending off and clears with a clear, like the
   cascades. The probe capture and the planar mirror draw with no point lights,
   so they need no cubes.
 * `ShadowMap` is a stack of cascades, one layer each of a
-  `GL_TEXTURE_2D_ARRAY`. Cascade 0 is the finest; the last cascade in use
+  a 2D array texture. Cascade 0 is the finest; the last cascade in use
   covers the whole scene, so it is the fallback and never changes while the
   light is still. The lit shaders sample the array and pick the finest cascade
   whose light-space box holds the point (`shadowCascaded()`), blending into
@@ -150,9 +143,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   `maxCascades` (4) layers are always allocated, and one cascade is at most
   `ShadowMap::maxResolution` (2048) on a side, so a larger request
   builds a 2048 map. The blur reads a 2D view per layer. A view does not inherit the parent's sampler state, so set
-  the filter, wrap and border colour on the view. Its name must come from
-  `glGenTextures`, because `glTextureView` rejects a name that already has a
-  target.
+  the filter, wrap and border colour on the view.
 * A near cascade is a box around the camera eye, not around the middle of the
   frustum slice: a centre in front of the camera moves when the camera
   turns, and that would redraw the cascade on every turn. Its size comes from
@@ -162,11 +153,11 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   comparing and the EVSM minimum spread needs a scale per cascade.
 * The warp exponent `c` is at most about 44: the map holds `exp(2c * depth)`,
   which overflows float32 past about 88. The moments are data, so the shadow
-  draw and the blur run with `GL_BLEND` off, and the map is cleared to the
+  draw and the blur run with blending off, and the map is cleared to the
   far-plane moments (`farMoments`), never to the global clear colour. The
   bleed threshold (`evsmBleedThreshold`) trims the low end of the lit factor;
   raise it only if a lit outline shows where two occluders overlap.
-* `ShadowMap::fitLightSpace()` is static and touches no GL state: the update
+* `ShadowMap::fitLightSpace()` is static and touches no GPU state: the update
   thread calls it while the render thread may be replacing the `ShadowMap`.
   The shadow pass has no object-level occlusion query: only per-mesh frustum
   culling, per cascade and per point light cube face.
@@ -255,13 +246,13 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   objects in between do not block it. Fixing that needs a thickness
   (`KHR_materials_volume`). A factor of 0 skips all of it.
 * Dither exactly once, at the final 8-bit write, and keep every intermediate
-  target float (`GL_RGB16F`). An 8-bit intermediate quantises undithered and
+  target float (RGB16F). An 8-bit intermediate quantises undithered and
   then quantises again at the real output — the banding `dither8` exists to
   prevent. resolve() dithers only when it writes the back buffer directly;
   when FXAA or TAA follows, each dithers on its own final write instead.
 * Anti-aliasing is a three-way mode (`AntiAliasing::None/Fxaa/Taa`), not a
   toggle. `FXAA` is single-pass; `TAA` jitters the camera with Halton(2,3),
-  accumulates into a ping-pong `GL_RGB16F` history, and reprojects it through
+  accumulates into a ping-pong RGB16F history, and reprojects it through
   the depth prepass texture. The history must stay float — an 8-bit target
   quantises every sub-LSB increment to zero and never converges.
 * TAA reprojects through an RG16F velocity buffer (`current UV - previous UV`)
@@ -271,18 +262,13 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   position from depth and reprojecting with the camera alone.
 * The prepass draws the light cubes as well as the models, so they carry
   motion vectors. That also puts their depth in the buffer, which means the
-  cube pass must run `GL_LEQUAL`: under `GL_LESS` every cube fragment is
+  cube pass must run `LessEqual`: under `Less` every cube fragment is
   rejected by its own prepass depth and the cubes vanish.
-* The velocity pass must run with `GL_BLEND` disabled. Blending is enabled
+* The velocity pass must run with blending disabled. Blending is enabled
   globally in `RendererAPI::init()` and the prepass shader writes no alpha, so motion
   vectors get blended against the clear colour and never reach the texture.
-  Clear that attachment with `glClearNamedFramebufferfv` to zero, never `glClear` — the
+  Clear that attachment with a clear to zero, never the default clear — the
   global clear colour is grey and reads back as ~22 pixels of bogus motion.
-* Clear a framebuffer before you bind a shader program, not after. On NVIDIA,
-  a `glClear` with a program bound recompiles that program's vertex shader
-  and logs `API PERFORMANCE [131218] ... is being recompiled based on GL
-  state`. `captureProbe()` binds the PBR program only after
-  `ReflectionProbe::beginFace()` has cleared the face.
 * Motion is measured with unjittered matrices while rasterization uses the
   jittered one; mixing them makes the TAA jitter itself read as movement.
 * The TAA history is resampled with a Catmull-Rom filter, not the bilinear
@@ -291,13 +277,13 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   compounded over a ~10-frame tail is a low-pass filter and the image goes
   soft in motion. Do not "simplify" it back to a single `Sample()`.
 * Model vertices are `PackedVertex`: float position and UV, normal and
-  tangent as `GL_INT_2_10_10_10_REV` normalized. Shaders read them as float
+  tangent as packed 2_10_10_10 normalized. Shaders read them as float
   vectors and must normalize the normal and tangent before use.
 * A mesh carries a cluster LOD hierarchy over one vertex range.
   `Model::render` draws the slice of a `ClusterCut` that the caller passes,
-  with one `glMultiDrawElementsBaseVertex` per mesh; no cut draws LOD0. The update thread makes the camera cut once per frame. The
+  with one `multiDrawIndexed` per mesh; no cut draws LOD0. The update thread makes the camera cut once per frame. The
   depth prepass and the opaque pass must draw the same cut, because the
-  opaque pass draws with `GL_LEQUAL` and depth writes off against the
+  opaque pass draws with `LessEqual` and depth writes off against the
   prepass depth. Never make a cut inside a pass.
   Each shadow cascade draws its own cut, made from its texel size alone:
   a cluster's world error against one texel, with no distance. That cut
@@ -306,7 +292,7 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
 
 ## Anti-patterns
 
-* Don't call GLFW or raw GL functions from `game/src` or engine-core code;
+* Don't call GLFW or raw Vulkan functions from `game/src` or engine-core code;
   add/extend a wrapper here instead.
 * Don't add OS-specific code outside `windows/` and `linux/` — those
   two directories exist so the rest of the tree stays portable.

@@ -15,7 +15,7 @@
 
 namespace sponge::render {
 
-// Hardware occlusion culling: one GL_ANY_SAMPLES_PASSED query per object,
+// Hardware occlusion culling: one any-samples-passed query per object,
 // its world AABB drawn depth-test-only against whatever is already in the
 // bound depth buffer. Results lag one frame: call pollResults() at the
 // start of a frame to pick up last frame's answers before deciding what to
@@ -31,8 +31,8 @@ public:
     OcclusionCuller& operator=(const OcclusionCuller&) = delete;
 
     // Caller must already have the target depth buffer bound. This tests
-    // depth only (GL_LEQUAL, colour/depth writes and culling off) and leaves
-    // depth writes on under GL_LESS, colour writes and culling on. worldBounds
+    // depth only (LessEqual, colour/depth writes and culling off) and leaves
+    // depth writes on under Less, colour writes and culling on. worldBounds
     // must be objectCount long, index-locked with the caller's own object list.
     // viewProj/eyePos are whatever's being tested against — a perspective
     // camera or an orthographic light.

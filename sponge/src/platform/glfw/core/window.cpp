@@ -101,7 +101,7 @@ void installCallbacks(GLFWwindow* window) {
             data->width  = static_cast<uint32_t>(newWidth);
             data->height = static_cast<uint32_t>(newHeight);
 
-            // Defer viewport GL call to render thread; callback may fire on any
+            // Defer viewport call to render thread; callback may fire on any
             // thread.
             app::Application::get().setPendingViewport(newWidth, newHeight);
 

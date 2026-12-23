@@ -18,7 +18,7 @@ CALLS = (
     "|glCullFace|glFrontFace|glPolygonOffset"
 )
 CAPABILITIES = "DEPTH_TEST|BLEND|CULL_FACE|SCISSOR_TEST|POLYGON_OFFSET_FILL|STENCIL_TEST"
-ANY_CALL = re.compile(r"\bhandle\(\)\.id\b|\b(?:Texture|Framebuffer)Handle\s*\{\s*[A-Za-z0-9_]|\bgl[A-Z][A-Za-z0-9]*\s*\(|#include\s+[<\"](?:glad/|gpu/gl/)")
+ANY_CALL = re.compile(r"\bhandle\(\)\.id\b|\b(?:Texture|Framebuffer)Handle\s*\{\s*[A-Za-z0-9_]|\bgl[A-Z][A-Za-z0-9]*\s*\(|#include\s+[<\"](?:vulkan/|gpu/vulkan/)")
 FORBIDDEN = re.compile(
     rf"\b(?:(?:{CALLS})\s*\(|gl(?:Enable|Disable)\s*\(\s*GL_(?:{CAPABILITIES})\b"
     rf"|glGetIntegerv\s*\(\s*GL_VIEWPORT\b)"

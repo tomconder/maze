@@ -27,7 +27,7 @@ struct MeshUVTransforms {
     UVTransform diffuseTransmission;
 };
 
-// A CPU-side texture, no GL object yet: a whole KTX2 file from a baked
+// A CPU-side texture, no GPU object yet: a whole KTX2 file from a baked
 // .spnga. Safe to build on any thread.
 struct ParsedImage {
     std::string          name;
@@ -105,9 +105,9 @@ struct ParsedMesh {
 };
 
 // CPU-only parse result for a whole model. Model::buildMesh() turns it into
-// GL objects on the GL thread. Materials share images, so each image is held
-// once and meshes refer to it by index: sponza has 307 texture slots over 69
-// images.
+// GPU objects on the render thread. Materials share images, so each image is
+// held once and meshes refer to it by index: sponza has 307 texture slots over
+// 69 images.
 struct ModelData {
     std::vector<ParsedImage> images;
     std::vector<ParsedMesh>  meshes;

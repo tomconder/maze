@@ -28,7 +28,7 @@ uint32_t createQuerySet(const VkQueryType type, const uint32_t count,
     for (uint32_t i = 0; i < poolCount && i < set.pools.size(); i++) {
         if (vkCreateQueryPool(state().device.device, &info, nullptr,
                               &set.pools[i]) != VK_SUCCESS) {
-            SPONGE_GL_ERROR("Query pool of {} queries failed", count);
+            SPONGE_GPU_ERROR("Query pool of {} queries failed", count);
             for (const VkQueryPool pool : set.pools) {
                 vkDestroyQueryPool(state().device.device, pool, nullptr);
             }

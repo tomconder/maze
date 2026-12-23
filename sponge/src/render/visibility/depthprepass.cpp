@@ -43,8 +43,8 @@ void DepthPrepass::begin(const bool writeVelocity) const {
     gpu::setAttachmentColorMask(0, writeVelocity, writeVelocity, false, false);
     gpu::setAttachmentColorMask(1, true, true, true, true);
     if (writeVelocity) {
-        // Explicit zero rather than glClear, which would use the global grey
-        // clear colour and read back as ~22 pixels of bogus motion.
+        // Explicit zero rather than a clear call, which would use the global
+        // grey clear colour and read back as ~22 pixels of bogus motion.
         constexpr std::array noMotion = { 0.F, 0.F, 0.F, 0.F };
         target->clearColor(velocityAttachment, noMotion);
     }

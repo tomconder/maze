@@ -27,7 +27,7 @@ public:
     TAA& operator=(const TAA&) = delete;
 
     // Sub-pixel camera offset in NDC for frame `index`, from the Halton(2,3)
-    // sequence. Update thread: this is the only part of TAA that is not GL.
+    // sequence. Update thread: this is the only part of TAA that is not GPU.
     static glm::vec2 haltonJitter(uint32_t index, uint32_t width,
                                   uint32_t height);
 

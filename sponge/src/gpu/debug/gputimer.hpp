@@ -8,9 +8,9 @@
 
 namespace sponge::gpu::debug {
 
-// GPU time per named pass, from GL_TIME_ELAPSED queries, and the GPU time of
-// the whole frame, from GL_TIMESTAMP queries. Passes must not nest: GL allows
-// one active query per target. Results are read a few frames after they are
+// GPU time per named pass, from timestamp-pair queries, and the GPU time of
+// the whole frame, from timestamp queries. Passes must not nest: only
+// one pass is timed at a time. Results are read a few frames after they are
 // issued, so the timer never stalls the pipeline. Render thread only.
 class GpuTimer {
 public:

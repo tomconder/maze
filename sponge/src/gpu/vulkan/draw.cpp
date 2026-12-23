@@ -127,7 +127,7 @@ bool uploadBlock(vk::BoundBlock& block, VkDeviceSize& offset) {
     const VkDeviceSize start = (memory.used + uniformAlignment - 1) /
                                uniformAlignment * uniformAlignment;
     if (start + block.size > uniformMemoryBytes) {
-        SPONGE_GL_ERROR("Out of uniform memory in a frame");
+        SPONGE_GPU_ERROR("Out of uniform memory in a frame");
         return false;
     }
     std::memcpy(static_cast<uint8_t*>(memory.mapped) + start, block.data,
@@ -179,8 +179,8 @@ bool pushResources(const VkCommandBuffer     commands,
             const auto block = std::ranges::find(draw.blocks, binding.binding,
                                                  &vk::BoundBlock::binding);
             if (block == draw.blocks.end()) {
-                SPONGE_GL_ERROR("Uniform block {} is not bound",
-                                binding.binding);
+                SPONGE_GPU_ERROR("Uniform block {} is not bound",
+                                 binding.binding);
                 return false;
             }
             VkDeviceSize offset = 0;
@@ -203,8 +203,8 @@ bool pushResources(const VkCommandBuffer     commands,
                 !vk::resolveBuffer(id, handle, offset)) {
                 if (!vk::findBuffer(fallbackStorage(), buffer) ||
                     !vk::resolveBuffer(fallbackStorage(), handle, offset)) {
-                    SPONGE_GL_ERROR("Storage buffer {} is not bound",
-                                    binding.binding);
+                    SPONGE_GPU_ERROR("Storage buffer {} is not bound",
+                                     binding.binding);
                     return false;
                 }
             }
@@ -219,14 +219,14 @@ bool pushResources(const VkCommandBuffer     commands,
             vk::Image  image;
             const bool found = id != 0 && vk::findImage(id, image);
             if (found && isAttachmentLayout(image.layout)) {
-                SPONGE_GL_WARN("Texture {} on unit {} is still an attachment",
-                               id, binding.binding);
+                SPONGE_GPU_WARN("Texture {} on unit {} is still an attachment",
+                                id, binding.binding);
             }
             if (!found || isAttachmentLayout(image.layout)) {
                 if (!vk::findImage(fallbackTexture(binding.imageViewType),
                                    image)) {
-                    SPONGE_GL_ERROR("Texture unit {} is not bound",
-                                    binding.binding);
+                    SPONGE_GPU_ERROR("Texture unit {} is not bound",
+                                     binding.binding);
                     return false;
                 }
             }
@@ -238,15 +238,16 @@ bool pushResources(const VkCommandBuffer     commands,
                                     0;
             vk::Image      image;
             if (id == 0 || !vk::findImage(id, image)) {
-                SPONGE_GL_ERROR("Write image {} is not bound", binding.binding);
+                SPONGE_GPU_ERROR("Write image {} is not bound",
+                                 binding.binding);
                 return false;
             }
             images.push_back(
                 { VK_NULL_HANDLE, image.view, VK_IMAGE_LAYOUT_GENERAL });
             write.pImageInfo = &images.back();
         } else {
-            SPONGE_GL_ERROR("Descriptor type {} is not supported",
-                            static_cast<int>(binding.type));
+            SPONGE_GPU_ERROR("Descriptor type {} is not supported",
+                             static_cast<int>(binding.type));
             return false;
         }
         writes.push_back(write);
@@ -262,7 +263,7 @@ bool pushResources(const VkCommandBuffer     commands,
 bool prepareDraw(const Topology topology) {
     auto& draw = vk::drawState();
     if (draw.program == 0) {
-        SPONGE_GL_ERROR("A draw has no shader bound");
+        SPONGE_GPU_ERROR("A draw has no shader bound");
         return false;
     }
     if (!ensurePass()) {
@@ -373,7 +374,7 @@ void bindWriteImage(const uint32_t unit, const TextureHandle texture,
                     const ColorFormat) {
     auto& writeImages = vulkan::drawState().writeImages;
     if (unit >= writeImages.size()) {
-        SPONGE_GL_ERROR("Write image unit {} is out of range", unit);
+        SPONGE_GPU_ERROR("Write image unit {} is out of range", unit);
         return;
     }
     writeImages[unit] = texture.id;

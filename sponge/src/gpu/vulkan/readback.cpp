@@ -36,7 +36,7 @@ bool makeHostBuffer(const VkDeviceSize size, HostBuffer& out) {
     VmaAllocationInfo result{};
     if (vmaCreateBuffer(vk::state().allocator, &info, &allocation, &out.handle,
                         &out.allocation, &result) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("Readback buffer of {} bytes failed", size);
+        SPONGE_GPU_ERROR("Readback buffer of {} bytes failed", size);
         return false;
     }
     out.mapped = result.pMappedData;
@@ -116,13 +116,13 @@ Image readTexture(const TextureHandle texture) {
     vk::Image image;
     if (!vk::findImage(texture.id, image) ||
         image.aspect != VK_IMAGE_ASPECT_COLOR_BIT) {
-        SPONGE_GL_ERROR("Readback of texture {} failed", texture.id);
+        SPONGE_GPU_ERROR("Readback of texture {} failed", texture.id);
         return {};
     }
     const TexelLayout texel = layoutOf(image.format);
     if (texel.channels == 0) {
-        SPONGE_GL_ERROR("Readback of format {} is not supported",
-                        static_cast<int>(image.format));
+        SPONGE_GPU_ERROR("Readback of format {} is not supported",
+                         static_cast<int>(image.format));
         return {};
     }
     const size_t texels = static_cast<size_t>(image.width) * image.height;

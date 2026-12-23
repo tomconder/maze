@@ -172,8 +172,8 @@ VkPipeline buildPipeline(const Program& program, const ProgramLayout& layout,
                 std::ranges::find(draw.layout.attributes, input.location,
                                   &VertexAttribute::location);
             if (found == draw.layout.attributes.end()) {
-                SPONGE_GL_ERROR("{}: the vertex array has no attribute {}",
-                                program.name, input.location);
+                SPONGE_GPU_ERROR("{}: the vertex array has no attribute {}",
+                                 program.name, input.location);
                 return VK_NULL_HANDLE;
             }
             attributes.push_back(
@@ -294,7 +294,7 @@ VkPipeline buildPipeline(const Program& program, const ProgramLayout& layout,
     VkPipeline pipeline = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(vulkan::state().device.device, table.cache, 1,
                                   &info, nullptr, &pipeline) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("Pipeline for {} failed", program.name);
+        SPONGE_GPU_ERROR("Pipeline for {} failed", program.name);
         return VK_NULL_HANDLE;
     }
     return pipeline;
@@ -320,7 +320,7 @@ bool computePipelineFor(DrawPipeline& out) {
     }
     if (program.stages.size() != 1 ||
         program.stages.front()->stage != VK_SHADER_STAGE_COMPUTE_BIT) {
-        SPONGE_GL_ERROR("{} is not a compute program", program.name);
+        SPONGE_GPU_ERROR("{} is not a compute program", program.name);
         return false;
     }
 
@@ -347,7 +347,7 @@ bool computePipelineFor(DrawPipeline& out) {
         VkPipeline pipeline = VK_NULL_HANDLE;
         if (vkCreateComputePipelines(state().device.device, table.cache, 1,
                                      &info, nullptr, &pipeline) != VK_SUCCESS) {
-            SPONGE_GL_ERROR("Pipeline for {} failed", program.name);
+            SPONGE_GPU_ERROR("Pipeline for {} failed", program.name);
             return false;
         }
         found = table.pipelines.emplace(key, pipeline).first;

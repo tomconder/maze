@@ -7,7 +7,7 @@
 namespace sponge::asset {
 // What a baked model stores and what the GPU reads: 28 bytes, not 48.
 // normal and tangent are signed normalized 10:10:10:2 integers
-// (GL_INT_2_10_10_10_REV). The GPU turns them back into floats on fetch,
+// (packed 2_10_10_10). The GPU turns them back into floats on fetch,
 // so the shaders still read float3 / float4. Positions and UVs stay float:
 // Sponza's UVs reach 32, where a half float is off by 1/64 of a tile.
 struct PackedVertex {

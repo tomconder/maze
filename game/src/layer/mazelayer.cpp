@@ -380,7 +380,7 @@ void MazeLayer::onEvent(Event& event) {
 }
 
 bool MazeLayer::onUpdate(const double elapsedTime) {
-    // Update thread only — no GL calls.
+    // Update thread only — no GPU calls.
     if (!resourcesReady.load(std::memory_order_acquire)) {
         return true;
     }
@@ -687,7 +687,7 @@ void MazeLayer::applyPendingChanges() {
 
 void MazeLayer::onRender() {
     SPONGE_PROFILE_SECTION("onRender");
-    // Render thread only — all GL calls here.
+    // Render thread only — all GPU calls here.
     applyPendingChanges();
 
     // Read the latest snapshot from the update thread.
@@ -775,15 +775,15 @@ void MazeLayer::onRender() {
     {
         SPONGE_PROFILE_SECTION("opaque setup");
         // Depth is already in the buffer from the prepass, so the opaque pass
-        // draws with GL_LEQUAL and depth writes off: zero overdraw.
+        // draws with LessEqual and depth writes off: zero overdraw.
         constexpr sponge::gpu::PipelineState opaqueState{
             .depthFunc  = DepthFunc::LessEqual,
             .depthWrite = false,
         };
         sceneTarget->begin(opaqueState);
 
-        // Blit prepass depth in so the opaque pass can use GL_LEQUAL (zero
-        // overdraw). Both FBOs use GL_DEPTH_COMPONENT24.
+        // Blit prepass depth in so the opaque pass can use LessEqual (zero
+        // overdraw). Both targets use the same depth format.
         prepass->target().blitDepthToBound();
         sponge::gpu::clearColor();
     }
@@ -792,8 +792,8 @@ void MazeLayer::onRender() {
     Maze::get().getCaptureHooks().checkLod(prepassIndices, opaqueIndices);
 
     // The cubes are in the prepass too, so their depth is already in the
-    // buffer — GL_LESS would reject every one of their fragments. They stay
-    // on the opaque pass's GL_LEQUAL / depth-write-off state.
+    // buffer — Less would reject every one of their fragments. They stay
+    // on the opaque pass's LessEqual / depth-write-off state.
     prepass->drawLightCubes(frame, sceneDesc.lighting.point.debugCubeScale);
 
     if (planarDrawn) {
@@ -963,7 +963,7 @@ bool MazeLayer::onWindowResize(const WindowResizeEvent& event) const {
 }
 
 void MazeLayer::queueResize(const uint32_t w, const uint32_t h) const {
-    // Defer GL viewport/FXAA resize to onRender() on the render thread.
+    // Defer viewport/FXAA resize to onRender() on the render thread.
     // Store dimensions before setting the flag so the release fence on
     // pendingResize makes the relaxed store visible to the acquire reader.
     pendingResizeDimensions.store((static_cast<uint64_t>(w) << 32U) |

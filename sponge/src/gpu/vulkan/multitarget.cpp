@@ -42,7 +42,7 @@ void MultiTarget::blitDepthToBound() const {
     if (s.pass.commands == VK_NULL_HANDLE ||
         !vulkan::findFramebuffer(s.pass.framebuffer, bound) ||
         bound.depth == 0) {
-        SPONGE_GL_ERROR("No depth buffer to copy the depth into");
+        SPONGE_GPU_ERROR("No depth buffer to copy the depth into");
         return;
     }
     vulkan::copyImage(depthTexture, bound.depth);

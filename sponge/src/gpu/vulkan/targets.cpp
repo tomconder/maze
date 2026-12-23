@@ -17,7 +17,7 @@ bool beginTargetRendering(const uint32_t              framebuffer,
 
     Framebuffer target;
     if (!findFramebuffer(framebuffer, target) || target.colors.empty()) {
-        SPONGE_GL_ERROR("Unknown framebuffer {}", framebuffer);
+        SPONGE_GPU_ERROR("Unknown framebuffer {}", framebuffer);
         return false;
     }
 

@@ -6,7 +6,7 @@ A game engine featuring a nice walk through a maze.
 
 ## Features
 
-* OpenGL and C++ for Windows and Linux
+* Vulkan and C++ for Windows and Linux
 * Physically based rendering with glTF 2.0 materials, clear coat and diffuse transmission
 * Point and directional lights with clustered light culling
 * Exponential variance shadow maps

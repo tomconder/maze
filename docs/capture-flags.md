@@ -50,7 +50,7 @@ maze.exe --capture-frames=600 --dump-nan-stats
 * `--dump-yoga`: with `--capture-menu=<name>`, write that menu's Yoga tree as
   JSX for yogalayout.dev/playground to `capture_menu_<name>.jsx` at the
   `--capture-size` window size (default 1600x900) and exit. No window or
-  OpenGL is used. The tree has every row part (sliders, select lists,
+  a GPU is used. The tree has every row part (sliders, select lists,
   checkboxes, buttons). The display tab lists three aspect ratios and four
   resolutions in place of what a monitor reports, so its dot counts and
   value width can differ from a run on a real monitor.
@@ -62,7 +62,7 @@ maze.exe --capture-frames=600 --dump-nan-stats
   cache would otherwise draw them once and hide their cost), and `gputimer` turns the GPU timer off. Without
   `--dump-nan-stats`, the run also writes `capture_timing.txt` (mean, p50, p95 frame time, a `gpu frame` line, and one `gpu` line per pass
   with its GPU time) from the frames after a 60 frame warm-up. Pass times come
-  from `GL_TIME_ELAPSED` queries, so they hold in a debug build; only the CPU
+  from timestamp queries, so they hold in a debug build; only the CPU
   side is slower there. Use a release build with `ENABLE_CAPTURE` for CPU
   times and frame rate. `gpu frame` has two GPU clock times: the span, from
   the start of `onRender()` to its last pass, and the period, from one frame

@@ -105,7 +105,7 @@ void barrier(Barrier kind);
 // the whole frame.
 void flush();
 
-// Names the GL calls between pushGroup() and popGroup() in a RenderDoc or
+// Names the GPU calls between pushGroup() and popGroup() in a RenderDoc or
 // Nsight capture. Calls must pair. The name need not end in a null.
 void pushGroup(std::string_view name);
 void popGroup();

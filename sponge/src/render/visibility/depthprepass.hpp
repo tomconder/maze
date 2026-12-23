@@ -19,7 +19,7 @@ public:
     DepthPrepass& operator=(const DepthPrepass&) = delete;
 
     // Binds the FBO and clears it for the prepass draw: depth writes on
-    // (GL_LESS), blending off, velocity masked to writeVelocity, velocity and
+    // (Less), blending off, velocity masked to writeVelocity, velocity and
     // normal cleared to zero. end() restores blending and the colour mask and
     // binds the default framebuffer.
     void begin(bool writeVelocity) const;
@@ -31,7 +31,7 @@ public:
     void unbind() const;
 
     // Copies the prepass depth into the bound draw framebuffer. The target
-    // must use GL_DEPTH_COMPONENT24 and be the same size.
+    // must use the prepass depth format and be the same size.
     void blitDepthToBound() const;
 
     void resize(uint32_t newWidth, uint32_t newHeight);

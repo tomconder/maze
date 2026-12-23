@@ -11,7 +11,7 @@ enum class ColorFormat : uint8_t { R16F, Rg16F, Rgb16F, Rgba16F, Rgba32F };
 
 enum class DepthFormat : uint8_t { None, D24 };
 
-// The attachment formats of a render target. A GL pass does not need them. A
+// The attachment formats of a render target. A pass does not need them. A
 // backend that builds a pipeline from the shader, the state and the target
 // does.
 struct TargetFormats {

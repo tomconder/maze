@@ -79,14 +79,14 @@ BitmapFont::BitmapFont(const FontCreateInfo& createInfo) {
     std::string error;
     const auto  bytes = sponge::asset::read(path, error);
     if (!error.empty()) {
-        SPONGE_GL_ERROR("Unable to read font: {}", error);
+        SPONGE_GPU_ERROR("Unable to read font: {}", error);
         return;
     }
 
     std::span<const uint8_t> atlas;
     font = sponge::asset::font::read(bytes, atlas, error);
     if (!error.empty()) {
-        SPONGE_GL_ERROR("{}: {}", path, error);
+        SPONGE_GPU_ERROR("{}: {}", path, error);
         return;
     }
 

@@ -64,7 +64,7 @@ float tabIconSize(float windowWidth);
 float tabGap(float windowWidth);
 
 // Builds the dot and label nodes of a tab the first time and sizes them every
-// time. Needs the window width and the label size, no GL.
+// time. Needs the window width and the label size, no GPU.
 void layoutTab(YGNodeRef tab, float windowWidth, const TextSize& label);
 
 // The size of every tab label at the menu font size for the window width.

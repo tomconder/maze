@@ -64,7 +64,7 @@ using sponge::render::BitmapFont;
 
 const sponge::render::Sprite& promptSprite(const std::string_view name) {
     // The baked UI sprite sheet: the input prompt icons. Built on first use,
-    // which needs a current GL context.
+    // which needs a current GPU context.
     static const sponge::render::SpriteAtlas atlas{ "ui", "textures/ui.ktx2" };
     return atlas.sprite(name);
 }

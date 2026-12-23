@@ -28,7 +28,7 @@ void CubeMap::generateMipmaps() const {
 
 void CubeMap::copyLevel0From(const CubeMap& source) const {
     if (source.size != size) {
-        SPONGE_GL_ERROR("Cube copy from {} to {}", source.size, size);
+        SPONGE_GPU_ERROR("Cube copy from {} to {}", source.size, size);
         return;
     }
     vulkan::copyImage(source.id, id);

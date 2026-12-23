@@ -6,7 +6,7 @@ description: "Use before changing code in sponge/src outside platform/, gpu/, re
 # Engine Core
 
 Platform-agnostic sponge engine: layer stack, events, input *types*, settings, logging, Worker, CPU-side scene types.
-Does NOT own windowing, GL, or OS file shims — see the `platform-backends` skill.
+Does NOT own windowing, Vulkan, or OS file shims — see the `platform-backends` skill.
 Does NOT own maze gameplay — see the `game` skill.
 
 ## Entry Points
@@ -26,8 +26,8 @@ Does NOT own maze gameplay — see the `game` skill.
 
 ## Contracts & Invariants
 
-* No GLFW, OpenGL, or OS APIs in this tree.
-* `Layer::runsOnUpdateThread()` defaults to `false`: `onUpdate()` runs on the **render** thread (GL context current; `onRender()` unused). Opt in with `true` only when update work must be GL-free and overlap render; then `onUpdate()` must issue **no GL calls** and `onRender()` does the GPU work.
+* No GLFW, Vulkan, or OS APIs in this tree.
+* `Layer::runsOnUpdateThread()` defaults to `false`: `onUpdate()` runs on the **render** thread (GPU context current; `onRender()` unused). Opt in with `true` only when update work must be GPU-free and overlap render; then `onUpdate()` must issue **no GPU calls** and `onRender()` does the GPU work.
 * `onFrameSync()` runs on the **main** thread while both workers are idle. Publish the snapshot render[N] will read here — never a slot the update thread might still write.
 * `Worker` is kick-then-wait. Do not kick a worker that still has a task; the Application loop owns that discipline.
 * New `GameAction` values go in `input/gameaction.hpp` and get bound in `ActionMap::buildDefaultBindings()` (`input/actionmap.cpp`). Game code reads `InputSnapshot`, not raw keys.
@@ -42,10 +42,10 @@ New setting: `Settings::get*` / `set` with a dotted key; persist with `Settings:
 
 ## Anti-patterns
 
-* Don't call GLFW/GL from this tree; extend `platform/` instead.
+* Don't call GLFW/Vulkan from this tree; extend `platform/` instead.
 * Don't put maze-specific types here (`MazeRenderFrame` belongs in `game/src/thread/`).
-* Don't put GL code in `asset/` or `math/` — that goes in `render/`.
-* Don't assume `onUpdate()` is GL-free; it isn't unless `runsOnUpdateThread()` is true.
+* Do not put GPU code in `asset/` or `math/` — that goes in `render/`.
+* Don't assume `onUpdate()` is GPU-free; it isn't unless `runsOnUpdateThread()` is true.
 
 ## Related Context
 

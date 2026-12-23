@@ -28,7 +28,7 @@ static_assert(static_cast<int>(Level::Critical) ==
 namespace {
 std::shared_ptr<spdlog::logger> appLogger;
 std::shared_ptr<spdlog::logger> coreLogger;
-std::shared_ptr<spdlog::logger> glLogger;
+std::shared_ptr<spdlog::logger> gpuLogger;
 
 std::shared_ptr<spdlog::logger>
     registerLogger(const std::string&                   name,
@@ -61,13 +61,13 @@ void Log::init(const std::string& logfile) {
 
     coreLogger = registerLogger("SPONGE", sinks);
     appLogger  = registerLogger("APP", sinks);
-    glLogger   = registerLogger("OPENGL", sinks);
+    gpuLogger  = registerLogger("GPU", sinks);
 }
 
 void Log::shutdown() {
     appLogger.reset();
     coreLogger.reset();
-    glLogger.reset();
+    gpuLogger.reset();
     spdlog::shutdown();
 }
 
@@ -76,7 +76,7 @@ void Log::addSink(const spdlog::sink_ptr& sink, const std::string& pattern) {
 
     coreLogger->sinks().emplace_back(sink);
     appLogger->sinks().emplace_back(sink);
-    glLogger->sinks().emplace_back(sink);
+    gpuLogger->sinks().emplace_back(sink);
 }
 
 void Log::write(const Channel channel, const Level level, const char* file,
@@ -84,7 +84,7 @@ void Log::write(const Channel channel, const Level level, const char* file,
                 const fmt::string_view format, const fmt::format_args args) {
     const auto& logger   = channel == Channel::App  ? appLogger :
                            channel == Channel::Core ? coreLogger :
-                                                      glLogger;
+                                                      gpuLogger;
     const auto  spdLevel = static_cast<spdlog::level::level_enum>(level);
     if (!logger->should_log(spdLevel)) {
         return;

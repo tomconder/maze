@@ -11,7 +11,7 @@ class sink;
 }  // namespace spdlog::sinks
 
 namespace sponge::logging {
-enum class Channel { App, Core, Gl };
+enum class Channel { App, Core, Gpu };
 
 // values match spdlog::level::level_enum and SPDLOG_ACTIVE_LEVEL
 enum class Level { Trace, Debug, Info, Warn, Error, Critical };
@@ -105,12 +105,12 @@ static_assert(SPDLOG_ACTIVE_LEVEL >= 0 && SPDLOG_ACTIVE_LEVEL <= 6);
 #define SPONGE_CORE_ERROR(...)    SPONGE_LOG_ERROR(Core, __VA_ARGS__)
 #define SPONGE_CORE_CRITICAL(...) SPONGE_LOG_CRITICAL(Core, __VA_ARGS__)
 
-#define SPONGE_GL_TRACE(...)    SPONGE_LOG_TRACE(Gl, __VA_ARGS__)
-#define SPONGE_GL_DEBUG(...)    SPONGE_LOG_DEBUG(Gl, __VA_ARGS__)
-#define SPONGE_GL_INFO(...)     SPONGE_LOG_INFO(Gl, __VA_ARGS__)
-#define SPONGE_GL_WARN(...)     SPONGE_LOG_WARN(Gl, __VA_ARGS__)
-#define SPONGE_GL_ERROR(...)    SPONGE_LOG_ERROR(Gl, __VA_ARGS__)
-#define SPONGE_GL_CRITICAL(...) SPONGE_LOG_CRITICAL(Gl, __VA_ARGS__)
+#define SPONGE_GPU_TRACE(...)    SPONGE_LOG_TRACE(Gpu, __VA_ARGS__)
+#define SPONGE_GPU_DEBUG(...)    SPONGE_LOG_DEBUG(Gpu, __VA_ARGS__)
+#define SPONGE_GPU_INFO(...)     SPONGE_LOG_INFO(Gpu, __VA_ARGS__)
+#define SPONGE_GPU_WARN(...)     SPONGE_LOG_WARN(Gpu, __VA_ARGS__)
+#define SPONGE_GPU_ERROR(...)    SPONGE_LOG_ERROR(Gpu, __VA_ARGS__)
+#define SPONGE_GPU_CRITICAL(...) SPONGE_LOG_CRITICAL(Gpu, __VA_ARGS__)
 
 #define SPONGE_TRACE(...)    SPONGE_LOG_TRACE(App, __VA_ARGS__)
 #define SPONGE_DEBUG(...)    SPONGE_LOG_DEBUG(App, __VA_ARGS__)

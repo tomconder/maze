@@ -35,7 +35,7 @@ constexpr glm::vec4 fillColor{ 0.8F, 0.8F, 0.8F, 1.F };
 constexpr glm::vec3 percentTextColor{ 1.F, 1.F, 1.F };
 
 // CPU time for mesh builds in one loading frame. A step is not divided, so a
-// frame can run longer by one step. GL uploads that the driver completes later
+// frame can run longer by one step. GPU uploads that the driver completes later
 // do not count.
 constexpr std::chrono::milliseconds buildBudget{ 8 };
 }  // namespace

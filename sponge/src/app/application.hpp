@@ -187,8 +187,8 @@ private:
 
     ApplicationSpecification appSpec;
 
-    // One update thread (game logic, no GL) and one render thread (owns the GL
-    // context).
+    // One update thread (game logic, no GPU) and one render thread (owns the
+    // GPU context).
     thread::Worker renderThread;
     thread::Worker updateThread;
 
@@ -198,7 +198,7 @@ private:
     // render thread reads it.
     double renderElapsedTime{ 0.0 };
 
-    // Render thread only: set once it has taken the GL context.
+    // Render thread only: set once it has taken the GPU context.
     bool renderContextAcquired = false;
 
     // Signals quit from a render-thread layer back to the main loop.
@@ -210,7 +210,7 @@ private:
     sponge::app::RequestQueue mainThreadRequests;
 
     // Calls from other threads that must run on the render thread, which owns
-    // the GL context.
+    // the GPU context.
     sponge::app::RequestQueue renderThreadRequests;
 
     std::atomic<uint32_t> frameRateCap{ 0 };

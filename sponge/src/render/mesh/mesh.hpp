@@ -118,7 +118,7 @@ public:
     }
 
     // Null until initShader() runs. Every Mesh calls it, so a scene with no
-    // models has to call it itself. GL thread only.
+    // models has to call it itself. render thread only.
     static void initShader();
 
     static std::shared_ptr<gpu::Shader> getShader() {
