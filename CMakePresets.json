@@ -148,11 +148,10 @@
         {
             "name": "windows-debug-vkbackend",
             "displayName": "Windows x64 - Debug with the Vulkan backend",
-            "description": "The engine on the Vulkan backend. ImGui is off until it has a Vulkan backend.",
+            "description": "The engine on the Vulkan backend.",
             "inherits": ["windows-debug-vulkan"],
             "cacheVariables": {
-                "GPU_BACKEND": "VULKAN",
-                "ENABLE_IMGUI": "OFF"
+                "GPU_BACKEND": "VULKAN"
             }
         },
         {
