@@ -1,5 +1,6 @@
 #include "gpu/indexbuffer.hpp"
 
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 
 namespace sponge::gpu {
@@ -10,7 +11,7 @@ IndexBuffer::IndexBuffer(const uint32_t* indices, const std::size_t size) {
 }
 
 IndexBuffer::~IndexBuffer() {
-    glDeleteBuffers(1, &id);
+    destroyLater(ObjectKind::Buffer, id);
 }
 
 }  // namespace sponge::gpu

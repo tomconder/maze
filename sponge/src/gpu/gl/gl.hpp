@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/format.hpp"
 #include "logging/log.hpp"
 
 #include <glad/gl.h>
@@ -21,6 +22,38 @@ inline void labelObject([[maybe_unused]] const GLenum           identifier,
     glObjectLabel(identifier, id, static_cast<GLsizei>(name.size()),
                   name.data());
 #endif
+}
+
+inline GLenum internalFormat(const ColorFormat format) {
+    switch (format) {
+        case ColorFormat::R16F:
+            return GL_R16F;
+        case ColorFormat::Rg16F:
+            return GL_RG16F;
+        case ColorFormat::Rgb16F:
+            return GL_RGB16F;
+        case ColorFormat::Rgba16F:
+            return GL_RGBA16F;
+        case ColorFormat::Rgba32F:
+            return GL_RGBA32F;
+    }
+    return GL_RGB16F;
+}
+
+// The channels of an upload for a colour format.
+inline GLenum pixelFormat(const ColorFormat format) {
+    switch (format) {
+        case ColorFormat::R16F:
+            return GL_RED;
+        case ColorFormat::Rg16F:
+            return GL_RG;
+        case ColorFormat::Rgb16F:
+            return GL_RGB;
+        case ColorFormat::Rgba16F:
+        case ColorFormat::Rgba32F:
+            return GL_RGBA;
+    }
+    return GL_RGBA;
 }
 
 // FBO attachment: immutable storage, no mip chain. Wrap is always

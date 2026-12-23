@@ -1,7 +1,7 @@
 #include "render/draw/cube.hpp"
 
 #include "gpu/assetmanager.hpp"
-#include "gpu/gl/gl.hpp"
+#include "gpu/commands.hpp"
 #include "logging/log.hpp"
 #include "render/draw/unitcube.hpp"
 
@@ -39,8 +39,9 @@ void Cube::setInstances(const std::span<const Instance> data) const {
 void Cube::renderInstanced(const int count) const {
     instances.bindBase(8);
     vao->bind();
-    glDrawArraysInstanced(GL_TRIANGLES, 0, unitCubeVertexCount,
-                          std::min(count, maxInstances));
+    gpu::drawArraysInstanced(
+        gpu::Topology::Triangles, unitCubeVertexCount,
+        static_cast<uint32_t>(std::min(count, maxInstances)));
     vao->unbind();
 }
 

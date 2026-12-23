@@ -1,7 +1,6 @@
 #include "render/light/planarreflection.hpp"
 
 #include "gpu/commands.hpp"
-#include "gpu/gl/gl.hpp"
 #include "gpu/pass.hpp"
 #include "logging/log.hpp"
 

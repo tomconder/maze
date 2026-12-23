@@ -2,6 +2,7 @@
 
 #include "asset/assetfiles.hpp"
 #include "asset/format/ktx2.hpp"
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
 
@@ -58,7 +59,7 @@ Texture::Texture(const TextureCreateInfo& createInfo) {
 }
 
 Texture::~Texture() {
-    glDeleteTextures(1, &id);
+    destroyLater(ObjectKind::Texture, id);
 }
 
 void Texture::loadFromFile(const std::string& assetName, const uint8_t flag) {

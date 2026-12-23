@@ -1,5 +1,6 @@
 #include "gpu/ssbo.hpp"
 
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 
 namespace sponge::gpu {
@@ -11,7 +12,7 @@ SSBO::SSBO(const std::size_t bytes) {
 }
 
 SSBO::~SSBO() {
-    glDeleteBuffers(1, &id);
+    destroyLater(ObjectKind::Buffer, id);
 }
 
 void SSBO::update(const void* data, const std::size_t bytes) const {

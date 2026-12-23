@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/cubemap.hpp"
 #include "gpu/shader.hpp"
 #include "gpu/texture.hpp"
 #include "gpu/texturehandle.hpp"
@@ -48,11 +49,11 @@ public:
     void prefilter() const;
 
     gpu::TextureHandle getTexture() const {
-        return gpu::TextureHandle{ resultCube };
+        return resultCube.handle();
     }
 
     gpu::TextureHandle getIrradiance() const {
-        return gpu::TextureHandle{ irradianceCube };
+        return irradianceCube.handle();
     }
 
     // View matrix for a GL cube face at position, with the up vectors the
@@ -60,11 +61,11 @@ public:
     static glm::mat4 faceView(const glm::vec3& position, int face);
 
 private:
-    uint32_t                     fbo            = 0;
-    uint32_t                     depthRbo       = 0;
-    uint32_t                     captureCube    = 0;
-    uint32_t                     resultCube     = 0;
-    uint32_t                     irradianceCube = 0;
+    gpu::CubeMap                 captureCube;
+    gpu::CubeMap                 resultCube;
+    gpu::CubeMap                 irradianceCube;
+    gpu::CubeFaceTarget          faceTarget;
+    gpu::CubeFaceTarget          colorTarget;
     std::shared_ptr<gpu::Shader> shader;
     std::shared_ptr<gpu::Shader> irradianceShader;
     std::shared_ptr<gpu::Shader> skyShader;

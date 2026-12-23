@@ -2,7 +2,6 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl/gl.hpp"
 #include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
@@ -20,9 +19,6 @@
 namespace sponge::render {
 using gpu::AssetManager;
 
-constexpr auto momentFormats =
-    gpu::makeFormats({ gpu::ColorFormat::Rgba32F }, gpu::DepthFormat::D24);
-
 inline const std::string ShadowMap::shaderName = "shadowmap_evsm";
 
 // Moments of a caster at the far plane (depth 1): nothing in front of any
@@ -35,77 +31,30 @@ static const std::array<float, 4> farMoments = {
 
 ShadowMap::ShadowMap(const uint32_t res) :
     shadowHeight(std::min(res, maxResolution)),
-    shadowWidth(std::min(res, maxResolution)) {
+    shadowWidth(std::min(res, maxResolution)),
+    // Moment array (RGBA32F): the first two moments of exp(c * depth) in the
+    // red and green channels and of -exp(-c * depth) in the blue and alpha
+    // channels. One layer per cascade. Outside a cascade's frustum the
+    // moments must read as fully lit, which is what the border colour
+    // encodes.
+    moments({ .name   = "EVSM moments",
+              .width  = shadowWidth,
+              .height = shadowHeight,
+              .layers = maxCascades,
+              .format = gpu::ColorFormat::Rgba32F,
+              .border = farMoments }) {
     createTextures();
-    createFramebuffers();
     createShaders();
 }
 
-ShadowMap::~ShadowMap() {
-    glDeleteFramebuffers(static_cast<GLsizei>(maxCascades), momentFbos.data());
-    glDeleteTextures(static_cast<GLsizei>(maxCascades), momentViews.data());
-    glDeleteTextures(1, &momentArray);
-    glDeleteRenderbuffers(1, &depthRbo);
-}
+ShadowMap::~ShadowMap() = default;
 
 void ShadowMap::createTextures() {
-    // Moment array (RGBA32F): the first two moments of exp(c * depth) in the
-    // red and green channels and of -exp(-c * depth) in the blue and alpha
-    // channels. One layer per cascade.
-    glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &momentArray);
-    glTextureStorage3D(
-        momentArray, 1, GL_RGBA32F, static_cast<GLsizei>(shadowWidth),
-        static_cast<GLsizei>(shadowHeight), static_cast<GLsizei>(maxCascades));
-
-    // glTextureView needs a name that has no target yet, so these come from
-    // glGenTextures; glCreateTextures would fix the target to 2D too soon.
-    glGenTextures(static_cast<GLsizei>(maxCascades), momentViews.data());
-    for (uint32_t i = 0; i < maxCascades; i++) {
-        glTextureView(momentViews[i], GL_TEXTURE_2D, momentArray, GL_RGBA32F, 0,
-                      1, i, 1);
-    }
-
-    // A view does not inherit the parent's sampler state, so the array and
-    // each view get the same one. Outside a cascade's frustum the moments
-    // must read as fully lit, which is what the border colour encodes.
-    const auto setSampler = [](const uint32_t texture) {
-        glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTextureParameteri(texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-        glTextureParameteri(texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        glTextureParameterfv(texture, GL_TEXTURE_BORDER_COLOR,
-                             farMoments.data());
-    };
-    setSampler(momentArray);
-    for (const auto view : momentViews) {
-        setSampler(view);
-    }
-
     // Blur ping-pong texture (same format)
     blurTarget = gpu::RenderTarget({ .name   = "EVSM blur",
                                      .width  = shadowWidth,
                                      .height = shadowHeight,
                                      .format = gpu::ColorFormat::Rgba32F });
-
-    // Depth renderbuffer for depth testing during the moment-writing pass,
-    // shared by every cascade because only one is drawn at a time
-    depthRbo = gpu::createDepthRenderbuffer(shadowWidth, shadowHeight);
-}
-
-void ShadowMap::createFramebuffers() {
-    // Moment FBOs: colour = one layer of momentArray, depth = depthRbo
-    glCreateFramebuffers(static_cast<GLsizei>(maxCascades), momentFbos.data());
-    for (uint32_t i = 0; i < maxCascades; i++) {
-        glNamedFramebufferTextureLayer(momentFbos[i], GL_COLOR_ATTACHMENT0,
-                                       momentArray, 0, static_cast<GLint>(i));
-        glNamedFramebufferRenderbuffer(momentFbos[i], GL_DEPTH_ATTACHMENT,
-                                       GL_RENDERBUFFER, depthRbo);
-        if (glCheckNamedFramebufferStatus(momentFbos[i], GL_FRAMEBUFFER) !=
-            GL_FRAMEBUFFER_COMPLETE) {
-            SPONGE_GL_CRITICAL("EVSM moment framebuffer {} is not complete!",
-                               i);
-        }
-    }
 }
 
 void ShadowMap::createShaders() {
@@ -151,8 +100,11 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
     // Downsample pass: read the cascade's layer → write blurTarget
     blurDownShader->bind();
     blurDownShader->setFloat("offset", 1.F);
-    gpu::beginPass({ .target = blurTarget.framebuffer(), .state = blurState });
-    glBindTextureUnit(0, momentViews[cascade]);
+    const std::array downReads{ moments.layerView(cascade) };
+    gpu::beginPass({ .target = blurTarget.framebuffer(),
+                     .state  = blurState,
+                     .reads  = downReads });
+    gpu::bindTexture(0, moments.layerView(cascade));
     quad.draw();
     gpu::endPass();
     blurDownShader->unbind();
@@ -160,16 +112,18 @@ void ShadowMap::applyBlur(const uint32_t cascade) const {
     // Upsample pass: read blurTarget → write the cascade's layer
     blurUpShader->bind();
     blurUpShader->setFloat("offset", 1.F);
-    gpu::beginPass({ .target = { momentFbos[cascade], momentFormats },
-                     .state  = blurState });
-    glBindTextureUnit(0, blurTarget.texture().id);
+    const std::array upReads{ blurTarget.texture() };
+    gpu::beginPass({ .target = moments.attach(cascade),
+                     .state  = blurState,
+                     .reads  = upReads });
+    gpu::bindTexture(0, blurTarget.texture());
     quad.draw();
     gpu::endPass();
     blurUpShader->unbind();
 }
 
 void ShadowMap::bind(const uint32_t cascade) const {
-    gpu::beginPass({ .target     = { momentFbos[cascade], momentFormats },
+    gpu::beginPass({ .target     = moments.attach(cascade),
                      .width      = shadowWidth,
                      .height     = shadowHeight,
                      .clearColor = farMoments,
@@ -186,7 +140,7 @@ void ShadowMap::unbind(const uint32_t cascade) const {
 }
 
 void ShadowMap::bindTexture(const uint8_t unit) const {
-    glBindTextureUnit(unit, momentArray);
+    gpu::bindTexture(unit, moments.texture());
 }
 
 uint32_t ShadowMap::getHeight() const {

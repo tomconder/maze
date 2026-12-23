@@ -4,7 +4,6 @@
 #include "asset/format/font.hpp"
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl/gl.hpp"
 #include "gpu/texture.hpp"
 #include "logging/log.hpp"
 
@@ -70,7 +69,7 @@ BitmapFont::BitmapFont(const FontCreateInfo& createInfo) {
     const auto quadIndices = makeQuadIndices();
     ebo                    = std::make_unique<gpu::IndexBuffer>(
         quadIndices.data(), quadIndices.size() * sizeof(uint32_t));
-    vao->setVertexBuffer(*vbo, 4 * sizeof(GLfloat));
+    vao->setVertexBuffer(*vbo, 4 * sizeof(float));
     vao->setIndexBuffer(*ebo);
 
     constexpr uint32_t pos = 0;
@@ -212,8 +211,8 @@ void BitmapFont::render(const std::string_view text, const glm::vec2& position,
     vbo->update(batchVertices.data(),
                 glyphCount * vertexCount * sizeof(glm::vec2));
 
-    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(glyphCount * indexCount),
-                   GL_UNSIGNED_INT, nullptr);
+    gpu::drawIndexed(
+        { .indexCount = static_cast<uint32_t>(glyphCount * indexCount) });
 }
 
 void BitmapFont::endPass() {

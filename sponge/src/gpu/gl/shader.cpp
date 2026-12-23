@@ -1,7 +1,9 @@
 #include "gpu/shader.hpp"
 
 #include "debug/profiler.hpp"
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
+#include "gpu/hazardcheck.hpp"
 #include "gpu/shaderutils.hpp"
 #include "logging/log.hpp"
 
@@ -66,13 +68,14 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
 
 Shader::~Shader() {
     for (const auto& block : uboBlocks) {
-        glDeleteBuffers(1, &block.buffer);
+        destroyLater(ObjectKind::Buffer, block.buffer);
     }
-    glDeleteProgram(program);
+    destroyLater(ObjectKind::Program, program);
 }
 
 void Shader::bind() const {
     SPONGE_PROFILE_SECTION("Shader::bind");
+    checkNoPendingWrites();
     glUseProgram(program);
     for (const auto& block : uboBlocks) {
         glBindBufferBase(GL_UNIFORM_BUFFER, block.binding, block.buffer);
@@ -93,72 +96,52 @@ void Shader::unbind() const {
     glUseProgram(0);
 }
 
-void Shader::dispatch(const uint32_t groupsX, const uint32_t groupsY,
-                      const uint32_t groupsZ) const {
+void Shader::dispatch(const Barrier writes, const uint32_t groupsX,
+                      const uint32_t groupsY, const uint32_t groupsZ) const {
     assert(program != 0);
     bind();
     glDispatchCompute(groupsX, groupsY, groupsZ);
+    noteWrite(writes);
     unbind();
 }
 
 void Shader::setBoolean(const std::string_view name, const bool value) const {
     uint32_t v = value ? 1u : 0u;
-    if (!trySetInUBO(name, &v, sizeof(v))) {
-        glProgramUniform1ui(program, getUniformLocation(name), v);
-    }
+    setInUBO(name, &v, sizeof(v));
 }
 
 void Shader::setFloat(const std::string_view name, const float value) const {
-    if (!trySetInUBO(name, &value, sizeof(value))) {
-        glProgramUniform1f(program, getUniformLocation(name), value);
-    }
+    setInUBO(name, &value, sizeof(value));
 }
 
 void Shader::setFloat2(const std::string_view name,
                        const glm::vec2&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value))) {
-        glProgramUniform2f(program, getUniformLocation(name), value.x, value.y);
-    }
+    setInUBO(name, glm::value_ptr(value), sizeof(value));
 }
 
 void Shader::setFloat3(const std::string_view name,
                        const glm::vec3&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(float) * 3)) {
-        glProgramUniform3f(program, getUniformLocation(name), value.x, value.y,
-                           value.z);
-    }
+    setInUBO(name, glm::value_ptr(value), sizeof(float) * 3);
 }
 
 void Shader::setFloat4(const std::string_view name,
                        const glm::vec4&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value))) {
-        glProgramUniform4f(program, getUniformLocation(name), value.x, value.y,
-                           value.z, value.a);
-    }
+    setInUBO(name, glm::value_ptr(value), sizeof(value));
 }
 
 void Shader::setInteger(const std::string_view name, const int value) const {
-    if (!trySetInUBO(name, &value, sizeof(value))) {
-        glProgramUniform1i(program, getUniformLocation(name), value);
-    }
+    setInUBO(name, &value, sizeof(value));
 }
 
 void Shader::setMat4(const std::string_view name,
                      const glm::mat4&       value) const {
-    if (!trySetInUBO(name, glm::value_ptr(value), sizeof(value))) {
-        glProgramUniformMatrix4fv(program, getUniformLocation(name), 1,
-                                  GL_FALSE, value_ptr(value));
-    }
+    setInUBO(name, glm::value_ptr(value), sizeof(value));
 }
 
 void Shader::setMat4Array(const std::string_view           name,
                           const std::span<const glm::mat4> values) const {
     const auto first = std::string(name) + "[0]";
-    if (!trySetInUBO(first, values.data(), values.size_bytes())) {
-        glProgramUniformMatrix4fv(program, getUniformLocation(name),
-                                  static_cast<GLsizei>(values.size()), GL_FALSE,
-                                  glm::value_ptr(values[0]));
-    }
+    setInUBO(first, values.data(), values.size_bytes());
 }
 
 uint32_t Shader::compileShader(const GLenum       type,
@@ -224,27 +207,6 @@ uint32_t Shader::linkProgram(const std::span<const uint32_t> stages) const {
     glValidateProgram(id);
 
     return id;
-}
-
-GLint Shader::getUniformLocation(const std::string_view name) const {
-    SPONGE_PROFILE_SECTION("Shader::getUniformLocation");
-    assert(!name.empty());
-
-    if (const auto it = uniformLocations.find(name);
-        it != uniformLocations.end()) {
-        return it->second;
-    }
-
-    // allocate string if not cached
-    std::string nameStr(name);
-    const auto  location = glGetUniformLocation(program, nameStr.c_str());
-    if (location == -1) {
-        SPONGE_GL_WARN("Uniform name not found: [{}, {}]", nameStr.c_str(),
-                       program);
-    }
-    uniformLocations.emplace(std::move(nameStr), location);
-
-    return location;
 }
 
 namespace {
@@ -355,18 +317,23 @@ void Shader::writeUBO(const UBOBlock& block, const GLint offset,
     }
 }
 
-bool Shader::trySetInUBO(std::string_view name, const void* data,
-                         size_t bytes) const {
-    SPONGE_PROFILE_SECTION("Shader::trySetInUBO");
+void Shader::setInUBO(const std::string_view name, const void* data,
+                      const size_t bytes) const {
+    SPONGE_PROFILE_SECTION("Shader::setInUBO");
     for (const auto& block : uboBlocks) {
-        auto it = block.offsets.find(name);
+        const auto it = block.offsets.find(name);
         if (it == block.offsets.end()) {
             continue;
         }
         writeUBO(block, it->second, data, bytes);
-        return true;
+        return;
     }
-    return false;
+
+    // Once per name: a draw loop would otherwise log on every call.
+    if (missingUniforms.emplace(name).second) {
+        SPONGE_GL_WARN("Uniform block member not found: [{}, {}]", name,
+                       program);
+    }
 }
 
 Shader::UniformHandle Shader::findUniform(const std::string_view name) const {

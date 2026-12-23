@@ -3,6 +3,7 @@
 #include "gpu/pass.hpp"
 
 #include "gpu/assetmanager.hpp"
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
 
@@ -23,13 +24,13 @@ SceneTarget::SceneTarget(const uint32_t width, const uint32_t height) :
 }
 
 SceneTarget::~SceneTarget() {
-    glDeleteTextures(1, &colorCopy);
+    destroyLater(ObjectKind::Texture, colorCopy);
 }
 
 void SceneTarget::createTarget() {
     // RGB16F, not RGB8: the whole point of this target is that radiance above
     // 1.0 survives as far as the bloom extract and the tone map.
-    glDeleteTextures(1, &colorCopy);
+    destroyLater(ObjectKind::Texture, colorCopy);
     colorCopy = createRenderTarget(width, height, GL_RGB16F, GL_LINEAR);
 
     // GL_DEPTH_COMPONENT24 to match the prepass FBO — blitDepthToCurrentFbo()

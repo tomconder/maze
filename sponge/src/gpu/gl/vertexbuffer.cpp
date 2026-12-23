@@ -1,5 +1,6 @@
 #include "gpu/vertexbuffer.hpp"
 
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 
 namespace sponge::gpu {
@@ -11,7 +12,7 @@ VertexBuffer::VertexBuffer(const void* vertices, const std::size_t size) {
 }
 
 VertexBuffer::~VertexBuffer() {
-    glDeleteBuffers(1, &id);
+    destroyLater(ObjectKind::Buffer, id);
 }
 
 void VertexBuffer::update(const void* vertices, const std::size_t size) const {

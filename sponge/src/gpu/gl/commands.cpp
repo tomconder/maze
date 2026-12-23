@@ -2,6 +2,10 @@
 
 #include "debug/profiler.hpp"
 #include "gpu/gl/gl.hpp"
+#include "gpu/hazardcheck.hpp"
+
+#include <cstdint>
+#include <vector>
 
 namespace sponge::gpu {
 
@@ -9,6 +13,10 @@ namespace {
 
 // Written by every call below, and read by currentState(). Render thread only.
 PipelineState current;
+
+// The last viewport. setScissor() measures from its top edge.
+int32_t viewportY      = 0;
+int32_t viewportHeight = 0;
 
 void setEnabled(const GLenum capability, const bool enabled) {
     if (enabled) {
@@ -39,6 +47,8 @@ void apply(const PipelineState& state) {
 
 void setViewport(const int32_t x, const int32_t y, const int32_t width,
                  const int32_t height) {
+    viewportY      = y;
+    viewportHeight = height;
     glViewport(x, y, width, height);
 }
 
@@ -125,7 +135,8 @@ void setScissor(const int32_t x, const int32_t y, const int32_t width,
                 const int32_t height) {
     current.scissorTest = true;
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x, y, width, height);
+    // GL counts from the bottom edge.
+    glScissor(x, viewportY + viewportHeight - y - height, width, height);
 }
 
 void disableScissor() {
@@ -135,6 +146,76 @@ void disableScissor() {
 
 void bindTexture(const uint32_t unit, const TextureHandle texture) {
     glBindTextureUnit(unit, texture.id);
+}
+
+namespace {
+GLenum glTopology(const Topology topology) {
+    switch (topology) {
+        case Topology::Triangles:
+            return GL_TRIANGLES;
+        case Topology::TriangleStrip:
+            return GL_TRIANGLE_STRIP;
+    }
+    return GL_TRIANGLES;
+}
+
+const void* indexOffset(const uint32_t firstIndex) {
+    return reinterpret_cast<const void*>(
+        static_cast<std::uintptr_t>(firstIndex) * sizeof(uint32_t));
+}
+}  // namespace
+
+void drawArrays(const Topology topology, const uint32_t vertexCount) {
+    glDrawArrays(glTopology(topology), 0, static_cast<GLsizei>(vertexCount));
+}
+
+void drawArraysInstanced(const Topology topology, const uint32_t vertexCount,
+                         const uint32_t instanceCount) {
+    glDrawArraysInstanced(glTopology(topology), 0,
+                          static_cast<GLsizei>(vertexCount),
+                          static_cast<GLsizei>(instanceCount));
+}
+
+void drawIndexed(const IndexRange& range) {
+    glDrawElementsBaseVertex(
+        GL_TRIANGLES, static_cast<GLsizei>(range.indexCount), GL_UNSIGNED_INT,
+        indexOffset(range.firstIndex), range.baseVertex);
+}
+
+void multiDrawIndexed(const std::span<const IndexRange> ranges) {
+    // Only the render thread draws, so the scratch arrays are reused.
+    thread_local std::vector<GLsizei>     counts;
+    thread_local std::vector<const void*> offsets;
+    thread_local std::vector<GLint>       baseVertices;
+    counts.clear();
+    offsets.clear();
+    baseVertices.clear();
+    for (const auto& range : ranges) {
+        counts.push_back(static_cast<GLsizei>(range.indexCount));
+        offsets.push_back(indexOffset(range.firstIndex));
+        baseVertices.push_back(range.baseVertex);
+    }
+    glMultiDrawElementsBaseVertex(
+        GL_TRIANGLES, counts.data(), GL_UNSIGNED_INT, offsets.data(),
+        static_cast<GLsizei>(ranges.size()), baseVertices.data());
+}
+
+void bindWriteImage(const uint32_t unit, const TextureHandle texture,
+                    const ColorFormat format) {
+    glBindImageTexture(unit, texture.id, 0, GL_FALSE, 0, GL_WRITE_ONLY,
+                       internalFormat(format));
+}
+
+void barrier(const Barrier kind) {
+    noteBarrier(kind);
+    switch (kind) {
+        case Barrier::StorageBuffer:
+            glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+            return;
+        case Barrier::SampledTexture:
+            glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
+            return;
+    }
 }
 
 void flush() {

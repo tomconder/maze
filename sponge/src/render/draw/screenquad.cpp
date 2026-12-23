@@ -1,6 +1,6 @@
 #include "render/draw/screenquad.hpp"
 
-#include "gpu/gl/gl.hpp"
+#include "gpu/commands.hpp"
 
 #include <array>
 #include <cstdint>
@@ -35,7 +35,7 @@ ScreenQuad::ScreenQuad() {
 
 void ScreenQuad::draw() const {
     vao->bind();
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, vertexCount);
+    gpu::drawArrays(gpu::Topology::TriangleStrip, vertexCount);
     vao->unbind();
 }
 

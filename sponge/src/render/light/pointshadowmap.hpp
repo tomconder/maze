@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/layertarget.hpp"
 #include "gpu/shader.hpp"
 
 #include <glm/glm.hpp>
@@ -58,8 +59,6 @@ private:
     std::shared_ptr<gpu::Shader> shader;
     std::shared_ptr<gpu::Shader> maskedShader;  // alpha-tested meshes
 
-    uint32_t cubeArray = 0;
-    uint32_t depthRbo  = 0;
-    uint32_t fbo       = 0;
+    gpu::LayerTarget cubeArray;
 };
 }  // namespace sponge::render

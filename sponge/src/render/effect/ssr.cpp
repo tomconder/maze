@@ -2,7 +2,6 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl/gl.hpp"
 
 namespace sponge::render {
 using gpu::AssetManager;
@@ -30,9 +29,9 @@ void Ssr::apply(const gpu::TextureHandle colorTexId,
     shader->bind();
     shader->setMat4("projection", projection);
     shader->setMat4("invProjection", invProjection);
-    glBindTextureUnit(0, colorTexId.id);
-    glBindTextureUnit(1, depthTexId.id);
-    glBindTextureUnit(2, normalTexId.id);
+    gpu::bindTexture(0, colorTexId);
+    gpu::bindTexture(1, depthTexId);
+    gpu::bindTexture(2, normalTexId);
     quad.draw();
     shader->unbind();
 }

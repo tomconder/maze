@@ -1,5 +1,6 @@
 #include "gpu/context.hpp"
 
+#include "gpu/commands.hpp"
 #include "gpu/debug/gpuprofiler.hpp"
 #include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
@@ -34,6 +35,8 @@ Context::Context() {
 #endif
 }
 
+Context::~Context() = default;
+
 void Context::init(GLFWwindow* window) const {
     SPONGE_GL_INFO("Initializing context");
 
@@ -63,7 +66,7 @@ void Context::init(GLFWwindow* window) const {
     int32_t width  = 0;
     int32_t height = 0;
     glfwGetFramebufferSize(window, &width, &height);
-    glViewport(0, 0, width, height);
+    setViewport(0, 0, width, height);
 }
 
 void Context::release(void*) const {
@@ -72,6 +75,10 @@ void Context::release(void*) const {
 
 void Context::makeCurrent(void* window) const {
     glfwMakeContextCurrent(static_cast<GLFWwindow*>(window));
+}
+
+void Context::setVerticalSync(const VerticalSync mode) const {
+    glfwSwapInterval(mode == VerticalSync::On ? 1 : 0);
 }
 
 void Context::flip(void* window) const {

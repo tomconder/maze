@@ -1,5 +1,6 @@
 #include "gpu/vertexarray.hpp"
 
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 #include "gpu/indexbuffer.hpp"
 #include "gpu/vertexbuffer.hpp"
@@ -24,7 +25,7 @@ VertexArray::VertexArray() {
 }
 
 VertexArray::~VertexArray() {
-    glDeleteVertexArrays(1, &id);
+    destroyLater(ObjectKind::VertexArray, id);
 }
 
 void VertexArray::setVertexBuffer(const VertexBuffer& vertexBuffer,

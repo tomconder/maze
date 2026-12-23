@@ -2,7 +2,6 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl/gl.hpp"
 #include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
@@ -30,9 +29,7 @@ Ssao::Ssao(const uint32_t width, const uint32_t height) :
     createTargets();
 }
 
-Ssao::~Ssao() {
-    glDeleteTextures(1, &noiseTexture);
-}
+Ssao::~Ssao() = default;
 
 void Ssao::createNoiseTexture() {
     // Random rotation vectors around the tangent-space Z axis (z left at 0,
@@ -47,14 +44,7 @@ void Ssao::createNoiseTexture() {
         v = dist(rng);
     }
 
-    glCreateTextures(GL_TEXTURE_2D, 1, &noiseTexture);
-    glTextureStorage2D(noiseTexture, 1, GL_RG16F, 4, 4);
-    glTextureSubImage2D(noiseTexture, 0, 0, 0, 4, 4, GL_RG, GL_FLOAT,
-                        noise.data());
-    glTextureParameteri(noiseTexture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTextureParameteri(noiseTexture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTextureParameteri(noiseTexture, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTextureParameteri(noiseTexture, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    noiseTexture.emplace(4, 4, gpu::ColorFormat::Rg16F, noise.data());
 }
 
 void Ssao::createTargets() {
@@ -77,9 +67,12 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     const gpu::StateScope scope(
         gpu::PipelineState{ .depthTest = false, .blend = false });
 
+    const std::array ssaoReads{ depthTexId, normalTexId,
+                                noiseTexture->handle() };
     gpu::beginPass({ .target = rawTarget.framebuffer(),
                      .width  = width,
-                     .height = height });
+                     .height = height,
+                     .reads  = ssaoReads });
     ssaoShader->bind();
     ssaoShader->setMat4("projection", projection);
     ssaoShader->setMat4("invProjection", invProjection);
@@ -87,22 +80,24 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
         "noiseScale",
         glm::vec2(static_cast<float>(width), static_cast<float>(height)) / 4.F);
     ssaoShader->setFloat("radius", radius);
-    glBindTextureUnit(0, depthTexId.id);
-    glBindTextureUnit(1, normalTexId.id);
-    glBindTextureUnit(2, noiseTexture);
+    gpu::bindTexture(0, depthTexId);
+    gpu::bindTexture(1, normalTexId);
+    gpu::bindTexture(2, noiseTexture->handle());
     quad.draw();
     ssaoShader->unbind();
     gpu::endPass();
 
+    const std::array blurReads{ rawTarget.texture(), depthTexId };
     gpu::beginPass({ .target = blurTarget.framebuffer(),
                      .width  = width,
-                     .height = height });
+                     .height = height,
+                     .reads  = blurReads });
     blurShader->bind();
     blurShader->setFloat2(
         "texelSize",
         1.F / glm::vec2(static_cast<float>(width), static_cast<float>(height)));
-    glBindTextureUnit(0, rawTarget.texture().id);
-    glBindTextureUnit(1, depthTexId.id);
+    gpu::bindTexture(0, rawTarget.texture());
+    gpu::bindTexture(1, depthTexId);
     quad.draw();
     blurShader->unbind();
     gpu::endPass();

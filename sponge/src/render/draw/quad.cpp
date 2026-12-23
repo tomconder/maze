@@ -1,7 +1,7 @@
 #include "render/draw/quad.hpp"
 
 #include "gpu/assetmanager.hpp"
-#include "gpu/gl/gl.hpp"
+#include "gpu/commands.hpp"
 
 #include <glm/glm.hpp>
 #include <array>
@@ -38,7 +38,7 @@ Quad::Quad() {
     vbo = std::make_unique<gpu::VertexBuffer>(nullptr,
                                               vertexCount * sizeof(glm::vec2));
     ebo = std::make_unique<gpu::IndexBuffer>(indices.data(), sizeof(indices));
-    vao->setVertexBuffer(*vbo, 2 * sizeof(GLfloat));
+    vao->setVertexBuffer(*vbo, 2 * sizeof(float));
     vao->setIndexBuffer(*ebo);
 
     constexpr uint32_t positionLoc = 0;
@@ -68,7 +68,7 @@ void Quad::render(const glm::vec2& top, const glm::vec2& bottom,
 
     vbo->update(vertices.data(), vertexCount * sizeof(glm::vec2));
 
-    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+    gpu::drawIndexed({ .indexCount = indexCount });
 
     shader->unbind();
 

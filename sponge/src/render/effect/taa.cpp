@@ -2,12 +2,12 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl/gl.hpp"
 #include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -109,7 +109,11 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     historyIndex             = 1U - historyIndex;
 
     // Pass 1: resolve current + reprojected history into the write slot.
-    gpu::beginPass({ .target = historyTargets[historyIndex].framebuffer() });
+    const std::array resolveReads{ sceneTarget.texture(),
+                                   historyTargets[readIndex].texture(),
+                                   depthTexId, velocityTexId };
+    gpu::beginPass({ .target = historyTargets[historyIndex].framebuffer(),
+                     .reads  = resolveReads });
 
     resolveShader->bind();
     resolveShader->setFloat2("rcpFrame",
@@ -119,10 +123,10 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     resolveShader->setMat4("invViewProj", invViewProj);
     resolveShader->setMat4("prevViewProj", prevViewProj);
 
-    glBindTextureUnit(0, sceneTarget.texture().id);
-    glBindTextureUnit(1, historyTargets[readIndex].texture().id);
-    glBindTextureUnit(2, depthTexId.id);
-    glBindTextureUnit(4, velocityTexId.id);
+    gpu::bindTexture(0, sceneTarget.texture());
+    gpu::bindTexture(1, historyTargets[readIndex].texture());
+    gpu::bindTexture(2, depthTexId);
+    gpu::bindTexture(4, velocityTexId);
 
     quad.draw();
     resolveShader->unbind();
@@ -133,7 +137,7 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
 
     presentShader->bind();
     // Unit 1: the present pass shares historyTex with the resolve pass.
-    glBindTextureUnit(1, historyTargets[historyIndex].texture().id);
+    gpu::bindTexture(1, historyTargets[historyIndex].texture());
     quad.draw();
     presentShader->unbind();
 

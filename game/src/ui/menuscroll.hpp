@@ -114,14 +114,10 @@ public:
     }
 
     // Limits drawing to the window of rows, so a half shown row is cut off at
-    // the edge. windowHeight is the height of the ortho camera.
-    void beginClip(sponge::render::DrawList& list,
-                   const float               windowHeight) const {
+    // the edge.
+    void beginClip(sponge::render::DrawList& list) const {
         if (overflows()) {
-            // GL counts from the bottom edge
-            list.setScissor(0,
-                            static_cast<int32_t>(
-                                std::round(windowHeight - trackY - trackH)),
+            list.setScissor(0, static_cast<int32_t>(std::round(trackY)),
                             static_cast<int32_t>(clipW),
                             static_cast<int32_t>(std::round(trackH)));
         }

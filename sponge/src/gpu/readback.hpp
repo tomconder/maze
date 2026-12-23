@@ -7,7 +7,8 @@
 
 namespace sponge::gpu {
 
-// Linear float RGB, rows bottom to top as GL returns them.
+// Linear float RGB. Row 0 is the first row in memory, at NDC y = -1: the
+// bottom of the picture. Every backend returns this order.
 struct Image {
     uint32_t           width  = 0;
     uint32_t           height = 0;

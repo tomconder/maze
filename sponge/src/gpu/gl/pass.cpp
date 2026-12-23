@@ -3,6 +3,7 @@
 #include "gpu/commands.hpp"
 #include "gpu/gl/gl.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <vector>
 
@@ -20,11 +21,47 @@ struct Saved {
 // Render thread only.
 std::vector<Saved> saved;
 
+#ifndef NDEBUG
+bool isRead(const PassInfo& info, const GLenum attachment) {
+    GLint type = GL_NONE;
+    glGetNamedFramebufferAttachmentParameteriv(
+        info.target.id, attachment, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE,
+        &type);
+    if (type != GL_TEXTURE) {
+        return false;
+    }
+
+    GLint name = 0;
+    glGetNamedFramebufferAttachmentParameteriv(
+        info.target.id, attachment, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME,
+        &name);
+    return std::ranges::any_of(info.reads, [name](const TextureHandle read) {
+        return read.id == static_cast<uint32_t>(name);
+    });
+}
+
+// A pass that samples one of its own attachments reads undefined data.
+bool hasFeedbackLoop(const PassInfo& info) {
+    if (info.target.id == 0) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < info.target.formats.colorCount; ++i) {
+        if (isRead(info, GL_COLOR_ATTACHMENT0 + i)) {
+            return true;
+        }
+    }
+    return info.target.formats.depth != DepthFormat::None &&
+           isRead(info, GL_DEPTH_ATTACHMENT);
+}
+#endif
+
 }  // namespace
 
 void beginPass(const PassInfo& info) {
     // A target made by hand has to say what it holds.
     assert(info.target.id == 0 || info.target.formats.colorCount > 0);
+    assert(!hasFeedbackLoop(info) && "pass samples one of its own attachments");
 
     Saved entry;
     if (info.width != 0 && info.height != 0) {

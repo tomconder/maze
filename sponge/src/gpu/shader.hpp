@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/barrier.hpp"
 #include "gpu/transparentstringhash.hpp"
 
 #include <glm/glm.hpp>
@@ -11,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace sponge::gpu {
@@ -32,11 +34,13 @@ public:
     void unbind() const;
 
     // Dispatch groupsX * groupsY * groupsZ work groups (compute shaders only).
-    // Caller must issue glMemoryBarrier after if SSBOs are read by later
-    // stages.
-    void dispatch(uint32_t groupsX, uint32_t groupsY = 1,
+    // writes is what the shader writes. The caller must call gpu::barrier()
+    // with it before the next shader is bound; a Debug build asserts that.
+    void dispatch(Barrier writes, uint32_t groupsX, uint32_t groupsY = 1,
                   uint32_t groupsZ = 1) const;
 
+    // A setter names a uniform block member. A texture is not one: bind it with
+    // bindTexture() to the unit of its [[vk::binding]].
     // The setters need no bound program. A value in a uniform block is
     // staged and uploaded at the next bind(), or at once if already bound.
     // Between beginBatch() and endBatch() a bound shader holds the upload, so
@@ -89,9 +93,10 @@ public:
     }
 
 private:
-    mutable std::unordered_map<std::string, int32_t, TransparentStringHash,
+    // Names a setter asked for that no block has. Each is logged once.
+    mutable std::unordered_set<std::string, TransparentStringHash,
                                std::equal_to<>>
-        uniformLocations;
+        missingUniforms;
 
     uint32_t    compileShader(uint32_t type, const std::string& source) const;
     uint32_t    compileStage(uint32_t type, std::string_view stageName,
@@ -99,8 +104,6 @@ private:
     uint32_t    linkProgram(std::span<const uint32_t> stages) const;
     uint32_t    program = 0;
     std::string shaderName;
-
-    int32_t getUniformLocation(std::string_view name) const;
 
     // UBO support for Slang-generated shaders
     struct UBOBlock {
@@ -117,11 +120,11 @@ private:
     mutable bool          isBound  = false;
     mutable bool          batching = false;
 
+    void unbindFromDraws() const;
     void initUBO();
     void uploadUBO() const;
     void writeUBO(const UBOBlock& block, int32_t offset, const void* data,
                   size_t bytes) const;
-    bool trySetInUBO(std::string_view name, const void* data,
-                     size_t bytes) const;
+    void setInUBO(std::string_view name, const void* data, size_t bytes) const;
 };
 }  // namespace sponge::gpu

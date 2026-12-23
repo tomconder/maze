@@ -1,30 +1,11 @@
 #include "gpu/rendertarget.hpp"
 
+#include "gpu/deletionqueue.hpp"
 #include "gpu/gl/gl.hpp"
 
 #include <utility>
 
 namespace sponge::gpu {
-
-namespace {
-
-GLenum internalFormat(const ColorFormat format) {
-    switch (format) {
-        case ColorFormat::R16F:
-            return GL_R16F;
-        case ColorFormat::Rg16F:
-            return GL_RG16F;
-        case ColorFormat::Rgb16F:
-            return GL_RGB16F;
-        case ColorFormat::Rgba16F:
-            return GL_RGBA16F;
-        case ColorFormat::Rgba32F:
-            return GL_RGBA32F;
-    }
-    return GL_RGB16F;
-}
-
-}  // namespace
 
 RenderTarget::RenderTarget(const RenderTargetInfo& info) {
     colorTexture = createRenderTarget(info.width, info.height,
@@ -59,9 +40,9 @@ RenderTarget& RenderTarget::operator=(RenderTarget&& other) noexcept {
 }
 
 void RenderTarget::destroy() {
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(1, &colorTexture);
-    glDeleteRenderbuffers(1, &depthRbo);
+    destroyLater(ObjectKind::Framebuffer, fbo);
+    destroyLater(ObjectKind::Texture, colorTexture);
+    destroyLater(ObjectKind::Renderbuffer, depthRbo);
     fbo = colorTexture = depthRbo = 0;
 }
 
