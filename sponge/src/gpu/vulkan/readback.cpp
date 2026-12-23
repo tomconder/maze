@@ -126,8 +126,9 @@ Image readTexture(const TextureHandle texture) {
         return {};
     }
     const size_t texels = static_cast<size_t>(image.width) * image.height;
-    const size_t stride = texel.channels * (texel.half ? 2U : 4U);
-    HostBuffer   buffer;
+    const size_t stride =
+        static_cast<size_t>(texel.channels) * (texel.half ? 2U : 4U);
+    HostBuffer buffer;
     if (!makeHostBuffer(texels * stride, buffer)) {
         return {};
     }
