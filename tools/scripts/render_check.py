@@ -2,6 +2,7 @@
 """Render the maze in a Debug build and compare it to a saved reference.
 
 Usage: python tools/scripts/render_check.py <build>/maze [--update]
+                                            [--save-exact=DIR | --exact=DIR]
                                             [-- extra maze.exe flags]
 
 Runs `maze --capture-frames 120` from the build's maze folder, once per case,
@@ -13,15 +14,30 @@ fails when a block moves more than 3% (plus 0.01 for dark blocks), when the
 image has a NaN or Inf, or when the image is nearly black.
 
 The reference depends on the GPU and driver. Run --update after a driver change.
+
+The block check is coarse: a change that moves a block mean by less than 3%, such
+as a lost bloom pass, passes. A capture is the same on every run on one GPU and
+driver, so a refactor can use an exact check instead. --save-exact=DIR writes the
+full image of each case to DIR before the change. --exact=DIR then fails on any
+differing value and reports how many differ and the largest difference. The
+images are big and depend on the GPU, so keep DIR out of the repository.
 """
 import array
 import json
+import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 GOLDEN_DIR = Path(__file__).resolve().parents[2] / "tests" / "golden"
 CASES = {"scene": [], "lights": ["--capture-lights=8"]}
+# What each case compares: the scene before post processing, the bloom image
+# and the 8 bit image that reaches the screen. The first keeps the name of its
+# case for its reference file, the others add the stage. The bloom image is
+# nearly black in this scene (mean 4e-5), so only the exact check reads it.
+STAGES = {"scene": "pfm", "bloom": "pfm", "backbuffer": "png"}
+EXACT_ONLY = {"bloom"}
 BLOCK = 50
 RELATIVE = 0.03
 ABSOLUTE = 0.01
@@ -41,6 +57,41 @@ def read_pfm(path):
     return width, height, data
 
 
+def read_png(path):
+    """An 8 bit RGB PNG without interlacing, as floats from 0 to 1."""
+    raw = Path(path).read_bytes()
+    width, height, depth, kind, _, _, interlace = struct.unpack(">IIBBBBB", raw[16:29])
+    assert (depth, kind, interlace) == (8, 2, 0), "expected 8 bit RGB, no interlace"
+    chunks, pos = [], 8
+    while pos < len(raw):
+        size, name = struct.unpack(">I4s", raw[pos : pos + 8])
+        if name == b"IDAT":
+            chunks.append(raw[pos + 8 : pos + 8 + size])
+        pos += 12 + size
+    packed = zlib.decompress(b"".join(chunks))
+    stride, bpp = width * 3, 3
+    rows, prev = [], bytearray(stride)
+    for y in range(height):
+        start = y * (stride + 1)
+        filt, line = packed[start], bytearray(packed[start + 1 : start + 1 + stride])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b, c = prev[i], (prev[i - bpp] if i >= bpp else 0)
+            if filt == 1:
+                line[i] = (line[i] + a) & 255
+            elif filt == 2:
+                line[i] = (line[i] + b) & 255
+            elif filt == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif filt == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pred = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                line[i] = (line[i] + pred) & 255
+        rows.append(line)
+        prev = line
+    return width, height, array.array("f", (v / 255 for row in rows for v in row))
+
+
 def block_means(width, height, data):
     cols, rows = width // BLOCK, height // BLOCK
     sums = [0.0] * (cols * rows * 3)
@@ -54,13 +105,49 @@ def block_means(width, height, data):
     return [s / (BLOCK * BLOCK) for s in sums]
 
 
-def check(folder, name, flags, update):
+def check_exact(name, data, width, height, exact_dir, save):
+    path = exact_dir / f"{name}.pfm"
+    if save:
+        exact_dir.mkdir(parents=True, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(f"PF\n{width} {height}\n-1\n".encode())
+            f.write(data.tobytes())
+        print(f"saved {path}")
+        return True
+    w, h, want = read_pfm(path)
+    if (w, h) != (width, height):
+        print(f"FAIL {name}: image size differs from {path}")
+        return False
+    bad = [i for i, (a, b) in enumerate(zip(data, want)) if a != b]
+    if bad:
+        worst = max(abs(data[i] - want[i]) for i in bad)
+        print(f"FAIL {name}: {len(bad)} of {len(data)} values differ; "
+              f"largest difference {worst:.6f}")
+        return False
+    print(f"ok {name}: exact, {len(data)} values equal")
+    return True
+
+
+def check(folder, name, flags, update, exact_dir=None, save=False):
     subprocess.run(
         [str(folder / "maze.exe"), "--capture-frames", "120",
          "--capture-hidden", *flags],
         cwd=folder, check=True, timeout=300, stdout=subprocess.DEVNULL,
     )
-    width, height, data = read_pfm(folder / "capture_scene_last.pfm")
+    results = []
+    for stage, kind in STAGES.items():
+        if stage in EXACT_ONLY and exact_dir is None:
+            continue
+        stage_name = name if stage == "scene" else f"{name}-{stage}"
+        path = folder / f"capture_{stage}_last.{kind}"
+        results.append(check_stage(stage_name, path, kind, update, exact_dir, save))
+    return all(results)
+
+
+def check_stage(name, path, kind, update, exact_dir, save):
+    width, height, data = read_pfm(path) if kind == "pfm" else read_png(path)
+    if exact_dir is not None:
+        return check_exact(name, data, width, height, exact_dir, save)
     means = block_means(width, height, data)
 
     if any(v != v or abs(v) == float("inf") for v in means):
@@ -95,8 +182,12 @@ def main():
     extra = args[args.index("--") + 1 :] if "--" in args else []
     args = args[: args.index("--")] if "--" in args else args
     update = "--update" in args
+    exact = [a.split("=", 1)[1] for a in args if a.startswith("--exact=")]
+    saved = [a.split("=", 1)[1] for a in args if a.startswith("--save-exact=")]
+    exact_dir = Path((exact or saved)[0]) if exact or saved else None
     folder = Path([a for a in args if not a.startswith("--")][0])
-    results = [check(folder, name, [*flags, *extra], update)
+    results = [check(folder, name, [*flags, *extra], update, exact_dir,
+                     bool(saved))
                for name, flags in CASES.items()]
     sys.exit(0 if all(results) else 1)
 
