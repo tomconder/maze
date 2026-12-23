@@ -126,6 +126,7 @@ As of December 2026.
   vertex input and the uniform block member offsets. No hand written layout.
   The `vulkan_skeleton` checks cover `quad` and `sprite` in both render
   targets (offscreen and swapchain) with a pixel readback.
+  The tool was removed in Phase 5; it stays in git history.
 * Winding: a face that is counter clockwise in the picture (y up) is a front
   face in both targets. Vulkan judges winding in framebuffer space, so the
   offscreen pipeline uses `frontFace` clockwise and the swapchain pipeline,

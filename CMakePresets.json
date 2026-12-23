@@ -132,38 +132,6 @@
             "inherits": ["base-windows", "debug", "imgui", "capture", "ninja", "clang", "vcpkg"]
         },
         {
-            "name": "vulkan",
-            "description": "Builds the Vulkan skeleton",
-            "hidden": true,
-            "cacheVariables": {
-                "ENABLE_VULKAN": "ON",
-                "VCPKG_MANIFEST_FEATURES": "vulkan"
-            }
-        },
-        {
-            "name": "windows-debug-vulkan",
-            "displayName": "Windows x64 - Debug with the Vulkan skeleton",
-            "inherits": ["windows-debug", "vulkan"]
-        },
-        {
-            "name": "windows-debug-vkbackend",
-            "displayName": "Windows x64 - Debug with the Vulkan backend",
-            "description": "The engine on the Vulkan backend.",
-            "inherits": ["windows-debug-vulkan"],
-            "cacheVariables": {
-                "GPU_BACKEND": "VULKAN"
-            }
-        },
-        {
-            "name": "windows-release-vkbackend",
-            "displayName": "Windows x64 - Release with the Vulkan backend",
-            "description": "Release build on the Vulkan backend with the --capture-* flags, to measure performance",
-            "inherits": ["windows-release-capture", "vulkan"],
-            "cacheVariables": {
-                "GPU_BACKEND": "VULKAN"
-            }
-        },
-        {
             "name": "windows-release",
             "displayName": "Windows x64 - Release",
             "description": "Sets release build type and x64 arch",

@@ -78,7 +78,7 @@ repos:
         files: ^game/src/.*\.(cpp|hpp)$|^tools/scripts/check_game_includes\.py$
 
       - id: gpu-state-calls
-        name: Render and game code sets no GL state directly
+        name: Render and game code sets no GPU state directly
         entry: python tools/scripts/check_gpu_state_calls.py
         language: system
         pass_filenames: false

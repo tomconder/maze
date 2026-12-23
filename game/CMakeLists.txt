@@ -71,7 +71,6 @@ set(THIRD_PARTY_LICENSES
         # rather than spelled out. The copyright sits beside the config file.
         "fkYAML=${fkYAML_DIR}/copyright"
         "fmt=${VCPKG_SHARE}/fmt/copyright"
-        "glad=${CMAKE_SOURCE_DIR}/sponge/deps/glad2/copyright.txt"
         "glfw=${VCPKG_SHARE}/glfw3/copyright"
         "glm=${VCPKG_SHARE}/glm/copyright"
         "miniaudio=${VCPKG_SHARE}/miniaudio/copyright"

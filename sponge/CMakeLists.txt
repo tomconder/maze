@@ -45,11 +45,7 @@ file(
         src/render/visibility/*.cpp
         src/thread/*.cpp)
 
-# GPU backend. The headers in src/gpu are shared. Each backend directory holds
-# the implementation of those headers.
-set(GPU_BACKEND "GL" CACHE STRING "GPU backend: GL or VULKAN")
-set_property(CACHE GPU_BACKEND PROPERTY STRINGS GL VULKAN)
-message(STATUS "Including GPU backend ${GPU_BACKEND}")
+# GPU API. The headers in src/gpu are shared. src/gpu/vulkan implements them.
 file(
         GLOB GPU_HEADERS
         CONFIGURE_DEPENDS
@@ -63,35 +59,18 @@ file(
         src/gpu/*.cpp)
 list(APPEND SOURCE_FILES ${GPU_SOURCES})
 
-if (GPU_BACKEND STREQUAL "GL")
-    file(
-            GLOB GL_HEADERS
-            CONFIGURE_DEPENDS
-            LIST_DIRECTORIES false
-            src/gpu/gl/*.hpp)
-    list(APPEND HEADER_FILES ${GL_HEADERS})
-    file(
-            GLOB GL_SOURCES
-            CONFIGURE_DEPENDS
-            LIST_DIRECTORIES false
-            deps/glad2/src/gl.c src/gpu/gl/*.cpp)
-    list(APPEND SOURCE_FILES ${GL_SOURCES})
-elseif (GPU_BACKEND STREQUAL "VULKAN")
-    file(
-            GLOB VULKAN_HEADERS
-            CONFIGURE_DEPENDS
-            LIST_DIRECTORIES false
-            src/gpu/vulkan/*.hpp)
-    list(APPEND HEADER_FILES ${VULKAN_HEADERS})
-    file(
-            GLOB VULKAN_SOURCES
-            CONFIGURE_DEPENDS
-            LIST_DIRECTORIES false
-            src/gpu/vulkan/*.cpp)
-    list(APPEND SOURCE_FILES ${VULKAN_SOURCES})
-else ()
-    message(FATAL_ERROR "Unknown GPU_BACKEND ${GPU_BACKEND}")
-endif ()
+file(
+        GLOB VULKAN_HEADERS
+        CONFIGURE_DEPENDS
+        LIST_DIRECTORIES false
+        src/gpu/vulkan/*.hpp)
+list(APPEND HEADER_FILES ${VULKAN_HEADERS})
+file(
+        GLOB VULKAN_SOURCES
+        CONFIGURE_DEPENDS
+        LIST_DIRECTORIES false
+        src/gpu/vulkan/*.cpp)
+list(APPEND SOURCE_FILES ${VULKAN_SOURCES})
 
 # glfw
 message(STATUS "Including glfw platform files")
@@ -141,8 +120,6 @@ if (WIN32)
     set_property(TARGET spdlog::spdlog_header_only PROPERTY INTERFACE_COMPILE_OPTIONS "")
 endif ()
 find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h REQUIRED)
-
-find_package(OpenGL REQUIRED)
 
 if (ENABLE_IMGUI)
     find_package(imgui CONFIG REQUIRED)
@@ -217,29 +194,24 @@ target_compile_definitions(sponge PUBLIC
         SPDLOG_ACTIVE_LEVEL=$<IF:$<CONFIG:Debug>,0,4>)
 
 target_include_directories(sponge PUBLIC src)
-target_include_directories(sponge PUBLIC deps/glad2/include)
 target_include_directories(sponge SYSTEM PRIVATE ${MINIAUDIO_INCLUDE_DIR})
 
 target_link_libraries(sponge PUBLIC glfw)
 target_link_libraries(sponge PUBLIC glm::glm-header-only)
 target_link_libraries(sponge PRIVATE fkYAML::fkYAML)
-if (GPU_BACKEND STREQUAL "GL")
-    target_link_libraries(sponge PRIVATE OpenGL::GL)
-else ()
-    find_package(Vulkan REQUIRED)
-    find_package(vk-bootstrap CONFIG REQUIRED)
-    # spirv-reflect has no CMake config in vcpkg: find the static library.
-    find_library(SPIRV_REFLECT_LIBRARY spirv-reflect-static REQUIRED)
-    find_path(SPIRV_REFLECT_INCLUDE_DIR spirv_reflect.h REQUIRED)
-    target_include_directories(sponge PRIVATE ${SPIRV_REFLECT_INCLUDE_DIR})
-    target_link_libraries(sponge PRIVATE ${SPIRV_REFLECT_LIBRARY})
-    target_link_libraries(sponge PUBLIC Vulkan::Vulkan)
-    target_link_libraries(sponge PRIVATE vk-bootstrap::vk-bootstrap)
-    target_compile_definitions(sponge PUBLIC SPONGE_GPU_VULKAN)
-    # The validation layer is a vcpkg package, not an installed SDK.
-    target_compile_definitions(sponge PRIVATE
-            $<$<CONFIG:Debug>:VULKAN_LAYER_PATH="${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin">)
-endif ()
+find_package(Vulkan REQUIRED)
+find_package(vk-bootstrap CONFIG REQUIRED)
+# spirv-reflect has no CMake config in vcpkg: find the static library.
+find_library(SPIRV_REFLECT_LIBRARY spirv-reflect-static REQUIRED)
+find_path(SPIRV_REFLECT_INCLUDE_DIR spirv_reflect.h REQUIRED)
+target_include_directories(sponge PRIVATE ${SPIRV_REFLECT_INCLUDE_DIR})
+target_link_libraries(sponge PRIVATE ${SPIRV_REFLECT_LIBRARY})
+target_link_libraries(sponge PUBLIC Vulkan::Vulkan)
+target_link_libraries(sponge PRIVATE vk-bootstrap::vk-bootstrap)
+target_compile_definitions(sponge PUBLIC SPONGE_GPU_VULKAN)
+# The validation layer is a vcpkg package, not an installed SDK.
+target_compile_definitions(sponge PRIVATE
+        $<$<CONFIG:Debug>:VULKAN_LAYER_PATH="${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin">)
 target_link_libraries(sponge PUBLIC spdlog::spdlog spdlog::spdlog_header_only)
 if (UNIX)
     find_package(Threads REQUIRED)
