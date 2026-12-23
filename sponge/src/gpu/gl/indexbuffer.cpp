@@ -1,6 +1,6 @@
 #include "gpu/indexbuffer.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 namespace sponge::gpu {
 

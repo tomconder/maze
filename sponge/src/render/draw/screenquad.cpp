@@ -1,6 +1,6 @@
 #include "render/draw/screenquad.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 #include <array>
 #include <cstdint>

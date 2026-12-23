@@ -2,7 +2,7 @@
 
 #include "asset/assetfiles.hpp"
 #include "asset/format/ktx2.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
 
 #include <cassert>

@@ -1,7 +1,7 @@
 #include "gpu/context.hpp"
 
 #include "gpu/debug/gpuprofiler.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
 
 #include <GLFW/glfw3.h>

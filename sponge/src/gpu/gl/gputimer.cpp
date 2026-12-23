@@ -1,6 +1,6 @@
 #include "gpu/debug/gputimer.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 #include <algorithm>
 #include <cassert>

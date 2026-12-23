@@ -1,7 +1,7 @@
 #include "gpu/shader.hpp"
 
 #include "debug/profiler.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "gpu/shaderutils.hpp"
 #include "logging/log.hpp"
 

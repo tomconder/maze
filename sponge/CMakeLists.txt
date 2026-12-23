@@ -51,13 +51,13 @@ file(
         GLOB OPENGL_HEADERS
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        src/gpu/debug/*.hpp src/gpu/*.hpp)
+        src/gpu/debug/*.hpp src/gpu/gl/*.hpp src/gpu/*.hpp)
 list(APPEND HEADER_FILES ${OPENGL_HEADERS})
 file(
         GLOB OPENGL_SOURCES
         CONFIGURE_DEPENDS
         LIST_DIRECTORIES false
-        deps/glad2/src/gl.c src/gpu/debug/*.cpp
+        deps/glad2/src/gl.c src/gpu/gl/*.cpp
         src/gpu/*.cpp)
 list(APPEND SOURCE_FILES ${OPENGL_SOURCES})
 

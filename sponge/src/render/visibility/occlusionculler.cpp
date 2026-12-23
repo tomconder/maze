@@ -2,7 +2,7 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "render/draw/unitcube.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>

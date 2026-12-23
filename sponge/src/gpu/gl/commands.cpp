@@ -1,7 +1,7 @@
 #include "gpu/commands.hpp"
 
 #include "debug/profiler.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 namespace sponge::gpu {
 

@@ -1,6 +1,6 @@
 #include "gpu/debug/diagnostics.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
 
 #include <fmt/format.h>

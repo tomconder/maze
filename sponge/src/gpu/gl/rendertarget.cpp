@@ -1,6 +1,6 @@
 #include "gpu/rendertarget.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 #include <utility>
 

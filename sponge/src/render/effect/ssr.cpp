@@ -2,7 +2,7 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 namespace sponge::render {
 using gpu::AssetManager;

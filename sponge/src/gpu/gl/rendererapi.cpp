@@ -1,8 +1,8 @@
 #include "gpu/rendererapi.hpp"
 
 #include "gpu/commands.hpp"
-#include "gpu/errorhandler.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/errorhandler.hpp"
+#include "gpu/gl/gl.hpp"
 
 namespace sponge::gpu {
 

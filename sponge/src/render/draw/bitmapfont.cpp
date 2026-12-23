@@ -4,7 +4,7 @@
 #include "asset/format/font.hpp"
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "gpu/texture.hpp"
 #include "logging/log.hpp"
 

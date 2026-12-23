@@ -1,6 +1,6 @@
 #include "gpu/readback.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 #include <array>
 #include <fstream>

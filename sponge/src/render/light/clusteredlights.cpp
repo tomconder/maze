@@ -1,7 +1,7 @@
 // sponge/src/render/light/clusteredlights.cpp
 #include "render/light/clusteredlights.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 
 #include <glm/glm.hpp>
 #include <algorithm>

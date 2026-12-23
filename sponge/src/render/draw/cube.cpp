@@ -1,7 +1,7 @@
 #include "render/draw/cube.hpp"
 
 #include "gpu/assetmanager.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/gl/gl.hpp"
 #include "logging/log.hpp"
 #include "render/draw/unitcube.hpp"
 
