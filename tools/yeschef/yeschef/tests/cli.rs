@@ -313,12 +313,9 @@ fn shaders_are_compiled_into_a_readable_pack() {
     }
     let mut rest = pack.as_slice();
     assert_eq!(take(&mut rest, 4), b"SPSH");
-    assert_eq!(take(&mut rest, 4), 2u32.to_le_bytes());
+    assert_eq!(take(&mut rest, 4), 3u32.to_le_bytes());
     assert_eq!(take(&mut rest, 4), 1u32.to_le_bytes());
     assert_eq!(field(&mut rest), b"t.comp");
-    let glsl = String::from_utf8(field(&mut rest)).unwrap();
-    assert!(glsl.starts_with("#version 450"), "{glsl}");
-    assert!(!glsl.contains("#line"));
     let spirv = field(&mut rest);
     assert_eq!(spirv[..4], 0x0723_0203u32.to_le_bytes());
     assert_eq!(spirv.len() % 4, 0);

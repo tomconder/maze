@@ -4,7 +4,7 @@ yeschef is the asset converter for the game. It replaced the C++ converter `asse
 
 ## format
 
-`format` (`yeschef-format`) defines the byte layout of the baked files, which are the `.spnga` model container, the `.spnga` font file and the asset pack index. The structs are `repr(C)`, and compile-time asserts pin their sizes. The shader pack (`format/src/shaderpack.rs`) is a magic, a version and length-prefixed GLSL and SPIR-V for each stage. It is written by hand in Rust and C++, not through cbindgen.
+`format` (`yeschef-format`) defines the byte layout of the baked files, which are the `.spnga` model container, the `.spnga` font file and the asset pack index. The structs are `repr(C)`, and compile-time asserts pin their sizes. The shader pack (`format/src/shaderpack.rs`) is a magic, a version and length-prefixed SPIR-V for each stage. It is written by hand in Rust and C++, not through cbindgen.
 
 cbindgen turns the structs into `sponge/src/asset/format/assetlayout.generated.hpp`. The engine includes that header, so it uses the layout that Rust defines. The header is checked in, and the C++ build does not run Rust.
 
@@ -25,7 +25,7 @@ yeschef takes `--manifest <manifest.yaml> <output dir>`, `--no-line-directives`,
 Converters, in `yeschef/src`:
 
 - The manifest's `scenes` and `audio` are copied unchanged, so that they are in the pack. A file with `debug: true` is left out with `--no-debug-assets`.
-- `shaders.rs`: compiles the manifest's Slang stages to GLSL 450 and SPIR-V 1.6 and writes the shader pack.
+- `shaders.rs`: compiles the manifest's Slang stages to SPIR-V 1.6 and writes the shader pack.
 - `hdr.rs`: bakes Radiance `.hdr` to half float KTX2.
 - `texture.rs`: compresses an image to BC7 (`ctt-bc7f`) or, for normal maps, BC5, with a full mip chain from `mip.rs`. `image.rs` decodes PNG and JPEG.
 - `atlas.rs`: packs sprites into one KTX2 image with a one texel gutter, using `pack.rs`.
@@ -94,6 +94,6 @@ yeschef links Slang through the `shader-slang` crate, so a build needs Rust, lib
 
 - Set `SLANG_DIR` to a Slang release folder that holds `include/` and `lib/`, or set `VULKAN_SDK`. The vcpkg install folder for your triplet works.
 - Put the Slang `bin` folder (Windows) or `lib` folder (Linux) on `PATH` or `LD_LIBRARY_PATH` to run it.
-- Use the Slang version in `vcpkg.json`. A different version prints the same GLSL with different float digits and `#line` numbers.
+- Use the Slang version in `vcpkg.json`. A different version prints different SPIR-V.
 - Set `LIBCLANG_PATH` if bindgen cannot find libclang.
 - Building also needs a C++ compiler, for the BC7F encoder (`ctt-bc7f`). With clang on Windows, run cargo from `tools/yeschef` so `.cargo/config.toml` applies. It asks for the dynamic C runtime, which Rust's MSVC target links.

@@ -46,9 +46,9 @@ constexpr static const uint32_t FONT_VERSION = 3;
 /// Horizontal subpixel positions baked per glyph, in 1/4 pixel steps.
 constexpr static const uint32_t SUBPIXEL_PHASES = 4;
 
-/// Bump when the layout changes. 1 was the NUL-separated GLSL pack, which had
-/// no header.
-constexpr static const uint32_t SHADERPACK_VERSION = 2;
+/// Bump when the layout changes. 1 was a NUL-separated text pack, which had
+/// no header. 2 held text shaders as well as SPIR-V.
+constexpr static const uint32_t SHADERPACK_VERSION = 3;
 
 /// A sphere and the simplification error inside it, in model units. The error
 /// is how far the simplified surface can be from LOD0.
@@ -72,7 +72,7 @@ struct MeshCluster {
 };
 
 /// What a baked model stores and what the GPU reads. `normal` and `tangent`
-/// are signed normalized 10:10:10:2 integers (`GL_INT_2_10_10_10_REV`).
+/// are signed normalized 10:10:10:2 integers (packed 2_10_10_10).
 /// Positions and UVs stay float.
 struct PackedVertex {
   float position[3];
