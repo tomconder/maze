@@ -18,6 +18,10 @@ void RendererAPI::init() const {
                           GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr, GL_FALSE);
 #endif
 
+    // Depth runs from 0 at the near plane to 1 at the far plane, as in
+    // Vulkan. The origin stays at the bottom left.
+    glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
+
     glEnable(GL_MULTISAMPLE);
 
     apply(PipelineState{});

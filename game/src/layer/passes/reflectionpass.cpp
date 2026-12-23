@@ -89,8 +89,8 @@ void Reflectionpass::captureProbe(const thread::MazeRenderFrame& frame,
                                   const Shadowpass&              shadows) {
     const auto  start      = std::chrono::steady_clock::now();
     const auto& desc       = probeDesc;
-    const auto  projection = glm::perspective(glm::radians(90.F), 1.F,
-                                              frame.nearPlane, frame.farPlane);
+    const auto  projection = glm::perspectiveRH_ZO(
+        glm::radians(90.F), 1.F, frame.nearPlane, frame.farPlane);
 
     const auto shader = Mesh::getShader();
     // Like the mirrored render: the light grid and SSAO belong to the game

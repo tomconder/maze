@@ -228,9 +228,9 @@ ShadowMap::Matrices
 
     Matrices matrices{};
     matrices[count - 1] =
-        glm::ortho(viewBounds.min.x - padding, viewBounds.max.x + padding,
-                   viewBounds.min.y - padding, viewBounds.max.y + padding,
-                   zNear, zFar) *
+        glm::orthoRH_ZO(viewBounds.min.x - padding, viewBounds.max.x + padding,
+                        viewBounds.min.y - padding, viewBounds.max.y + padding,
+                        zNear, zFar) *
         lightView;
 
     // Practical split scheme (Zhang 2006): a blend of log and uniform splits
@@ -264,9 +264,10 @@ ShadowMap::Matrices
         const float step      = snapTexels * 2.F * halfWidth / texels;
         const float cx        = (std::floor(eyeLs.x / step) + 0.5F) * step;
         const float cy        = (std::floor(eyeLs.y / step) + 0.5F) * step;
-        matrices[i] = glm::ortho(cx - halfWidth, cx + halfWidth, cy - halfWidth,
-                                 cy + halfWidth, zNear, zFar) *
-                      lightView;
+        matrices[i] =
+            glm::orthoRH_ZO(cx - halfWidth, cx + halfWidth, cy - halfWidth,
+                            cy + halfWidth, zNear, zFar) *
+            lightView;
     }
     return matrices;
 }

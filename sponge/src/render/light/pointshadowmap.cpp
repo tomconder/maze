@@ -95,7 +95,7 @@ glm::mat4 PointShadowMap::faceViewProj(const glm::vec3& position,
                                        const uint32_t face, const float range) {
     // A 90 degree square view per face, in the orientation the cube map
     // lookup expects (the probe capture draws its faces the same way).
-    return glm::perspective(glm::radians(90.F), 1.F, nearPlane, range) *
+    return glm::perspectiveRH_ZO(glm::radians(90.F), 1.F, nearPlane, range) *
            ReflectionProbe::faceView(position, static_cast<int>(face));
 }
 }  // namespace sponge::render

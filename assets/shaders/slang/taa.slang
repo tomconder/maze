@@ -83,7 +83,7 @@ float4 resolveFragMain(FSInput input) : SV_Target {
         valid  = true;
     } else {
         // Reconstruct at the far plane and reproject with the camera alone.
-        float4 clipPos  = float4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+        float4 clipPos  = float4(uv * 2.0 - 1.0, depth, 1.0);
         float4 worldPos = mul(invViewProj, clipPos);
         worldPos /= worldPos.w;
         float4 prevClip = mul(prevViewProj, worldPos);

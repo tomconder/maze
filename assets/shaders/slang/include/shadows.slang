@@ -33,7 +33,7 @@ float shadowEVSM(
     int                    layer,
     float                  evsmBleedThreshold) {
     float3 proj = fragPosLightSpace.xyz / fragPosLightSpace.w;
-    proj        = proj * 0.5 + 0.5;
+    proj.xy     = proj.xy * 0.5 + 0.5;
     // Outside the shadow frustum (xy or z) there is no occlusion information;
     // sampling clamped edge texels would falsely shadow everything beyond it.
     if (any(proj < 0.0) || any(proj > 1.0)) {
@@ -67,7 +67,8 @@ float shadowCascaded(
     float4 p = float4(worldPos, 1.0);
     for (int i = 0; i < cascadeCount - 1; i++) {
         float4 lp   = mul(lightSpace[i], p);
-        float3 uvz  = lp.xyz / lp.w * 0.5 + 0.5;
+        float3 uvz  = lp.xyz / lp.w;
+        uvz.xy      = uvz.xy * 0.5 + 0.5;
         float2 edge = min(uvz.xy, 1.0 - uvz.xy);
         float  e    = min(edge.x, edge.y);
         if (e > 0.0 && uvz.z >= 0.0 && uvz.z <= 1.0) {
