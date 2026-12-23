@@ -53,6 +53,7 @@ VSOutput vertMain(VSInput input) {
 // The light cubes: the position-only cube VAO, drawn instanced.
 struct CubeVSInput {
     float3 position : POSITION;
+    uint   instance : SV_InstanceID;
 };
 
 // clang-format off
@@ -60,7 +61,7 @@ struct CubeVSInput {
 VSOutput vertCubeMain(CubeVSInput input) {
     // clang-format on
     VSOutput o;
-    uint     instance = instanceIndex();
+    uint     instance = instanceIndex(input.instance);
     float3   scaled   = input.position * cubeScale;
     float4   position = float4(scaled + cubeInstances[instance * 3].xyz, 1.0);
     float4   previous = float4(scaled + cubeInstances[instance * 3 + 1].xyz, 1.0);

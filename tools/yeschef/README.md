@@ -4,7 +4,7 @@ yeschef is the asset converter for the game. It replaced the C++ converter `asse
 
 ## format
 
-`format` (`yeschef-format`) defines the byte layout of the baked files, which are the `.spnga` model container, the `.spnga` font file and the asset pack index. The structs are `repr(C)`, and compile-time asserts pin their sizes. The shader pack (`format/src/shaderpack.rs`) is plain NUL-separated name and source pairs, with no header or version.
+`format` (`yeschef-format`) defines the byte layout of the baked files, which are the `.spnga` model container, the `.spnga` font file and the asset pack index. The structs are `repr(C)`, and compile-time asserts pin their sizes. The shader pack (`format/src/shaderpack.rs`) is a magic, a version and length-prefixed GLSL and SPIR-V for each stage. It is written by hand in Rust and C++, not through cbindgen.
 
 cbindgen turns the structs into `sponge/src/asset/format/assetlayout.generated.hpp`. The engine includes that header, so it uses the layout that Rust defines. The header is checked in, and the C++ build does not run Rust.
 
@@ -25,7 +25,7 @@ yeschef takes `--manifest <manifest.yaml> <output dir>`, `--no-line-directives`,
 Converters, in `yeschef/src`:
 
 - The manifest's `scenes` and `audio` are copied unchanged, so that they are in the pack. A file with `debug: true` is left out with `--no-debug-assets`.
-- `shaders.rs`: compiles the manifest's Slang stages to GLSL 450 and writes the shader pack.
+- `shaders.rs`: compiles the manifest's Slang stages to GLSL 450 and SPIR-V 1.6 and writes the shader pack.
 - `hdr.rs`: bakes Radiance `.hdr` to half float KTX2.
 - `texture.rs`: compresses an image to BC7 (`ctt-bc7f`) or, for normal maps, BC5, with a full mip chain from `mip.rs`. `image.rs` decodes PNG and JPEG.
 - `atlas.rs`: packs sprites into one KTX2 image with a one texel gutter, using `pack.rs`.

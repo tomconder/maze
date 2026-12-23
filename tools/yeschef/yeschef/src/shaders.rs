@@ -1,4 +1,4 @@
-//! Compiles the manifest's Slang stages to GLSL 450 and packs them.
+//! Compiles the manifest's Slang stages to GLSL 450 and SPIR-V and packs them.
 
 use crate::bake::write_file;
 use anyhow::{Context, Result, anyhow};
@@ -9,7 +9,7 @@ use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use yeschef_format::shaderpack::{self, Sources};
+use yeschef_format::shaderpack::{self, Sources, Stage};
 
 use crate::manifest::ShaderStage;
 
@@ -27,11 +27,38 @@ struct Module<'a> {
     stages: Vec<(usize, &'a ShaderStage<'a>)>,
 }
 
+/// What a stage compiles to.
+#[derive(Clone, Copy)]
+pub enum Format {
+    /// GLSL 450 text.
+    Glsl,
+    /// SPIR-V 1.6 words, for Vulkan 1.3. Slang validates what it emits.
+    Spirv,
+}
+
 pub fn pack(
     stages: &[(ShaderStage<'_>, PathBuf)],
     output: &Path,
     line_directives: bool,
 ) -> Result<()> {
+    let glsl = compile_all(stages, line_directives, Format::Glsl)?;
+    let spirv = compile_all(stages, line_directives, Format::Spirv)?;
+    let mut sources = Sources::new();
+    for (((stage, _), glsl), spirv) in stages.iter().zip(glsl).zip(spirv) {
+        let glsl = String::from_utf8(glsl).context("Slang made GLSL that is not UTF-8")?;
+        sources.insert(stage.name.to_string(), Stage { glsl, spirv });
+    }
+    let bytes = shaderpack::write(&sources).map_err(|error| anyhow!(error))?;
+    write_file(output, &bytes)?;
+    Ok(())
+}
+
+/// The code of every stage, in the order of `stages`.
+pub fn compile_all(
+    stages: &[(ShaderStage<'_>, PathBuf)],
+    line_directives: bool,
+    format: Format,
+) -> Result<Vec<Vec<u8>>> {
     // First-seen order, so a run does not depend on a hash.
     let mut modules: Vec<Module> = Vec::new();
     for (i, (stage, path)) in stages.iter().enumerate() {
@@ -54,7 +81,7 @@ pub fn pack(
         }
     }
 
-    let code: Vec<Mutex<Option<String>>> = stages.iter().map(|_| Mutex::new(None)).collect();
+    let code: Vec<Mutex<Option<Vec<u8>>>> = stages.iter().map(|_| Mutex::new(None)).collect();
     let next = AtomicUsize::new(0);
     let failed = AtomicBool::new(false);
     let workers = MAX_SESSIONS
@@ -66,7 +93,15 @@ pub fn pack(
     let results: Vec<Result<()>> = (0..workers)
         .into_par_iter()
         .map(|_| {
-            let result = work(&modules, &search, line_directives, &next, &failed, &code);
+            let result = work(
+                &modules,
+                &search,
+                line_directives,
+                format,
+                &next,
+                &failed,
+                &code,
+            );
             if result.is_err() {
                 failed.store(true, Ordering::SeqCst);
             }
@@ -77,23 +112,20 @@ pub fn pack(
         return Err(error);
     }
 
-    let mut sources = Sources::new();
-    for ((stage, _), code) in stages.iter().zip(code) {
-        let code = code.into_inner().unwrap();
-        sources.insert(stage.name.to_string(), code.expect("every stage compiled"));
-    }
-    let bytes = shaderpack::write(&sources).map_err(|error| anyhow!(error))?;
-    write_file(output, &bytes)?;
-    Ok(())
+    Ok(code
+        .into_iter()
+        .map(|code| code.into_inner().unwrap().expect("every stage compiled"))
+        .collect())
 }
 
 fn work(
     modules: &[Module],
     search: &[CString],
     line_directives: bool,
+    format: Format,
     next: &AtomicUsize,
     failed: &AtomicBool,
-    code: &[Mutex<Option<String>>],
+    code: &[Mutex<Option<Vec<u8>>>],
 ) -> Result<()> {
     // The session is made when there is work, so a worker that finds the queue
     // empty does not pay for one.
@@ -107,7 +139,7 @@ fn work(
             return Ok(());
         };
         if session.is_none() {
-            session = Some(create_session(search, line_directives)?);
+            session = Some(create_session(search, line_directives, format)?);
         }
         let (_, session) = session.as_ref().unwrap();
 
@@ -131,6 +163,7 @@ fn work(
 fn create_session(
     search: &[CString],
     line_directives: bool,
+    format: Format,
 ) -> Result<(slang::GlobalSession, slang::Session)> {
     let global = slang::GlobalSession::new().context("unable to create a Slang session")?;
     // Release drops #line so the shipped GLSL carries no source paths. The
@@ -142,9 +175,13 @@ fn create_session(
         } else {
             slang::LineDirectiveMode::None
         });
+    let (compile_target, profile) = match format {
+        Format::Glsl => (slang::CompileTarget::Glsl, "glsl_450"),
+        Format::Spirv => (slang::CompileTarget::Spirv, "spirv_1_6"),
+    };
     let target = slang::TargetDesc::default()
-        .format(slang::CompileTarget::Glsl)
-        .profile(global.find_profile("glsl_450"))
+        .format(compile_target)
+        .profile(global.find_profile(profile))
         .options(&options);
     let targets = [target];
     let paths: Vec<*const i8> = search.iter().map(|path| path.as_ptr()).collect();
@@ -162,7 +199,7 @@ fn compile(
     session: &slang::Session,
     module: &slang::Module,
     stage: &ShaderStage<'_>,
-) -> Result<String> {
+) -> Result<Vec<u8>> {
     let entry = module
         .find_entry_point_by_name(stage.entry_point)
         .with_context(|| format!("no entry point {}", stage.entry_point))?;
@@ -173,5 +210,52 @@ fn compile(
     let code = linked
         .entry_point_code(0, 0)
         .map_err(|error| anyhow!("{error}"))?;
-    Ok(String::from_utf8_lossy(code.as_slice()).into_owned())
+    Ok(code.as_slice().to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manifest::Manifest;
+
+    const SPIRV_MAGIC: u32 = 0x0723_0203;
+
+    /// The Slang sources are in the repository, so the manifest is the real one.
+    fn game_stages(manifest: &Manifest) -> Vec<(ShaderStage<'_>, PathBuf)> {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets");
+        manifest
+            .shaders
+            .as_ref()
+            .expect("the manifest lists shaders")
+            .stages()
+            .unwrap()
+            .into_iter()
+            .map(|stage| {
+                let path = assets.join(stage.source);
+                (stage, path)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_game_stage_compiles_to_valid_spirv() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets");
+        let manifest = Manifest::load(&assets.join("manifest.yaml")).unwrap();
+        let stages = game_stages(&manifest);
+        let glsl = compile_all(&stages, false, Format::Glsl).unwrap();
+        let spirv = compile_all(&stages, false, Format::Spirv).unwrap();
+
+        assert_eq!(spirv.len(), stages.len());
+        for ((stage, _), code) in stages.iter().zip(&spirv) {
+            assert_eq!(code.len() % 4, 0, "{} is not whole words", stage.name);
+            let magic = u32::from_le_bytes(code[..4].try_into().unwrap());
+            assert_eq!(magic, SPIRV_MAGIC, "{} is not SPIR-V", stage.name);
+        }
+        let glsl_bytes: usize = glsl.iter().map(Vec::len).sum();
+        let spirv_bytes: usize = spirv.iter().map(Vec::len).sum();
+        println!(
+            "{} stages, GLSL {glsl_bytes} bytes, SPIR-V {spirv_bytes} bytes",
+            stages.len()
+        );
+    }
 }

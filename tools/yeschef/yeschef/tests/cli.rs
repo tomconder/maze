@@ -301,13 +301,28 @@ fn shaders_are_compiled_into_a_readable_pack() {
     assert!(run.status.success(), "{run:?}");
     assert!(String::from_utf8_lossy(&run.stdout).contains("shaders.spnga"));
 
-    let pack = fs::read_to_string(out.join("shaders.spnga")).unwrap();
-    let glsl = pack
-        .strip_prefix("t.comp\0")
-        .and_then(|rest| rest.strip_suffix('\0'))
-        .expect("one shader, t.comp");
+    let pack = fs::read(out.join("shaders.spnga")).unwrap();
+    fn take(rest: &mut &[u8], len: usize) -> Vec<u8> {
+        let (head, tail) = rest.split_at(len);
+        *rest = tail;
+        head.to_vec()
+    }
+    fn field(rest: &mut &[u8]) -> Vec<u8> {
+        let len = u32::from_le_bytes(take(rest, 4).try_into().unwrap()) as usize;
+        take(rest, len)
+    }
+    let mut rest = pack.as_slice();
+    assert_eq!(take(&mut rest, 4), b"SPSH");
+    assert_eq!(take(&mut rest, 4), 2u32.to_le_bytes());
+    assert_eq!(take(&mut rest, 4), 1u32.to_le_bytes());
+    assert_eq!(field(&mut rest), b"t.comp");
+    let glsl = String::from_utf8(field(&mut rest)).unwrap();
     assert!(glsl.starts_with("#version 450"), "{glsl}");
     assert!(!glsl.contains("#line"));
+    let spirv = field(&mut rest);
+    assert_eq!(spirv[..4], 0x0723_0203u32.to_le_bytes());
+    assert_eq!(spirv.len() % 4, 0);
+    assert!(rest.is_empty());
 
     // A missing entry point fails the bake and leaves no output.
     fs::write(

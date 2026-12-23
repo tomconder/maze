@@ -46,6 +46,10 @@ constexpr static const uint32_t FONT_VERSION = 3;
 /// Horizontal subpixel positions baked per glyph, in 1/4 pixel steps.
 constexpr static const uint32_t SUBPIXEL_PHASES = 4;
 
+/// Bump when the layout changes. 1 was the NUL-separated GLSL pack, which had
+/// no header.
+constexpr static const uint32_t SHADERPACK_VERSION = 2;
+
 /// A sphere and the simplification error inside it, in model units. The error
 /// is how far the simplified surface can be from LOD0.
 struct ClusterBounds {
