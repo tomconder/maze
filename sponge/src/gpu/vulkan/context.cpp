@@ -319,15 +319,17 @@ void destroyDevice(State& s) {
     }
     vkDeviceWaitIdle(s.device.device);
 
-    VmaTotalStatistics statistics{};
-    vmaCalculateStatistics(s.allocator, &statistics);
-    SPONGE_GPU_INFO("Vulkan live allocations at exit: {}",
-                    statistics.total.statistics.allocationCount);
     destroyAllPipelines();
     destroyAllStages();
     destroyAllImages();
     destroyAllQueryPools();
     destroyAllResources();
+
+    // Anything left is an allocation no table owned, so nothing freed it.
+    VmaTotalStatistics statistics{};
+    vmaCalculateStatistics(s.allocator, &statistics);
+    SPONGE_GPU_INFO("Vulkan allocations left after teardown: {}",
+                    statistics.total.statistics.allocationCount);
 
     destroySwapchain(s, s.swapchain);
     for (FrameSlot& frame : s.frames) {
