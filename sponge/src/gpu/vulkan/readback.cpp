@@ -152,7 +152,7 @@ Image readTexture(const TextureHandle texture) {
     vmaInvalidateAllocation(vk::state().allocator, buffer.allocation, 0,
                             VK_WHOLE_SIZE);
 
-    // Missing channels read as 0, as on GL.
+    // Missing channels read as 0.
     constexpr size_t rgb = 3;
     Image result{ image.width, image.height, std::vector<float>(texels * rgb) };
     const auto* bytes = static_cast<const uint8_t*>(buffer.mapped);

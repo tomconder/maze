@@ -243,8 +243,8 @@ VkPipeline buildPipeline(const Program& program, const ProgramLayout& layout,
     blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     blend.alphaBlendOp        = VK_BLEND_OP_ADD;
     if (state.blendMode == BlendMode::DualSourceText) {
-        // The factors of glBlendFunc(SRC1_COLOR, ONE_MINUS_SRC1_COLOR), which
-        // sets colour and alpha alike.
+        // Source 1 colour and one minus source 1 colour, for colour and
+        // alpha alike.
         blend.srcColorBlendFactor = VK_BLEND_FACTOR_SRC1_COLOR;
         blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
         blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_SRC1_ALPHA;

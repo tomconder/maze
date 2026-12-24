@@ -582,7 +582,7 @@ void endFrame() {
 namespace sponge::gpu {
 
 Context::Context() {
-    // The window has no OpenGL context. The surface comes from Vulkan.
+    // GLFW makes no context. The surface comes from Vulkan.
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 
     // dpi scaling

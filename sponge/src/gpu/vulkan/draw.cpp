@@ -140,8 +140,7 @@ bool uploadBlock(vk::BoundBlock& block, VkDeviceSize& offset) {
     return true;
 }
 
-// Opens a pass on the swapchain image if a draw comes with none, as GL draws
-// to the default framebuffer.
+// Opens a pass on the swapchain image if a draw comes with none.
 bool ensurePass() {
     if (vk::state().pass.commands != VK_NULL_HANDLE) {
         return true;
@@ -195,7 +194,7 @@ bool pushResources(const VkCommandBuffer     commands,
             vk::Buffer   buffer;
             VkBuffer     handle = VK_NULL_HANDLE;
             VkDeviceSize offset = 0;
-            // A buffer the game did not bind reads as zero on GL.
+            // A buffer the game did not bind reads as zero.
             const uint32_t id = binding.binding < draw.storage.size() ?
                                     draw.storage[binding.binding] :
                                     0;
@@ -214,7 +213,7 @@ bool pushResources(const VkCommandBuffer     commands,
             uint32_t id = binding.binding < draw.textures.size() ?
                               draw.textures[binding.binding] :
                               0;
-            // Reading an image that the pass draws to is undefined on GL. A
+            // Reading an image that the pass draws to is undefined. A
             // fallback keeps the descriptor valid.
             vk::Image  image;
             const bool found = id != 0 && vk::findImage(id, image);
