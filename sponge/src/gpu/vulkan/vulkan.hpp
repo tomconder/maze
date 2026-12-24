@@ -6,7 +6,12 @@
 #include <vulkan/vulkan.h>
 #include <VkBootstrap.h>
 
+// vcpkg installs the header under vma/ on Windows and at the top on Linux.
+#if __has_include(<vma/vk_mem_alloc.h>)
 #include <vma/vk_mem_alloc.h>
+#else
+#include <vk_mem_alloc.h>
+#endif
 
 #include <array>
 #include <cstdint>
