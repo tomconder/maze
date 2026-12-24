@@ -368,15 +368,13 @@ std::vector<sponge::core::Resolution> Application::getAvailableResolutions() {
     return platform::glfw::core::Window::getAvailableResolutions();
 }
 
-// Runs on the render thread. The GPU context is taken on the first call.
+// Runs on the render thread.
 bool Application::renderFrame() {
-    auto* glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
-    if (!renderContextAcquired) {
-        graphics->makeCurrent(glfwWindow);
+    if (!gpuProfilerContextCreated) {
         // Tracy keeps the GPU context per thread, so create it on the
-        // thread that owns the GPU context and issues the GPU zones.
+        // thread that issues the GPU zones.
         SPONGE_PROFILE_GPU_CONTEXT;
-        renderContextAcquired = true;
+        gpuProfilerContextCreated = true;
     }
 
     const auto taskStart = std::chrono::steady_clock::now();
@@ -537,18 +535,14 @@ void Application::limitFrameRate(
     lastFrameStart = now - target > interval ? now : target;
 }
 
-void Application::stopThreads(GLFWwindow* glfwWindow) {
+void Application::stopThreads() {
     // The loop exits after it waited for render and before it kicked render
     // again, so render is idle and this returns at once. It stays so that
     // stop() remains safe if the loop gains an exit after the render kick.
     renderThread.waitForComplete();
 
-    // Only the thread that owns the context can release it. A context left
-    // current in a finished thread makes the reclaim below fail with
-    // BadAccess on Mesa GLX.
-    renderThread.kick([this, glfwWindow] {
+    renderThread.kick([] {
         gpu::destroyAllNow();
-        graphics->release(glfwWindow);
         return true;
     });
     renderThread.waitForComplete();
@@ -557,10 +551,7 @@ void Application::stopThreads(GLFWwindow* glfwWindow) {
     updateThread.stop();
 }
 
-void Application::startThreads(GLFWwindow* glfwWindow) {
-    // Transfer GPU context to render thread, which acquires it on first wake.
-    graphics->release(glfwWindow);
-
+void Application::startThreads() {
     renderThread.start();
     updateThread.start();
 
@@ -653,7 +644,7 @@ void Application::run() {
     }
 
     auto* glfwWin = static_cast<GLFWwindow*>(window->getNativeWindow());
-    startThreads(glfwWin);
+    startThreads();
 
     auto lastFrameStart = std::chrono::steady_clock::now();
 
@@ -661,10 +652,7 @@ void Application::run() {
     while (runFrame(glfwWin, lastFrameStart)) {
     }
 
-    stopThreads(glfwWin);
-
-    // Reclaim GPU context for shutdown.
-    graphics->makeCurrent(glfwWin);
+    stopThreads();
 
     SPONGE_CORE_INFO("Shutting down");
     shutdown();

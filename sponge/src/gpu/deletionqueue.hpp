@@ -30,8 +30,7 @@ void destroyLater(ObjectKind kind, uint32_t id);
 // once a frame, after the swap.
 void endFrame();
 
-// Deletes every queued object now. Call it with the context current, before
-// the context is released.
+// Deletes every queued object now. Call it before the context is destroyed.
 void destroyAllNow();
 
 }  // namespace sponge::gpu

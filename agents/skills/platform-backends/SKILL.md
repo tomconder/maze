@@ -44,7 +44,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   `flush`, `pushGroup`, `barrier`). `gpu/pass.hpp` has `beginPass` and `endPass` for render
   targets. `PassInfo::state` is the full `PipelineState` a pass draws with; a
   pass that needs a state other than the default sets it there, and `endPass`
-  puts back the one it replaced. `Shader::dispatch` takes the `Barrier` kind it writes; call `barrier()` with it before the next shader is bound. A Debug build asserts that (`gpu/hazardcheck.hpp`). Shader uniforms are block members only: `Shader` has no loose uniform path, so a texture is bound to its `[[vk::binding]]` unit. A GPU object is deleted with `destroyLater()` (`gpu/deletionqueue.hpp`), never a direct delete: it waits `deletionDelayFrames` frames. `setScissor` measures from the top left of the viewport. Render target row 0 is the picture bottom (NDC y = -1); see `docs/vulkan-migration.md` Phase 2. `PassInfo::reads` lists the textures a pass samples; a Debug
+  puts back the one it replaced. `Shader::dispatch` takes the `Barrier` kind it writes; call `barrier()` with it before the next shader is bound. A Debug build asserts that (`gpu/hazardcheck.hpp`). Shader uniforms are block members only: `Shader` has no loose uniform path, so a texture is bound to its `[[vk::binding]]` unit. A GPU object is deleted with `destroyLater()` (`gpu/deletionqueue.hpp`), never a direct delete: it waits `deletionDelayFrames` frames. `setScissor` measures from the top left of the viewport. Render target row 0 is the picture bottom (NDC y = -1). `PassInfo::reads` lists the textures a pass samples; a Debug
   build asserts that none of them is an attachment of the target. A pass that
   samples a texture lists it there. A `FramebufferHandle` carries the `TargetFormats` of its
   attachments, so a target built by hand has to fill them in, and a `VertexArray`
@@ -75,8 +75,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
 
 * The backend is Vulkan 1.3: dynamic rendering, synchronization2, VMA. A
   GPU object is deleted with `destroyLater()`. Texture storage is immutable,
-  so a resize deletes and recreates the texture. Read `docs/vulkan-migration.md`
-  for the design.
+  so a resize deletes and recreates the texture.
 * `Application` owns the GLFW window and the Vulkan context. Anything that must
   run on the thread owning the window/context (vsync, mouse visibility,
   fullscreen toggle, resolution change, viewport resize) is posted from other

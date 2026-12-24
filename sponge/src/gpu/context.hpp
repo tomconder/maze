@@ -19,13 +19,6 @@ public:
 
     void init(GLFWwindow* window) const;
 
-    // Release the GPU context from the calling thread; call before starting
-    // the render thread. Vulkan has no current context: it does nothing.
-    void release(void* window) const;
-
-    // Make the GPU context current on the calling thread.
-    void makeCurrent(void* window) const;
-
     // Whether a frame waits for the display. Call it on the render thread.
     void setVerticalSync(VerticalSync mode) const;
 

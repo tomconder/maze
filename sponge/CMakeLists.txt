@@ -45,7 +45,7 @@ file(
         src/render/visibility/*.cpp
         src/thread/*.cpp)
 
-# GPU API. The headers in src/gpu are shared. src/gpu/vulkan implements them.
+# GPU API. The headers in src/gpu declare it. src/gpu/vulkan implements it.
 file(
         GLOB GPU_HEADERS
         CONFIGURE_DEPENDS
@@ -208,7 +208,6 @@ target_include_directories(sponge PRIVATE ${SPIRV_REFLECT_INCLUDE_DIR})
 target_link_libraries(sponge PRIVATE ${SPIRV_REFLECT_LIBRARY})
 target_link_libraries(sponge PUBLIC Vulkan::Vulkan)
 target_link_libraries(sponge PRIVATE vk-bootstrap::vk-bootstrap)
-target_compile_definitions(sponge PUBLIC SPONGE_GPU_VULKAN)
 # The validation layer is a vcpkg package, not an installed SDK.
 target_compile_definitions(sponge PRIVATE
         $<$<CONFIG:Debug>:VULKAN_LAYER_PATH="${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin">)
