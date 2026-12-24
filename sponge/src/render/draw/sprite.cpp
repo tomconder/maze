@@ -1,7 +1,7 @@
 #include "render/draw/sprite.hpp"
 
 #include "gpu/assetmanager.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/commands.hpp"
 
 #include <glm/glm.hpp>
 
@@ -92,7 +92,7 @@ void Sprite::render(const glm::vec2& position, const glm::vec2& size,
 
     vbo->update(vertices.data(), vertexCount * sizeof(glm::vec2));
 
-    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+    gpu::drawIndexed({ .indexCount = indexCount });
 
     shader->unbind();
 

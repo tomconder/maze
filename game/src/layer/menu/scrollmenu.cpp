@@ -159,7 +159,7 @@ bool ScrollMenu::onUpdate(const double elapsedTime) {
     scroll.step(static_cast<float>(elapsedTime));
     list.quad(*quad, { 0.F, 0.F }, { width, height }, backgroundColor);
 
-    scroll.beginClip(list, height);
+    scroll.beginClip(list);
     for (size_t row = 0; row < menuStyle.rowCount; row++) {
         if (!scroll.shows(row)) {
             continue;

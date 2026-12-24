@@ -630,7 +630,7 @@ void ImGuiLayer::showTexturesTable() {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::Text("%s", key.c_str());
-            ImGui::Image(textures.at(key)->handle().id, ImVec2(200, 200));
+            ImGui::Image(textures.at(key)->imguiTextureId(), ImVec2(200, 200));
         }
 
         ImGui::PopStyleVar();

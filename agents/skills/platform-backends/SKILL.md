@@ -32,21 +32,36 @@ through these backends rather than calling GLFW/OpenGL/OS APIs directly.
   sound directly, so sfx and music volume can be controlled independently of
   each other and of master.
 * `imgui/` - `GLFWManager` (real ImGui backend, built when
-  `ENABLE_IMGUI`) vs `NoopManager` (stub for release builds).
-* `gpu/` - GL primitives: `Context`, `RendererAPI` (the GL state that
+  `ENABLE_IMGUI`) vs `NoopManager` (stub for release builds). The GPU part of the
+  ImGui backend is in `gpu/imguirenderer.hpp`, implemented in `gpu/gl/` and
+  `gpu/vulkan/`.
+* `gpu/` - the GPU API. The headers are in `gpu/`; the OpenGL code that
+  implements them is in `gpu/gl/` (`GPU_BACKEND`, CMake cache, only `GL`
+  or `VULKAN`, preset `windows-debug-vkbackend`; `gpu/gl/gl.hpp` is the one
+  place that includes glad; `gpu/vulkan/` is not finished and draws nothing). Backend
+  independent code, such as `hazardcheck`, stays in `gpu/`. Primitives: `Context`, `RendererAPI` (the GL state that
   `Application` sets up), buffers (`vertexbuffer`, `indexbuffer`, `vertexarray`, `ssbo`), `Shader`,
   `Texture`, `SceneTarget`, `AssetManager`.
   `gpu/commands.hpp` has the free functions game code calls between passes
   (`setDepth`, `setAlphaBlend`, `clearColor`, `bindTexture`, `setScissor`,
-  `flush`, `pushGroup`). `gpu/pass.hpp` has `beginPass` and `endPass` for render
+  `flush`, `pushGroup`, `barrier`). `gpu/pass.hpp` has `beginPass` and `endPass` for render
   targets. `PassInfo::state` is the full `PipelineState` a pass draws with; a
   pass that needs a state other than the default sets it there, and `endPass`
-  puts back the one it replaced. A `FramebufferHandle` carries the `TargetFormats` of its
+  puts back the one it replaced. `Shader::dispatch` takes the `Barrier` kind it writes; call `barrier()` with it before the next shader is bound. A Debug build asserts that (`gpu/hazardcheck.hpp`). Shader uniforms are block members only: `Shader` has no loose `glUniform` path, so a texture is bound to its `[[vk::binding]]` unit. A GPU object is deleted with `destroyLater()` (`gpu/deletionqueue.hpp`), never `glDelete*`: it waits `deletionDelayFrames` frames. `setScissor` measures from the top left of the viewport. Render target row 0 is the picture bottom (NDC y = -1); see `docs/vulkan-migration.md` Phase 2. `PassInfo::reads` lists the textures a pass samples; a Debug
+  build asserts that none of them is an attachment of the target. A pass that
+  samples a texture lists it there. A `FramebufferHandle` carries the `TargetFormats` of its
   attachments, so a target built by hand has to fill them in, and a `VertexArray`
   records its `VertexLayout`. A backend that builds pipelines reads both. A texture crosses to game code as a
   `gpu::TextureHandle` (`gpu/texturehandle.hpp`), never a raw `uint32_t`.
 * `render/` - render features built on the primitives, in namespace
-  `sponge::render`. They call GL directly.
+  `sponge::render`. They call no GL: a hook (`tools/scripts/check_gpu_state_calls.py`)
+  fails on any `gl` call or GL include under `render/` and `game/`. A GPU object
+  is a `gpu/` class that owns it: `CubeMap` and `CubeFaceTarget` (cube faces),
+  `LayerTarget` (array or cube array layers, one depth buffer), `MultiTarget`
+  (several colours and a sampled depth), `RenderTarget`, `StorageTexture` (a
+  compute shader writes it), `TilingTexture` (small repeating data) and
+  `OcclusionQueries`. Draws go through `drawArrays`, `drawArraysInstanced`,
+  `drawIndexed` and `multiDrawIndexed` in `gpu/commands.hpp`.
   * `render/draw/` - `Quad`, `Sprite`, `SpriteAtlas`, `BitmapFont`, `Cube`,
     `ScreenQuad`, and `DrawList`. `Quad`, `Sprite` and `BitmapFont` draw only
     through a `DrawList`; their render calls are private.

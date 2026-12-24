@@ -1,0 +1,108 @@
+#pragma once
+
+// The Vulkan objects every class in gpu/vulkan shares. Only gpu/vulkan includes
+// this header.
+
+#include <vulkan/vulkan.h>
+#include <VkBootstrap.h>
+
+#include <vma/vk_mem_alloc.h>
+
+#include <array>
+#include <cstdint>
+#include <mutex>
+#include <vector>
+
+struct GLFWwindow;
+
+namespace sponge::gpu::vulkan {
+
+inline constexpr uint32_t framesInFlight = 2;
+
+struct FrameSlot {
+    VkCommandPool   pool          = VK_NULL_HANDLE;
+    VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+    VkFence         fence         = VK_NULL_HANDLE;
+    VkSemaphore     acquired      = VK_NULL_HANDLE;
+};
+
+struct Swapchain {
+    vkb::Swapchain           handle;
+    std::vector<VkImage>     images;
+    std::vector<VkImageView> views;
+    // One present semaphore per swapchain image: the presentation engine can
+    // still hold the semaphore of an image when the next frame in flight
+    // starts.
+    std::vector<VkSemaphore> presentable;
+};
+
+// The image of a pass is upright with a negative height viewport. An offscreen
+// pass uses the viewport as it is.
+enum class PassFlip : uint8_t { None, Flipped };
+
+// The pass that is open. Its commands are null between passes.
+struct ActivePass {
+    VkCommandBuffer commands = VK_NULL_HANDLE;
+    PassFlip        flip     = PassFlip::None;
+    VkExtent2D      extent{};
+    // The framebuffer id of the pass. 0 is the swapchain image.
+    uint32_t framebuffer = 0;
+    // The formats of the attachments, which a pipeline is made for.
+    std::array<VkFormat, 4> colors{};
+    uint32_t                colorCount = 0;
+    VkFormat                depth      = VK_FORMAT_UNDEFINED;
+};
+
+struct State {
+    GLFWwindow* window = nullptr;
+    // The queue is used by the render thread and by uploads.
+    std::mutex                            queueMutex;
+    vkb::Instance                         instance;
+    VkSurfaceKHR                          surface = VK_NULL_HANDLE;
+    vkb::Device                           device;
+    VkQueue                               queue       = VK_NULL_HANDLE;
+    uint32_t                              queueFamily = 0;
+    VmaAllocator                          allocator   = VK_NULL_HANDLE;
+    Swapchain                             swapchain;
+    std::array<FrameSlot, framesInFlight> frames;
+    uint64_t                              frameNumber = 0;
+    std::array<float, 4>                  clearColor{ 0.F, 0.F, 0.F, 1.F };
+    // What the next swapchain is built with. A change marks it stale.
+    VkPresentModeKHR presentMode    = VK_PRESENT_MODE_FIFO_KHR;
+    bool             swapchainStale = false;
+    bool             ready          = false;
+    // The frame in the slot is open: its command buffer is recording.
+    bool recording          = false;
+    bool backbufferAcquired = false;
+    bool backbufferWritten  = false;
+    // The frame was submitted in parts and a part waited for the image.
+    bool       acquireWaited = false;
+    uint32_t   imageIndex    = 0;
+    ActivePass pass;
+};
+
+State& state();
+
+// The command buffer of the frame. The first call of a frame waits for the
+// slot and opens it. Render thread only.
+VkCommandBuffer frameCommands();
+
+// Opens a pass on the swapchain image and sets pass in the state. A clear value
+// clears the image, no value keeps what the frame drew. Returns false when
+// there is no image to draw to (a minimised window).
+bool beginBackbufferRendering(const std::array<float, 4>* clear);
+void endRendering();
+
+// Submits the commands recorded so far and waits for the GPU, then goes on
+// recording the same frame. For a read of the result. Call it with no pass
+// open.
+void flushFrame();
+
+// Submits the frame and presents it.
+void endFrame();
+
+// Validation and performance messages so far. A Debug run that ends with more
+// than 0 is a failed run.
+uint32_t validationMessages();
+
+}  // namespace sponge::gpu::vulkan

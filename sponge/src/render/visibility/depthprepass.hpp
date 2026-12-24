@@ -1,8 +1,10 @@
 #pragma once
 
+#include "gpu/multitarget.hpp"
 #include "gpu/texturehandle.hpp"
 
 #include <cstdint>
+#include <optional>
 
 namespace sponge::render {
 
@@ -35,32 +37,31 @@ public:
     void resize(uint32_t newWidth, uint32_t newHeight);
 
     gpu::TextureHandle getDepthTexture() const {
-        return gpu::TextureHandle{ depthTexture };
+        return target->depth();
     }
 
     // Screen-space motion (RG16F, current UV minus previous UV), consumed by
     // TAA.
     gpu::TextureHandle getVelocityTexture() const {
-        return gpu::TextureHandle{ velocityTexture };
+        return target->color(velocityAttachment);
     }
 
     // View-space normal in xyz and reflection strength in w (RGBA16F). SSAO
     // reads xyz and SSR reads w.
     gpu::TextureHandle getNormalTexture() const {
-        return gpu::TextureHandle{ normalTexture };
+        return target->color(normalAttachment);
     }
 
 private:
-    uint32_t fbo             = 0;
-    uint32_t depthTexture    = 0;
-    uint32_t velocityTexture = 0;
-    uint32_t normalTexture   = 0;
+    static constexpr uint32_t velocityAttachment = 0;
+    static constexpr uint32_t normalAttachment   = 1;
+
+    std::optional<gpu::MultiTarget> target;
 
     uint32_t width  = 0;
     uint32_t height = 0;
 
     void createFramebuffer();
-    void destroyFramebuffer();
 };
 
 }  // namespace sponge::render

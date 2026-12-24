@@ -1,9 +1,12 @@
 #pragma once
 
+#include "gpu/barrier.hpp"
+#include "gpu/format.hpp"
 #include "gpu/pipelinestate.hpp"
 #include "gpu/texturehandle.hpp"
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace sponge::gpu {
@@ -66,11 +69,36 @@ void disablePolygonOffset();
 void setAlphaBlend(bool enabled);
 
 // Limits drawing to a pixel rectangle until disableScissor(). The origin is
-// the bottom left corner of the framebuffer, as in GL.
+// the top left corner of the viewport, as in Vulkan and in the UI.
 void setScissor(int32_t x, int32_t y, int32_t width, int32_t height);
 void disableScissor();
 
 void bindTexture(uint32_t unit, TextureHandle texture);
+
+enum class Topology : uint8_t { Triangles, TriangleStrip };
+
+// Draws from the bound vertex array.
+void drawArrays(Topology topology, uint32_t vertexCount);
+void drawArraysInstanced(Topology topology, uint32_t vertexCount,
+                         uint32_t instanceCount);
+
+// A run of triangles in the bound 32-bit index buffer. Each index is added
+// to baseVertex before it reads a vertex.
+struct IndexRange {
+    uint32_t firstIndex = 0;
+    uint32_t indexCount = 0;
+    int32_t  baseVertex = 0;
+};
+
+void drawIndexed(const IndexRange& range);
+
+// One draw for every range. A backend with no multi draw loops.
+void multiDrawIndexed(std::span<const IndexRange> ranges);
+
+// Binds level 0 of a texture to an image unit that a shader only writes.
+void bindWriteImage(uint32_t unit, TextureHandle texture, ColorFormat format);
+
+void barrier(Barrier kind);
 
 // Hands the queued commands to the GPU now. The driver otherwise holds
 // them until the swap, so the GPU starts only after the CPU has recorded

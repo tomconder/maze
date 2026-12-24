@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/occlusionquery.hpp"
 #include "gpu/shader.hpp"
 #include "gpu/vertexarray.hpp"
 #include "gpu/vertexbuffer.hpp"
@@ -67,7 +68,7 @@ private:
     std::shared_ptr<gpu::Shader>       shader;
     std::unique_ptr<gpu::VertexArray>  vao;
     std::unique_ptr<gpu::VertexBuffer> vbo;
-    std::vector<uint32_t>              queries;
+    gpu::OcclusionQueries              queries;
     std::vector<uint8_t>               visible;
     // A query that has never run has no result to read, so pollResults()
     // marks any index query() hasn't issued visible.

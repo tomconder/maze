@@ -2,7 +2,7 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/deletionqueue.hpp"
 #include "render/draw/unitcube.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -11,13 +11,10 @@ namespace sponge::render {
 using gpu::AssetManager;
 
 OcclusionCuller::OcclusionCuller(const size_t objectCount) :
-    queries(objectCount, 0), visible(objectCount, 1), issued(objectCount, 0) {
+    queries(objectCount), visible(objectCount, 1), issued(objectCount, 0) {
     if (objectCount == 0) {
         return;
     }
-
-    glCreateQueries(GL_ANY_SAMPLES_PASSED, static_cast<GLsizei>(objectCount),
-                    queries.data());
 
     shader = AssetManager::createShader({
         .name           = "occlusionbox",
@@ -33,17 +30,13 @@ OcclusionCuller::OcclusionCuller(const size_t objectCount) :
     vao->addAttribute(positionLoc, 3, 0);
 }
 
-OcclusionCuller::~OcclusionCuller() {
-    if (!queries.empty()) {
-        glDeleteQueries(static_cast<GLsizei>(queries.size()), queries.data());
-    }
-}
+OcclusionCuller::~OcclusionCuller() = default;
 
 void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
                             const glm::mat4&                       viewProj,
                             const glm::vec3&                       eyePos) {
     // With no objects the constructor made no shader or queries.
-    if (queries.empty()) {
+    if (visible.empty()) {
         return;
     }
 
@@ -93,9 +86,9 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
                               glm::scale(glm::mat4(1.F), size);
         shader->setMat4("mvp", viewProj * boxModel);
 
-        glBeginQuery(GL_ANY_SAMPLES_PASSED, queries[i]);
-        glDrawArrays(GL_TRIANGLES, 0, unitCubeVertexCount);
-        glEndQuery(GL_ANY_SAMPLES_PASSED);
+        queries.begin(i);
+        gpu::drawArrays(gpu::Topology::Triangles, unitCubeVertexCount);
+        queries.end();
         issued[i] = 1;
     }
 
@@ -105,7 +98,7 @@ void OcclusionCuller::query(const std::vector<sponge::math::AABB>& worldBounds,
 }
 
 void OcclusionCuller::pollResults() {
-    for (size_t i = 0; i < queries.size(); i++) {
+    for (size_t i = 0; i < visible.size(); i++) {
         // Set here and not in query(), which runs between the depth prepass
         // and the opaque pass: both passes must see the same visibility.
         if (!issued[i]) {
@@ -113,14 +106,11 @@ void OcclusionCuller::pollResults() {
             continue;
         }
 
-        GLuint available = 0;
-        glGetQueryObjectuiv(queries[i], GL_QUERY_RESULT_AVAILABLE, &available);
-        if (available == GL_FALSE) {
+        const auto result = queries.result(i);
+        if (result == gpu::QueryResult::NotReady) {
             continue;
         }
-        GLuint anyPassed = 0;
-        glGetQueryObjectuiv(queries[i], GL_QUERY_RESULT, &anyPassed);
-        visible[i] = anyPassed != 0U ? 1 : 0;
+        visible[i] = result == gpu::QueryResult::Visible ? 1 : 0;
     }
 }
 

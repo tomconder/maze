@@ -2,6 +2,7 @@
 
 #include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
+#include "gpu/storagetexture.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
@@ -9,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace sponge::render {
 
@@ -45,7 +47,7 @@ private:
 
     // 4x4 tiling texture of random rotation vectors, breaking up the kernel's
     // sampling pattern so the blur removes noise instead of banding.
-    uint32_t noiseTexture = 0;
+    std::optional<gpu::TilingTexture> noiseTexture;
 
     gpu::RenderTarget rawTarget;
     gpu::RenderTarget blurTarget;

@@ -11,6 +11,7 @@ static const float emissiveStrength = 8.0;
 
 struct VSInput {
     float3 position : POSITION;
+    uint   instance : SV_InstanceID;
 };
 struct VSOutput {
     float4 pos : SV_Position;
@@ -22,7 +23,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    uint     instance = instanceIndex();
+    uint     instance = instanceIndex(input.instance);
     float3   center   = cubeInstances[instance * 3].xyz;
     output.pos        = mul(mvp, float4(input.position * cubeScale + center, 1.0));
     output.color      = cubeInstances[instance * 3 + 2].xyz * emissiveStrength;

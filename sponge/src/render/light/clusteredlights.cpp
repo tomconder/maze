@@ -1,7 +1,7 @@
 // sponge/src/render/light/clusteredlights.cpp
 #include "render/light/clusteredlights.hpp"
 
-#include "gpu/gl.hpp"
+#include "gpu/commands.hpp"
 
 #include <glm/glm.hpp>
 #include <algorithm>
@@ -43,7 +43,7 @@ void ClusteredLights::buildClusterAABBs(const glm::mat4& projection) {
         for (int x = 0; x < cornersX; ++x) {
             const glm::vec4 ndc{ 2.F * static_cast<float>(x) / tilesX - 1.F,
                                  2.F * static_cast<float>(y) / tilesY - 1.F,
-                                 -1.F, 1.F };
+                                 0.F, 1.F };
             auto            v = invProj * ndc;
             v /= v.w;
             cornerDirs[static_cast<std::size_t>(x + y * cornersX)] =
@@ -153,9 +153,10 @@ void ClusteredLights::update(const glm::vec3* positions,
     clusterAABBsSSBO.bindBase(6);
     computeParamsSSBO.bindBase(7);
 
-    assignShader.dispatch(static_cast<uint32_t>((maxClusters + 63) / 64));
+    assignShader.dispatch(gpu::Barrier::StorageBuffer,
+                          static_cast<uint32_t>((maxClusters + 63) / 64));
 
-    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    gpu::barrier(gpu::Barrier::StorageBuffer);
 }
 
 void ClusteredLights::bindSSBOs() const {

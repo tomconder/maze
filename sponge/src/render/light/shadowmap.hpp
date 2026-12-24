@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/layertarget.hpp"
 #include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
 #include "math/frustum.hpp"
@@ -100,19 +101,16 @@ private:
     std::shared_ptr<gpu::Shader> blurUpShader;
     ScreenQuad                   quad;
 
-    // momentViews[i] is a 2D view of layer i: the blur reads it as a plain
-    // sampler2D. The lit shaders sample momentArray itself.
-    uint32_t                          momentArray = 0;
-    std::array<uint32_t, maxCascades> momentViews{};
-    std::array<uint32_t, maxCascades> momentFbos{};
-    uint32_t                          depthRbo = 0;
-    gpu::RenderTarget                 blurTarget;
+    gpu::RenderTarget blurTarget;
 
     uint32_t shadowHeight;
     uint32_t shadowWidth;
 
+    // One layer per cascade. layerView(i) is a 2D view of layer i: the blur
+    // reads it as a plain sampler2D. The lit shaders sample the array itself.
+    gpu::LayerTarget moments;
+
     void createTextures();
-    void createFramebuffers();
     void createShaders();
     void applyBlur(uint32_t cascade) const;
 };

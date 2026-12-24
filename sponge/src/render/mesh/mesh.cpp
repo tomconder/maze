@@ -2,7 +2,7 @@
 
 #include "debug/profiler.hpp"
 #include "gpu/assetmanager.hpp"
-#include "gpu/gl.hpp"
+#include "gpu/commands.hpp"
 
 #include <glm/glm.hpp>
 #include <cstddef>
@@ -198,14 +198,10 @@ size_t
         shader->endBatch();
     }
 
-    const auto offset = [this](const uint32_t first) {
-        return reinterpret_cast<const void*>(
-            static_cast<std::uintptr_t>(firstIndex + first) * sizeof(uint32_t));
-    };
     if (ranges.empty()) {
-        glDrawElementsBaseVertex(GL_TRIANGLES,
-                                 static_cast<GLsizei>(lod0IndexCount),
-                                 GL_UNSIGNED_INT, offset(0), baseVertex);
+        gpu::drawIndexed({ .firstIndex = firstIndex,
+                           .indexCount = lod0IndexCount,
+                           .baseVertex = baseVertex });
         return lod0IndexCount;
     }
 
@@ -215,30 +211,25 @@ size_t
         for (const auto& range : ranges) {
             shader->setInteger(materialUniforms.lodLevel,
                                static_cast<int>(range.depth));
-            glDrawElementsBaseVertex(
-                GL_TRIANGLES, static_cast<GLsizei>(range.indexCount),
-                GL_UNSIGNED_INT, offset(range.firstIndex), baseVertex);
+            gpu::drawIndexed({ .firstIndex = firstIndex + range.firstIndex,
+                               .indexCount = range.indexCount,
+                               .baseVertex = baseVertex });
             drawn += range.indexCount;
         }
         return drawn;
     }
 
     // One call for the whole cut. Only the render thread draws, so the
-    // scratch arrays are reused from draw to draw.
-    thread_local std::vector<GLsizei>     counts;
-    thread_local std::vector<const void*> offsets;
-    thread_local std::vector<GLint>       baseVertices;
-    counts.clear();
-    offsets.clear();
+    // scratch array is reused from draw to draw.
+    thread_local std::vector<gpu::IndexRange> cut;
+    cut.clear();
     for (const auto& range : ranges) {
-        counts.push_back(static_cast<GLsizei>(range.indexCount));
-        offsets.push_back(offset(range.firstIndex));
+        cut.push_back({ .firstIndex = firstIndex + range.firstIndex,
+                        .indexCount = range.indexCount,
+                        .baseVertex = baseVertex });
         drawn += range.indexCount;
     }
-    baseVertices.assign(ranges.size(), baseVertex);
-    glMultiDrawElementsBaseVertex(
-        GL_TRIANGLES, counts.data(), GL_UNSIGNED_INT, offsets.data(),
-        static_cast<GLsizei>(ranges.size()), baseVertices.data());
+    gpu::multiDrawIndexed(cut);
     return drawn;
 }
 }  // namespace sponge::render

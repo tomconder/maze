@@ -2,10 +2,12 @@
 
 #include "gpu/format.hpp"
 #include "gpu/pipelinestate.hpp"
+#include "gpu/texturehandle.hpp"
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace sponge::gpu {
 
@@ -34,6 +36,11 @@ struct PassInfo {
     // draws with the state it finds. endPass() puts back the state that
     // beginPass() replaced.
     std::optional<PipelineState> state;
+    // The textures the pass samples. A Debug build asserts in beginPass() that
+    // none of them is an attachment of the target: sampling a texture while
+    // drawing to it is undefined. Only the textures named here are checked,
+    // and a texture view counts as a different texture from its parent.
+    std::span<const TextureHandle> reads;
 };
 
 // Binds the target, sets the viewport and the state if the pass has them, and

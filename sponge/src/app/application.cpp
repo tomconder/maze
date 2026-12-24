@@ -8,6 +8,8 @@
 #include "gpu/context.hpp"
 #include "gpu/debug/diagnostics.hpp"
 #include "gpu/debug/gpuprofiler.hpp"
+#include "gpu/deletionqueue.hpp"
+#include "gpu/hazardcheck.hpp"
 #include "gpu/pass.hpp"
 #include "gpu/rendererapi.hpp"
 #include "logging/log.hpp"
@@ -235,6 +237,8 @@ void Application::shutdown() {
     inputManager.onDetach();
     imguiManager.onDetach();
     Audio::shutdown();
+    // Before the window: the GPU objects hang off it.
+    graphics.reset();
 }
 
 bool Application::onUserCreate() {
@@ -339,7 +343,8 @@ std::pair<float, float> Application::getMousePosition() const {
 
 void Application::setVerticalSync(const bool val) {
     vsync = val;
-    glfwSwapInterval(vsync ? 1 : 0);
+    graphics->setVerticalSync(vsync ? gpu::VerticalSync::On :
+                                      gpu::VerticalSync::Off);
 }
 
 void Application::requestVerticalSync(const bool val) {
@@ -390,6 +395,8 @@ bool Application::renderFrame() {
         SPONGE_PROFILE_SECTION("flip");
         graphics->flip(window->getNativeWindow());
     }
+    gpu::checkNoPendingWrites();
+    gpu::endFrame();
     loopTimes.flipUs.store(microsSince(flipStart), std::memory_order_relaxed);
     loopTimes.renderTaskUs.store(microsSince(taskStart),
                                  std::memory_order_relaxed);
@@ -540,6 +547,7 @@ void Application::stopThreads(GLFWwindow* glfwWindow) {
     // current in a finished thread makes the reclaim below fail with
     // BadAccess on Mesa GLX.
     renderThread.kick([this, glfwWindow] {
+        gpu::destroyAllNow();
         graphics->release(glfwWindow);
         return true;
     });

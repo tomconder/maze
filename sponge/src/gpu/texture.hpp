@@ -43,6 +43,11 @@ public:
 
     void bind(uint8_t unit) const;
 
+    // The id the ImGui backend draws this texture with.
+    uint64_t imguiTextureId() const {
+        return id;
+    }
+
 private:
     uint32_t id     = 0;
     uint32_t width  = 0;

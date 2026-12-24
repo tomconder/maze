@@ -2,7 +2,6 @@
 
 #include "gpu/assetmanager.hpp"
 #include "gpu/commands.hpp"
-#include "gpu/gl.hpp"
 #include "gpu/pass.hpp"
 #include "logging/log.hpp"
 
@@ -58,7 +57,7 @@ void FXAA::apply() const {
     shader->setFloat2("rcpFrame", glm::vec2(1.0f / static_cast<float>(width),
                                             1.0f / static_cast<float>(height)));
 
-    glBindTextureUnit(0, target.texture().id);
+    gpu::bindTexture(0, target.texture());
 
     quad.draw();
 

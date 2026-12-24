@@ -15,8 +15,8 @@ void OrthoCamera::setWidthAndHeight(const uint32_t width,
 
 void OrthoCamera::updateProjection(const uint32_t width,
                                    const uint32_t height) {
-    projection = glm::ortho(0.F, static_cast<float>(width),
-                            static_cast<float>(height), 0.F, -1.F, 1.F);
+    projection = glm::orthoRH_ZO(0.F, static_cast<float>(width),
+                                 static_cast<float>(height), 0.F, -1.F, 1.F);
 }
 
 std::shared_ptr<OrthoCamera> menuOrthoCamera() {

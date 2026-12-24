@@ -87,12 +87,18 @@ python tools/scripts/render_check.py out/build/windows-debug/maze
 ```
 
 Runs `--capture-frames 120` twice, once as the scene ships and once with
-`--capture-lights=8`, and compares each linear scene image to
-`tests/golden/<case>.json`, the mean of each 50x50 block. It fails on a block
+`--capture-lights=8`, and compares each linear scene image and each back
+buffer image to `tests/golden/<case>.json` and `<case>-backbuffer.json`, the
+mean of each 50x50 block. It fails on a block
 that moves more than 3%, on NaN or Inf, and on a near-black image. The
 reference depends on the GPU and driver: after a driver change or an intended
 render change, run it again with `--update` and review the picture. Flags after
 `--` go to `maze.exe`, for example `-- --capture-off=shadow`.
+
+For a refactor that must not change a pixel, run it with `--save-exact=DIR`
+before the change and `--exact=DIR` after. It compares every value of the scene,
+bloom and back buffer images. The images are the same on every run on one GPU
+and driver. Keep DIR out of the repository.
 
 ## Leak checking (Linux)
 

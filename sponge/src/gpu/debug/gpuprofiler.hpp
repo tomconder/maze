@@ -1,6 +1,7 @@
 #pragma once
 
-#ifdef ENABLE_PROFILING
+// Tracy has an OpenGL GPU profiler only.
+#if defined(ENABLE_PROFILING) && !defined(SPONGE_GPU_VULKAN)
 
 #include <glad/gl.h>
 #include <tracy/TracyOpenGL.hpp>

@@ -17,7 +17,7 @@ GameCamera::GameCamera(
 
 void GameCamera::updateProjection() {
     projection =
-        glm::perspectiveFov(glm::radians(fov), width, height, zNear, zFar);
+        glm::perspectiveFovRH_ZO(glm::radians(fov), width, height, zNear, zFar);
     mvp = projection * view;
 }
 

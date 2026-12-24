@@ -1,10 +1,11 @@
 #include "imgui/glfwmanager.hpp"
 
+#include "gpu/imguirenderer.hpp"
+
 #include <GLFW/glfw3.h>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
 
 namespace sponge::imgui {
 
@@ -17,13 +18,11 @@ void GLFWManager::onAttach(GLFWwindow* window) {
 
     io.IniFilename = nullptr;
 
-    ImGui_ImplGlfw_InitForOpenGL(window, true);
-    ImGui_ImplOpenGL3_Init();
+    gpu::initImGuiRenderer(window);
 }
 
 void GLFWManager::onDetach() {
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
+    gpu::shutdownImGuiRenderer();
     ImGui::DestroyContext();
 }
 
@@ -33,14 +32,14 @@ bool GLFWManager::isEventHandled() const {
 }
 
 void GLFWManager::begin() {
-    ImGui_ImplOpenGL3_NewFrame();
+    gpu::newImGuiRendererFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
 
 void GLFWManager::end() {
     ImGui::Render();
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    gpu::renderImGuiDrawData(ImGui::GetDrawData());
 }
 
 }  // namespace sponge::imgui
