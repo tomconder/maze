@@ -66,7 +66,7 @@ public:
 private:
     GLFWwindow* window = nullptr;
 
-    // Written from the update thread (MazeLayer), read from the main thread
+    // Written from the render thread (MazeLayer), read from the main thread
     // (recenterCursor/update).
     std::atomic<bool> mouseLookActive{ false };
 

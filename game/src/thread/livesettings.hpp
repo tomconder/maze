@@ -15,7 +15,7 @@ enum class AntiAliasing : uint8_t {
 };
 
 // The settings the debug UI and the options screens change while the game
-// runs, and that the update thread copies into each MazeRenderFrame. Plain
+// runs, and that onUpdate() copies into the MazeRenderFrame. Plain
 // values only: a setting that also needs a shader uniform or a rebuild is set
 // through its MazeLayer method, which edits this struct and then does the
 // rest. MazeLayer guards the live copy with a mutex; read it as a whole, once

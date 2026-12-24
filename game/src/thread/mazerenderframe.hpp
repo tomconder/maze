@@ -20,12 +20,8 @@ namespace game::thread {
 
 // Immutable snapshot of all rendering-relevant game state for one frame.
 //
-// The update thread fills this struct at the end of onUpdate() via
-// captureRenderFrame(). The render thread reads from it in onRender().
-// Two slots allow the update thread to write one slot while the render
-// thread is reading the other — no locks needed because the main-loop
-// synchronization ensures the writer and reader are always in different
-// slots at any given moment.
+// MazeLayer fills this struct at the end of onUpdate() via
+// captureRenderFrame(). onRender() reads from it in the same frame.
 struct MazeRenderFrame {
     // True once captureRenderFrame() has filled this slot with real
     // per-frame state at least once. finishLoading() pre-seeds objectModels
@@ -113,7 +109,7 @@ struct MazeRenderFrame {
 
     // Per cascade: the clusters each mesh draws into that cascade, made from
     // the cascade's texel size only, so a cached cascade stays correct.
-    // Shared and never changed after it is made: the update thread makes a
+    // Shared and never changed after it is made: onUpdate() makes a
     // new one when the texel size changes. Null draws LOD0.
     std::array<std::shared_ptr<const sponge::math::ClusterCut>,
                sponge::render::ShadowMap::maxCascades>

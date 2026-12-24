@@ -22,6 +22,9 @@ struct GLFWwindow;
 
 namespace sponge::gpu::vulkan {
 
+// Frame slots: the frame the CPU is recording and the one before it, which the
+// GPU may still run. Recording frame N waits for the fence of frame N-2, which
+// last used the same slot.
 inline constexpr uint32_t framesInFlight = 2;
 
 struct FrameSlot {

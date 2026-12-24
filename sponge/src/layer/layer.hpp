@@ -24,19 +24,9 @@ public:
         return true;
     }
 
-    // GPU commands using state from onUpdate(). No-op for render-thread layers.
+    // GPU commands using state from onUpdate(). Runs right after onUpdate() on
+    // the render thread.
     virtual void onRender() {}
-
-    // Called on the main thread while both worker threads are idle, before
-    // update[N] and render[N] are kicked. Publish state produced by
-    // update[N-1] here so render[N] sees a deterministic, completed frame.
-    virtual void onFrameSync() {}
-
-    // True if onUpdate() runs on the update thread (GPU-free; onRender() does
-    // GPU work).
-    virtual bool runsOnUpdateThread() const {
-        return false;
-    }
 
     // True if this layer overwrites every pixel of the back buffer, so the
     // frame-start colour clear can be skipped. Without that, the clear colour

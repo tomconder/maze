@@ -184,8 +184,7 @@ void FrameCapture::report(
                               1000. * static_cast<double>(ms.size()) / sum);
         // Same window as the frame times: one entry per frame, the first
         // warm-up frames and the last one left out.
-        constexpr std::array loopNames = { "renderTask", "flip", "update",
-                                           "waitRender", "waitUpdate" };
+        constexpr std::array loopNames = { "renderTask", "flip", "waitRender" };
         if (loopMs[0].size() > warmupFrames + 1) {
             timing << "cpu";
             for (size_t i = 0; i < loopFields; i++) {
