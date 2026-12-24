@@ -51,7 +51,7 @@ public:
 
     explicit MazeLayer(std::string_view scenePath = defaultScenePath);
 
-    // onUpdate() runs on the update thread (no GL); onRender() issues all GPU
+    // onUpdate() runs on the update thread (no GPU); onRender() issues all GPU
     // commands.
     bool runsOnUpdateThread() const override {
         return true;
@@ -65,10 +65,10 @@ public:
 
     void onEvent(sponge::event::Event& event) override;
 
-    // Update thread: camera logic + fill per-frame snapshot. No GL calls.
+    // Update thread: camera logic + fill per-frame snapshot. No GPU calls.
     bool onUpdate(double elapsedTime) override;
 
-    // Render thread: all GL commands, reads from latest update snapshot.
+    // Render thread: all GPU commands, reads from latest update snapshot.
     void onRender() override;
 
     // Main thread, both workers idle: publish the slot written by the last
@@ -199,7 +199,7 @@ public:
     friend class capture::CaptureHooks;
 
 private:
-    // The three steps of finishLoading() that need no GL and no thread: the
+    // The three steps of finishLoading() that need no GPU and no thread: the
     // per-mesh and per-object world bounds and the world-space clusters, and
     // the static data both snapshot slots start with.
     void computeWorldBounds();
@@ -264,7 +264,7 @@ private:
     mutable std::atomic<uint64_t> pendingResizeDimensions{ 0 };
 
     // Deferred shadow map FBO rebuild: set from any thread, applied in
-    // onRender() on the GL thread.
+    // onRender() on the render thread.
     mutable std::atomic<bool>     pendingShadowRebuild{ false };
     mutable std::atomic<uint32_t> pendingShadowRebuildRes{ 0 };
 

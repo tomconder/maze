@@ -83,13 +83,13 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
     }
 
     for (const auto& name : names) {
-        SPONGE_GL_INFO("Loading shader: [{}, {}]", shaderName, name);
+        SPONGE_GPU_INFO("Loading shader: [{}, {}]", shaderName, name);
         const vk::Stage* stage = vk::findStage(name);
         // The error is logged where the stage failed. Do not run on with a
         // program that draws nothing.
         if (stage == nullptr) {
-            SPONGE_GL_CRITICAL("Shader '{}' failed to build; aborting",
-                               shaderName);
+            SPONGE_GPU_CRITICAL("Shader '{}' failed to build; aborting",
+                                shaderName);
             std::exit(EXIT_FAILURE);
         }
         built.stages.push_back(stage);
@@ -128,9 +128,9 @@ Shader::Shader(const ShaderCreateInfo& createInfo) {
         for (const auto& member : binding->members) {
             block.offsets.emplace(member.name,
                                   static_cast<int32_t>(member.offset));
-            SPONGE_GL_DEBUG("UBO block[{}] member: [{}] offset={} shader={}",
-                            uboBlocks.size(), member.name, member.offset,
-                            shaderName);
+            SPONGE_GPU_DEBUG("UBO block[{}] member: [{}] offset={} shader={}",
+                             uboBlocks.size(), member.name, member.offset,
+                             shaderName);
         }
         uboBlocks.push_back(std::move(block));
     }
@@ -248,8 +248,8 @@ void Shader::setInUBO(const std::string_view name, const void* data,
 
     // Once per name: a draw loop would otherwise log on every call.
     if (missingUniforms.emplace(name).second) {
-        SPONGE_GL_WARN("Uniform block member not found: [{}, {}]", name,
-                       program);
+        SPONGE_GPU_WARN("Uniform block member not found: [{}, {}]", name,
+                        program);
     }
 }
 
@@ -260,7 +260,7 @@ Shader::UniformHandle Shader::findUniform(const std::string_view name) const {
             return { static_cast<int32_t>(i), it->second };
         }
     }
-    SPONGE_GL_WARN("Uniform block member not found: [{}, {}]", name, program);
+    SPONGE_GPU_WARN("Uniform block member not found: [{}, {}]", name, program);
     return {};
 }
 

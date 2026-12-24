@@ -8,7 +8,7 @@ namespace game::capture {
 // Writes the Yoga tree of a menu screen as playground JSX to
 // capture_menu_<screen>.jsx, laid out at the window size. The tree comes from
 // the same functions the layers use to build their rows, so it needs no window
-// and no OpenGL, only the baked font. The display tab lists three aspect
+// and no GPU, only the baked font. The display tab lists three aspect
 // ratios and four resolutions in place of what a monitor reports. Returns
 // false for a name that is not a screen: intro, exit, display, keyboard,
 // audio, confirm or reset.

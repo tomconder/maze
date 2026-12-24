@@ -43,7 +43,7 @@ PointShadowMap::~PointShadowMap() = default;
 
 void PointShadowMap::bind(const uint32_t light, const uint32_t face) const {
     // Cleared to the edge of the light's reach, so an empty direction reads
-    // as lit. Not glClear, whose colour is the global grey.
+    // as lit. Not a clear call, whose colour is the global grey.
     gpu::beginPass({ .target     = cubeArray.attach(light * 6 + face),
                      .width      = faceSize,
                      .height     = faceSize,

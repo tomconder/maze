@@ -26,13 +26,13 @@ SpriteAtlas::SpriteAtlas(const std::string& name, const std::string& path) {
     std::string error;
     const auto  bytes = sponge::asset::read(path, error);
     if (!error.empty()) {
-        SPONGE_GL_ERROR("Unable to read atlas: {}", error);
+        SPONGE_GPU_ERROR("Unable to read atlas: {}", error);
         return;
     }
 
     const auto image = sponge::asset::ktx2::read(bytes, error);
     if (image.levels.empty()) {
-        SPONGE_GL_ERROR("{}: {}", path, error);
+        SPONGE_GPU_ERROR("{}: {}", path, error);
         return;
     }
 
@@ -48,7 +48,7 @@ SpriteAtlas::SpriteAtlas(const std::string& name, const std::string& path) {
             return pair.first == rectTableKey;
         });
     if (entry == image.keyValues.end()) {
-        SPONGE_GL_ERROR("Atlas {} carries no rect table", path);
+        SPONGE_GPU_ERROR("Atlas {} carries no rect table", path);
         return;
     }
 
@@ -73,8 +73,8 @@ SpriteAtlas::SpriteAtlas(const std::string& name, const std::string& path) {
                                        static_cast<float>(h) / height }));
     }
 
-    SPONGE_GL_INFO("Loaded atlas {}: {} sprites in {}x{}", path, sprites.size(),
-                   image.width, image.height);
+    SPONGE_GPU_INFO("Loaded atlas {}: {} sprites in {}x{}", path,
+                    sprites.size(), image.width, image.height);
 }
 
 const Sprite& SpriteAtlas::sprite(const std::string_view spriteName) const {
@@ -84,7 +84,7 @@ const Sprite& SpriteAtlas::sprite(const std::string_view spriteName) const {
 
     if (!missing) {
         // Logged on the first miss only: this runs per sprite per frame.
-        SPONGE_GL_ERROR("Atlas has no sprite named {}", spriteName);
+        SPONGE_GPU_ERROR("Atlas has no sprite named {}", spriteName);
 
         // Zero UV scale: it samples one texel and covers no area, so a
         // missing sprite is invisible rather than fatal.

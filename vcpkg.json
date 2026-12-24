@@ -23,7 +23,7 @@
       "name": "imgui",
       "features": [
         "glfw-binding",
-        "opengl3-binding"
+        "vulkan-binding"
       ],
       "version>=": "1.93.1"
     },
@@ -53,25 +53,19 @@
       ],
       "version>=": "0.15.0"
     },
+    "vk-bootstrap",
+    "spirv-reflect",
+    "vulkan-headers",
+    "vulkan-memory-allocator",
     {
       "name": "yoga",
       "version>=": "3.2.2"
     }
   ],
   "features": {
-    "vulkan": {
-      "description": "Vulkan migration skeleton",
+    "validation": {
+      "description": "Vulkan validation layers for Debug runs",
       "dependencies": [
-        {
-          "name": "imgui",
-          "features": [
-            "vulkan-binding"
-          ]
-        },
-        "vk-bootstrap",
-        "spirv-reflect",
-        "vulkan-headers",
-        "vulkan-memory-allocator",
         "vulkan-validationlayers"
       ]
     }

@@ -4,7 +4,7 @@
 
 namespace sponge::gpu {
 
-// The GL state `Application` sets up and clears each frame. The calls that
+// The state `Application` sets up and clears each frame. The calls that
 // layers make between passes are free functions in gpu/commands.hpp.
 class RendererAPI final {
 public:

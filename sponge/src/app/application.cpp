@@ -368,13 +368,13 @@ std::vector<sponge::core::Resolution> Application::getAvailableResolutions() {
     return platform::glfw::core::Window::getAvailableResolutions();
 }
 
-// Runs on the render thread. The GL context is taken on the first call.
+// Runs on the render thread. The GPU context is taken on the first call.
 bool Application::renderFrame() {
     auto* glfwWindow = static_cast<GLFWwindow*>(window->getNativeWindow());
     if (!renderContextAcquired) {
         graphics->makeCurrent(glfwWindow);
         // Tracy keeps the GPU context per thread, so create it on the
-        // thread that owns the GL context and issues the GPU zones.
+        // thread that owns the GPU context and issues the GPU zones.
         SPONGE_PROFILE_GPU_CONTEXT;
         renderContextAcquired = true;
     }
@@ -558,7 +558,7 @@ void Application::stopThreads(GLFWwindow* glfwWindow) {
 }
 
 void Application::startThreads(GLFWwindow* glfwWindow) {
-    // Transfer GL context to render thread, which acquires it on first wake.
+    // Transfer GPU context to render thread, which acquires it on first wake.
     graphics->release(glfwWindow);
 
     renderThread.start();
@@ -569,8 +569,8 @@ void Application::startThreads(GLFWwindow* glfwWindow) {
     primeFrame();
     frameSync();
 
-    // Warm up the render thread, which acquires the GL context, before the main
-    // loop.
+    // Warm up the render thread, which acquires the GPU context, before the
+    // main loop.
     renderThread.kick([this] { return renderFrame(); });
     renderThread.waitForComplete();
 }
@@ -663,7 +663,7 @@ void Application::run() {
 
     stopThreads(glfwWin);
 
-    // Reclaim GL context for shutdown.
+    // Reclaim GPU context for shutdown.
     graphics->makeCurrent(glfwWin);
 
     SPONGE_CORE_INFO("Shutting down");

@@ -22,22 +22,11 @@ inline const asset::shaderpack::Sources& shaderSources() {
             result = asset::shaderpack::read(bytes, packName, error);
         }
         if (!error.empty()) {
-            SPONGE_GL_ERROR("{}", error);
+            SPONGE_GPU_ERROR("{}", error);
         }
         return result;
     }();
     return sources;
-}
-
-// GLSL for one baked stage, by its manifest name.
-inline std::string loadGlslSource(const std::string_view name) {
-    const auto& sources = shaderSources();
-    if (const auto it = sources.find(std::string{ name });
-        it != sources.end()) {
-        return it->second.glsl;
-    }
-    SPONGE_GL_ERROR("Shader pack has no stage named {}", name);
-    return {};
 }
 
 }  // namespace sponge::gpu

@@ -33,16 +33,17 @@ struct ModelCreateInfo {
 class Model {
 public:
     // Assembles a model from meshes already built (via buildMesh(), e.g. over
-    // several frames on the GL thread). Must be called on the GL thread.
+    // several frames on the render thread). Must be called on the render
+    // thread.
     explicit Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes);
 
-    // CPU-only parse, no GL/AssetManager touch — safe on any thread.
+    // CPU-only parse, no GPU/AssetManager touch — safe on any thread.
     static ModelData parse(const ModelCreateInfo& createInfo);
 
     // Structural mesh count without decoding data, for progress-bar sizing.
     static std::size_t countMeshes(const ModelCreateInfo& createInfo);
 
-    // Builds one mesh's GL objects from CPU-parsed data. GL thread only —
+    // Builds one mesh's GPU objects from CPU-parsed data. Render thread only —
     // exposed so a caller can spread a many-mesh model's upload across frames.
     // images is the ModelData::images the mesh's indices point into.
     static std::shared_ptr<Mesh> buildMesh(ParsedMesh&& parsedMesh,

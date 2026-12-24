@@ -49,12 +49,12 @@ VKAPI_ATTR VkBool32 VKAPI_CALL
         return VK_FALSE;
     }
     if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0) {
-        SPONGE_GL_ERROR("[{}] {}", id, data->pMessage);
+        SPONGE_GPU_ERROR("[{}] {}", id, data->pMessage);
         messageCount += increment;
         return VK_FALSE;
     }
     if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) != 0) {
-        SPONGE_GL_WARN("[{}] {}", id, data->pMessage);
+        SPONGE_GPU_WARN("[{}] {}", id, data->pMessage);
         messageCount += increment;
     }
     return VK_FALSE;
@@ -63,7 +63,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL
 State vulkanState;
 
 [[noreturn]] void fail(const char* what, const std::string& reason) {
-    SPONGE_GL_CRITICAL("Vulkan: {}: {}", what, reason);
+    SPONGE_GPU_CRITICAL("Vulkan: {}: {}", what, reason);
     fmt::print(stderr, "Error: Vulkan: {}: {}\n", what, reason);
     std::exit(EXIT_FAILURE);
 }
@@ -108,7 +108,7 @@ bool createSwapchain(State& s, VkExtent2D extent, VkSwapchainKHR old,
                                    VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
             .build();
     if (!result) {
-        SPONGE_GL_ERROR("Swapchain: {}", result.error().message());
+        SPONGE_GPU_ERROR("Swapchain: {}", result.error().message());
         return false;
     }
     out.handle = result.value();
@@ -164,7 +164,11 @@ void createDevice(State& s, GLFWwindow* window) {
 #ifdef VULKAN_LAYER_PATH
     // The validation layer comes from the vcpkg package, so point the loader
     // at it.
+#ifdef _WIN32
     _putenv_s("VK_ADD_LAYER_PATH", VULKAN_LAYER_PATH);
+#else
+    setenv("VK_ADD_LAYER_PATH", VULKAN_LAYER_PATH, 1);
+#endif
 #endif
     vkb::InstanceBuilder instanceBuilder(vkGetInstanceProcAddr);
     instanceBuilder.set_app_name("maze")
@@ -198,7 +202,7 @@ void createDevice(State& s, GLFWwindow* window) {
     }
 
     // The features the shaders and the passes need. Each was found by a
-    // validation message in tools/vulkan_skeleton.
+    // validation message.
     VkPhysicalDeviceVulkan13Features features13{
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
     };
@@ -245,7 +249,7 @@ void createDevice(State& s, GLFWwindow* window) {
     if (!physicalResult) {
         fail("physical device", physicalResult.error().message());
     }
-    SPONGE_GL_INFO("GPU: {}", physicalResult->properties.deviceName);
+    SPONGE_GPU_INFO("GPU: {}", physicalResult->properties.deviceName);
 
     auto deviceResult = vkb::DeviceBuilder(physicalResult.value()).build();
     if (!deviceResult) {
@@ -317,8 +321,8 @@ void destroyDevice(State& s) {
 
     VmaTotalStatistics statistics{};
     vmaCalculateStatistics(s.allocator, &statistics);
-    SPONGE_GL_INFO("Vulkan live allocations at exit: {}",
-                   statistics.total.statistics.allocationCount);
+    SPONGE_GPU_INFO("Vulkan live allocations at exit: {}",
+                    statistics.total.statistics.allocationCount);
     destroyAllPipelines();
     destroyAllStages();
     destroyAllImages();
@@ -401,7 +405,7 @@ bool acquireBackbuffer(State& s) {
         return false;
     }
     if (acquire != VK_SUCCESS && acquire != VK_SUBOPTIMAL_KHR) {
-        SPONGE_GL_ERROR("Acquire failed: {}", static_cast<int>(acquire));
+        SPONGE_GPU_ERROR("Acquire failed: {}", static_cast<int>(acquire));
         return false;
     }
 
@@ -578,7 +582,7 @@ void endFrame() {
 namespace sponge::gpu {
 
 Context::Context() {
-    // The window has no OpenGL context. The surface comes from Vulkan.
+    // GLFW makes no context. The surface comes from Vulkan.
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 
     // dpi scaling
@@ -593,7 +597,7 @@ Context::~Context() {
 }
 
 void Context::init(GLFWwindow* window) const {
-    SPONGE_GL_INFO("Initializing Vulkan");
+    SPONGE_GPU_INFO("Initializing Vulkan");
     vulkan::createDevice(vulkan::state(), window);
 }
 

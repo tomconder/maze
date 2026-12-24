@@ -2,7 +2,6 @@
 *       text eol=lf
 
 tools/scripts/**        -linguist-detectable
-sponge/deps/glad2/**    -linguist-detectable
 
 # Sources
 *.c     text diff=cpp

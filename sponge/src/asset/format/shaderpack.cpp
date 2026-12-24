@@ -78,15 +78,12 @@ Sources read(const std::span<const uint8_t> bytes, const std::string& path,
     const auto count = reader.u32();
     for (uint32_t i = 0; i < count && reader.ok(); i++) {
         const auto name = reader.field();
-        const auto glsl = reader.field();
         const auto code = reader.field();
         if (!reader.ok() || code.size() % wordSize != 0) {
             break;
         }
 
         Stage stage;
-        stage.glsl.assign(reinterpret_cast<const char*>(glsl.data()),
-                          glsl.size());
         stage.spirv.resize(code.size() / wordSize);
         std::memcpy(stage.spirv.data(), code.data(), code.size());
         sources.emplace(std::string{ reinterpret_cast<const char*>(name.data()),

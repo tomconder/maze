@@ -61,7 +61,7 @@ struct CubeVSInput {
 VSOutput vertCubeMain(CubeVSInput input) {
     // clang-format on
     VSOutput o;
-    uint     instance = instanceIndex(input.instance);
+    uint     instance = input.instance;
     float3   scaled   = input.position * cubeScale;
     float4   position = float4(scaled + cubeInstances[instance * 3].xyz, 1.0);
     float4   previous = float4(scaled + cubeInstances[instance * 3 + 1].xyz, 1.0);

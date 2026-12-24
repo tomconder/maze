@@ -10,7 +10,7 @@
 
 namespace game::capture {
 
-// Text metrics read from the baked font file with no window or GL context,
+// Text metrics read from the baked font file with no window or GPU context,
 // for tools that print a layout before a window exists. Every size is 0 when
 // the file cannot be read.
 class FontMetrics {

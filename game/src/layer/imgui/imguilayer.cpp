@@ -30,7 +30,7 @@ constexpr std::array categoryNames = {
     "categories",
     "app",
     "sponge",
-    "opengl",
+    "gpu",
 };
 constexpr std::array levelNames = {
     SPDLOG_LEVEL_NAME_TRACE.data(), SPDLOG_LEVEL_NAME_DEBUG.data(),

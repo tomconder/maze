@@ -38,7 +38,7 @@ public:
     // plane and n has unit length.
     static glm::mat4 reflectionMatrix(const glm::vec4& plane);
 
-    // Moves the near plane of an OpenGL projection onto viewPlane (Lengyel,
+    // Moves the near plane of a projection onto viewPlane (Lengyel,
     // "Oblique View Frustum Depth Projection and Clipping"). viewPlane is in
     // view space, with the kept side positive. Empty when the frustum corner
     // opposite the plane is not on its kept side.

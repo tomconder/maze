@@ -37,7 +37,7 @@ public:
     ReflectionProbe(const ReflectionProbe&)            = delete;
     ReflectionProbe& operator=(const ReflectionProbe&) = delete;
 
-    // Binds face (0..5, GL order +X -X +Y -Y +Z -Z) of the capture cubemap,
+    // Binds face (0..5, cube order +X -X +Y -Y +Z -Z) of the capture cubemap,
     // fills it with the environment image (linear radiance, what shows
     // through openings in the scene), and saves the caller's viewport. end()
     // binds framebuffer 0 and restores the viewport.
@@ -56,8 +56,8 @@ public:
         return irradianceCube.handle();
     }
 
-    // View matrix for a GL cube face at position, with the up vectors the
-    // GL cube map layout expects. Use with a 90 degree, aspect 1 projection.
+    // View matrix for a cube face at position, with the up vectors the
+    // cube map layout expects. Use with a 90 degree, aspect 1 projection.
     static glm::mat4 faceView(const glm::vec3& position, int face);
 
 private:

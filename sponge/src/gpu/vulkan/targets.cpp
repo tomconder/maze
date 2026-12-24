@@ -17,7 +17,7 @@ bool beginTargetRendering(const uint32_t              framebuffer,
 
     Framebuffer target;
     if (!findFramebuffer(framebuffer, target) || target.colors.empty()) {
-        SPONGE_GL_ERROR("Unknown framebuffer {}", framebuffer);
+        SPONGE_GPU_ERROR("Unknown framebuffer {}", framebuffer);
         return false;
     }
 
@@ -39,7 +39,7 @@ bool beginTargetRendering(const uint32_t              framebuffer,
         attachment.imageView   = image.view;
         attachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         attachment.storeOp     = VK_ATTACHMENT_STORE_OP_STORE;
-        // Only the first colour attachment clears, as on GL.
+        // Only the first colour attachment clears.
         const bool clears = color != nullptr && colors.empty();
         attachment.loadOp =
             clears ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;

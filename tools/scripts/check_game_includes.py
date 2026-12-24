@@ -2,7 +2,7 @@
 """Fail when game code includes a GPU or platform header that is not allowed.
 
 Game code reaches the GPU through gpu/ and render/, and never includes GLFW or
-glad. The lists below hold the gpu/ and platform/ headers game code still
+Vulkan. The lists below hold the gpu/ and platform/ headers game code still
 includes. Remove a line when its last include goes. Do not add one: put a type
 behind gpu/ or render/ instead.
 """
@@ -23,7 +23,7 @@ ALLOWED = {
 }
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+([<"])([^>"]+)[>"]')
-FORBIDDEN_ANGLE = ("GLFW/", "glad/")
+FORBIDDEN_ANGLE = ("GLFW/", "vulkan/")
 
 
 def main() -> int:

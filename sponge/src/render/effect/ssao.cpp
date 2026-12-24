@@ -61,7 +61,7 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
                    const glm::mat4& projection, const glm::mat4& invProjection,
                    const float radius) const {
     // Blending is on by default, and these targets are single-channel
-    // (GL_R16F, no alpha) with undefined shader alpha output: left enabled,
+    // (R16F, no alpha) with undefined shader alpha output: left enabled,
     // every write blended toward the framebuffer's zeroed initial contents
     // instead of landing.
     const gpu::StateScope scope(

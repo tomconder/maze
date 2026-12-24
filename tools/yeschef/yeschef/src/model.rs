@@ -207,7 +207,7 @@ fn quantize_snorm(v: f32, n: u32) -> i32 {
     (v.clamp(-1.0, 1.0) * scale + round) as i32
 }
 
-/// x, y, z in 10 bits each and w in 2, in `GL_INT_2_10_10_10_REV` bit order.
+/// x, y, z in 10 bits each and w in 2, in packed 2_10_10_10 bit order.
 fn pack_snorm_1010102(v: [f32; 4]) -> u32 {
     let bits = |f: f32, n: u32| (quantize_snorm(f, n) as u32) & ((1 << n) - 1);
     bits(v[0], 10) | bits(v[1], 10) << 10 | bits(v[2], 10) << 20 | bits(v[3], 2) << 30

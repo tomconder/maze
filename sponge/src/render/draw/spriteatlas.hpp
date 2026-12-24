@@ -13,7 +13,7 @@
 namespace sponge::render {
 
 // A baked KTX2 sprite sheet plus the rect table from its key/value data.
-// Hands out Sprites that share the one texture. GL thread only.
+// Hands out Sprites that share the one texture. render thread only.
 class SpriteAtlas final {
 public:
     // path is relative to the assets folder.

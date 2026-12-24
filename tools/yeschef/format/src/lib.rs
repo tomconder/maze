@@ -58,7 +58,7 @@ pub struct MeshCluster {
 }
 
 /// What a baked model stores and what the GPU reads. `normal` and `tangent`
-/// are signed normalized 10:10:10:2 integers (`GL_INT_2_10_10_10_REV`).
+/// are signed normalized 10:10:10:2 integers (packed 2_10_10_10).
 /// Positions and UVs stay float.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]

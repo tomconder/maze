@@ -120,7 +120,7 @@ bool reflect(const std::vector<uint32_t>& spirv, Stage& stage) {
     if (spvReflectCreateShaderModule(spirv.size() * sizeof(uint32_t),
                                      spirv.data(), &reflection) !=
         SPV_REFLECT_RESULT_SUCCESS) {
-        SPONGE_GL_ERROR("{}: reflection failed", stage.name);
+        SPONGE_GPU_ERROR("{}: reflection failed", stage.name);
         return false;
     }
     stage.stage = static_cast<VkShaderStageFlagBits>(reflection.shader_stage);
@@ -135,8 +135,8 @@ bool reflect(const std::vector<uint32_t>& spirv, Stage& stage) {
     bool ok = true;
     for (const SpvReflectDescriptorBinding* binding : found) {
         if (binding->set != expectedSet) {
-            SPONGE_GL_ERROR("{}: binding {} is in set {}", stage.name,
-                            binding->binding, binding->set);
+            SPONGE_GPU_ERROR("{}: binding {} is in set {}", stage.name,
+                             binding->binding, binding->set);
             ok = false;
             continue;
         }
@@ -166,7 +166,7 @@ const Stage* findStage(const std::string_view name) {
     const auto& sources = shaderSources();
     const auto  source  = sources.find(std::string{ name });
     if (source == sources.end()) {
-        SPONGE_GL_ERROR("Shader pack has no stage named {}", name);
+        SPONGE_GPU_ERROR("Shader pack has no stage named {}", name);
         return nullptr;
     }
     const auto& spirv = source->second.spirv;
@@ -174,7 +174,7 @@ const Stage* findStage(const std::string_view name) {
     Stage stage;
     stage.name = name;
     if (spirv.empty() || !reflect(spirv, stage)) {
-        SPONGE_GL_ERROR("Stage {} has no usable SPIR-V", name);
+        SPONGE_GPU_ERROR("Stage {} has no usable SPIR-V", name);
         return nullptr;
     }
 
@@ -185,7 +185,7 @@ const Stage* findStage(const std::string_view name) {
     info.pCode    = spirv.data();
     if (vkCreateShaderModule(state().device.device, &info, nullptr,
                              &stage.module) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("{}: vkCreateShaderModule failed", name);
+        SPONGE_GPU_ERROR("{}: vkCreateShaderModule failed", name);
         return nullptr;
     }
     return &c.stages.emplace(std::string{ name }, std::move(stage))

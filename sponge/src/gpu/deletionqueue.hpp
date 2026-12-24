@@ -21,7 +21,7 @@ enum class ObjectKind : uint8_t {
 constexpr uint32_t deletionDelayFrames = 3;
 
 // Deletes the objects once deletionDelayFrames frames have passed. Every
-// destructor and resize calls this in place of a glDelete call. Render thread
+// destructor and resize calls this in place of a direct delete. Render thread
 // only. Objects queued after destroyAllNow() are never deleted.
 void destroyLater(ObjectKind kind, std::span<const uint32_t> ids);
 void destroyLater(ObjectKind kind, uint32_t id);

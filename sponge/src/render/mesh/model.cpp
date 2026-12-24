@@ -20,7 +20,7 @@
 
 namespace {
 // Moves face culling to `wanted` and records it, so a run of meshes that
-// agree makes no GL call.
+// agree makes no GPU call.
 void setCulling(bool& current, const bool wanted) {
     if (current == wanted) {
         return;
@@ -88,8 +88,8 @@ void Model::packMeshes() {
 
 ModelData Model::parse(const ModelCreateInfo& createInfo) {
     assert(!createInfo.path.empty());
-    SPONGE_GL_INFO("Loading model file: [{}, {}]", createInfo.name,
-                   createInfo.path);
+    SPONGE_GPU_INFO("Loading model file: [{}, {}]", createInfo.name,
+                    createInfo.path);
 
     std::string error;
     const auto  bytes = sponge::asset::read(createInfo.path, error);
@@ -98,7 +98,7 @@ ModelData Model::parse(const ModelCreateInfo& createInfo) {
         data = sponge::asset::model::read(bytes, createInfo.path, error);
     }
     if (!error.empty()) {
-        SPONGE_GL_ERROR("{}", error);
+        SPONGE_GPU_ERROR("{}", error);
     }
     return data;
 }
@@ -113,7 +113,7 @@ std::size_t Model::countMeshes(const ModelCreateInfo& createInfo) {
             sponge::asset::model::readMeshCount(bytes, createInfo.path, error);
     }
     if (!error.empty()) {
-        SPONGE_GL_ERROR("{}", error);
+        SPONGE_GPU_ERROR("{}", error);
     }
     return count;
 }

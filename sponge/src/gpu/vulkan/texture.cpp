@@ -56,14 +56,14 @@ namespace sponge::gpu {
 
 Texture::Texture(const TextureCreateInfo& createInfo) {
     if (!createInfo.ktx2.empty()) {
-        SPONGE_GL_INFO("Loading baked texture: [{}]", createInfo.name);
+        SPONGE_GPU_INFO("Loading baked texture: [{}]", createInfo.name);
         loadFromKtx2(createInfo.ktx2, createInfo.loadFlag);
     } else if (!createInfo.path.empty()) {
-        SPONGE_GL_INFO("Loading texture file: [{}, {}]", createInfo.name,
-                       createInfo.path);
+        SPONGE_GPU_INFO("Loading texture file: [{}, {}]", createInfo.name,
+                        createInfo.path);
         loadFromFile(createInfo.path, createInfo.loadFlag);
     } else {
-        SPONGE_GL_ERROR("Unable to create texture");
+        SPONGE_GPU_ERROR("Unable to create texture");
     }
 }
 
@@ -77,7 +77,7 @@ void Texture::loadFromFile(const std::string& assetName, const uint8_t flag) {
     std::string error;
     const auto  bytes = sponge::asset::read(assetName, error);
     if (!error.empty()) {
-        SPONGE_GL_ERROR("Unable to read texture: {}", error);
+        SPONGE_GPU_ERROR("Unable to read texture: {}", error);
         return;
     }
 
@@ -89,14 +89,14 @@ void Texture::loadFromKtx2(const std::span<const uint8_t> bytes,
     std::string error;
     const auto  image = sponge::asset::ktx2::read(bytes, error);
     if (image.levels.empty()) {
-        SPONGE_GL_ERROR("{}", error);
+        SPONGE_GPU_ERROR("{}", error);
         return;
     }
 
     const VkFormat format = vkFormatOf(image.format);
     if (format == VK_FORMAT_UNDEFINED) {
-        SPONGE_GL_ERROR("Unsupported KTX2 format {}",
-                        static_cast<uint32_t>(image.format));
+        SPONGE_GPU_ERROR("Unsupported KTX2 format {}",
+                         static_cast<uint32_t>(image.format));
         return;
     }
 

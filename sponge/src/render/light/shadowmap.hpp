@@ -80,7 +80,7 @@ public:
     // step. Anchoring
     // at the eye, not at the middle of the camera frustum slice, keeps them
     // fixed while the camera only turns. All cascades share one light view
-    // and one depth range, so their depths compare. Static and free of GL
+    // and one depth range, so their depths compare. Static and free of GPU
     // state: the update thread calls it while the render thread may be
     // rebuilding the map.
     static Matrices fitLightSpace(const glm::vec3&          lightDirection,

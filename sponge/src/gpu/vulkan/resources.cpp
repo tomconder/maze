@@ -77,7 +77,7 @@ uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
     VmaAllocationInfo result{};
     if (vmaCreateBuffer(state().allocator, &info, &allocation, &buffer.handle,
                         &buffer.allocation, &result) != VK_SUCCESS) {
-        SPONGE_GL_ERROR("Buffer of {} bytes failed", size);
+        SPONGE_GPU_ERROR("Buffer of {} bytes failed", size);
         return 0;
     }
     buffer.mapped = result.pMappedData;
@@ -95,7 +95,7 @@ void writeBuffer(const uint32_t id, const void* data, const std::size_t size) {
     const std::scoped_lock lock(tables().mutex);
     const auto             found = tables().buffers.find(id);
     if (found == tables().buffers.end() || size > found->second.size) {
-        SPONGE_GL_ERROR("Write of {} bytes to buffer {} failed", size, id);
+        SPONGE_GPU_ERROR("Write of {} bytes to buffer {} failed", size, id);
         return;
     }
     const Buffer& buffer  = found->second;
@@ -132,7 +132,7 @@ bool resolveBuffer(const uint32_t id, VkBuffer& handle, VkDeviceSize& offset) {
     const VkDeviceSize start = (ring.used + dynamicAlignment - 1) /
                                dynamicAlignment * dynamicAlignment;
     if (ring.mapped == nullptr || start + data.shadow.size() > dynamicBytes) {
-        SPONGE_GL_ERROR("Out of dynamic buffer memory in a frame");
+        SPONGE_GPU_ERROR("Out of dynamic buffer memory in a frame");
         return false;
     }
     std::memcpy(static_cast<uint8_t*>(ring.mapped) + start, data.shadow.data(),

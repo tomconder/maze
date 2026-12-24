@@ -45,8 +45,8 @@ ReflectionProbe::ReflectionProbe(const std::string& environmentPath) :
         // A file that fails to load leaves a texture with no storage, which
         // samples as black. Fall back to the flat grey instead.
         if (environment->getWidth() == 0) {
-            SPONGE_GL_WARN("Probe environment {} did not load; flat sky",
-                           environmentPath);
+            SPONGE_GPU_WARN("Probe environment {} did not load; flat sky",
+                            environmentPath);
             environment.reset();
         }
     }
@@ -62,7 +62,7 @@ ReflectionProbe::ReflectionProbe(const std::string& environmentPath) :
 ReflectionProbe::~ReflectionProbe() = default;
 
 void ReflectionProbe::beginFace(const int face) const {
-    // Not glClear: the global clear colour is grey, and the sky is data.
+    // Not a clear call: the global clear colour is grey, and the sky is data.
     gpu::beginPass({ .target = faceTarget.attach(captureCube, 0,
                                                  static_cast<uint32_t>(face)),
                      .width  = faceSize,

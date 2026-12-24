@@ -13,11 +13,11 @@ the [full documentation](https://tomconder.github.io/maze/).
 
 This repository holds two programs and one tool:
 
-* `sponge` is a game engine written in C++ with OpenGL. It runs on Windows and Linux.
+* `sponge` is a game engine written in C++ with Vulkan. It runs on Windows and Linux.
 * `maze` is a game built on `sponge`. The player walks through a maze.
 * `yeschef` is a Rust tool that the build runs. It converts source assets (glTF models, textures, fonts, shaders) into the formats the engine reads.
 
-The engine code that does not depend on the platform is kept apart from the GLFW, OpenGL and OS code. The game is the test of the engine.
+The engine code that does not depend on the platform is kept apart from the GLFW, Vulkan and OS code. The game is the test of the engine.
 
 ## Project Scope
 

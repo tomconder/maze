@@ -153,7 +153,7 @@ fn halve(surface: &Surface, kind: TextureKind) -> Surface {
 }
 
 fn format_for(kind: TextureKind) -> Format {
-    // BC7 UNORM, not SRGB, to match the GL_RGBA8 the engine uploaded before
+    // BC7 UNORM, not SRGB, to match the RGBA8 the engine uploaded before
     // baking existed, so compression is the only change. Switching albedo to
     // sRGB is a separate, visible change.
     if kind == TextureKind::Normal {
@@ -180,7 +180,7 @@ pub fn encode(image: &Rgba, kind: TextureKind, alpha_cutoff: f32) -> Result<Vec<
     };
 
     // Full chain down to 1x1. Compressed levels smaller than a block still
-    // occupy one block, which is what glCompressedTexImage2D expects.
+    // occupy one block, which is what a compressed upload expects.
     //
     // The next level is always filtered from the unscaled one, so the alpha
     // scale does not compound down the chain.

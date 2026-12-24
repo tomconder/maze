@@ -49,7 +49,7 @@ Metrics metricsFor(const float windowWidth) {
     return { size, fSize * 2.F, fSize * 2.4F, fSize * 0.4F, fSize * 0.8F };
 }
 
-// Highlight quad, built on first use — construction needs a GL context.
+// Highlight quad, built on first use — construction needs a GPU context.
 const sponge::render::Quad& highlightQuad() {
     static const auto quad = std::make_unique<sponge::render::Quad>();
     return *quad;
