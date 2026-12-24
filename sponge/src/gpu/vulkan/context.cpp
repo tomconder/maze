@@ -602,10 +602,6 @@ void Context::init(GLFWwindow* window) const {
 }
 
 // Vulkan has no current context, so any thread can record and submit.
-void Context::release(void*) const {}
-
-void Context::makeCurrent(void*) const {}
-
 // A present mode that is not supported falls back to FIFO, which every device
 // has. The change takes effect at the next frame.
 void Context::setVerticalSync(const VerticalSync mode) const {

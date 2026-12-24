@@ -164,8 +164,8 @@ private:
     void limitFrameRate(
         GLFWwindow*                            glfwWindow,
         std::chrono::steady_clock::time_point& lastFrameStart) const;
-    void stopThreads(GLFWwindow* glfwWindow);
-    void startThreads(GLFWwindow* glfwWindow);
+    void stopThreads();
+    void startThreads();
     bool runFrame(GLFWwindow*                            glfwWindow,
                   std::chrono::steady_clock::time_point& lastFrameStart);
 
@@ -199,7 +199,7 @@ private:
     double renderElapsedTime{ 0.0 };
 
     // Render thread only: set once it has taken the GPU context.
-    bool renderContextAcquired = false;
+    bool gpuProfilerContextCreated = false;
 
     // Signals quit from a render-thread layer back to the main loop.
     std::atomic<bool> renderThreadQuit{ false };

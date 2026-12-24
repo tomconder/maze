@@ -108,8 +108,8 @@ On Windows, you can find the maze executable will be found in the build director
 build\maze\maze.exe
 ```
 
-macOS is not supported. See the macOS note in
-[vulkan-migration.md](https://github.com/tomconder/maze/blob/main/docs/vulkan-migration.md).
+macOS is not supported. Khronos no longer maintains MoltenVK, and KosmicKrisp does not support Intel Macs.
+Support will wait for an Apple Silicon Mac to develop and test on.
 
 Run `maze` from its own directory. It loads its assets from a path that is relative to the working directory. From any
 other directory no assets load and the window stays grey.
