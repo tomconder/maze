@@ -57,10 +57,17 @@
     "spirv-reflect",
     "vulkan-headers",
     "vulkan-memory-allocator",
-    "vulkan-validationlayers",
     {
       "name": "yoga",
       "version>=": "3.2.2"
     }
-  ]
+  ],
+  "features": {
+    "validation": {
+      "description": "Vulkan validation layers for Debug runs",
+      "dependencies": [
+        "vulkan-validationlayers"
+      ]
+    }
+  }
 }

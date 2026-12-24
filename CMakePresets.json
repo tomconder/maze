@@ -18,7 +18,8 @@
             "hidden": true,
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_CONFIGURATION_TYPES": "Debug"
+                "CMAKE_CONFIGURATION_TYPES": "Debug",
+                "VCPKG_MANIFEST_FEATURES": "validation"
             }
         },
         {
