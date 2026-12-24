@@ -23,7 +23,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    uint     instance = instanceIndex(input.instance);
+    uint     instance = input.instance;
     float3   center   = cubeInstances[instance * 3].xyz;
     output.pos        = mul(mvp, float4(input.position * cubeScale + center, 1.0));
     output.color      = cubeInstances[instance * 3 + 2].xyz * emissiveStrength;
