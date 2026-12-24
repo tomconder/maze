@@ -194,17 +194,18 @@ void MazeLayer::computeWorldBounds() {
     }
 }
 
-void MazeLayer::seedRenderFrames() {
+void MazeLayer::seedRenderFrame() {
     const auto sharedMeshBounds =
         std::make_shared<const std::vector<std::vector<sponge::math::AABB>>>(
             objectMeshWorldBounds);
 
-    // Static after this: bake into both snapshot slots once, not per frame.
+    // Static after this: bake into the snapshot once, not per frame.
     // prevObjectModelMatrices is the same data because nothing animates; if a
     // model matrix ever becomes per-frame, captureRenderFrame() must write
     // BOTH arrays — current from this frame, previous from the last — or
     // TAA measures motion between a live matrix and a stale one.
-    for (auto& frame : renderFrames) {
+    {
+        auto& frame                   = renderFrame;
         frame.objectModelMatrices     = objectModelMatrices;
         frame.prevObjectModelMatrices = objectModelMatrices;
         frame.objectEmissives         = objectEmissives;
@@ -328,7 +329,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     setNumLights(live.numLights);
 
-    seedRenderFrames();
+    seedRenderFrame();
 
     // must precede setActive(true) in activate(): onUpdate/onRender only run
     // while isActive()
@@ -380,7 +381,7 @@ void MazeLayer::onEvent(Event& event) {
 }
 
 bool MazeLayer::onUpdate(const double elapsedTime) {
-    // Update thread only — no GPU calls.
+    // No GPU calls here: onRender() issues them.
     if (!resourcesReady.load(std::memory_order_acquire)) {
         return true;
     }
@@ -417,10 +418,7 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
         updateCamera(snap, elapsedTime);
     }
 
-    // Write the snapshot to the slot not being read by the render thread.
-    const uint32_t readSlot  = renderReadIndex.load(std::memory_order_relaxed);
-    const uint32_t writeSlot = (readSlot + 1) % 2;
-    captureRenderFrame(writeSlot);
+    captureRenderFrame();
 
     return true;
 }
@@ -605,8 +603,8 @@ void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
     }
 }
 
-void MazeLayer::captureRenderFrame(const uint32_t slotIndex) {
-    auto& frame = renderFrames[slotIndex];
+void MazeLayer::captureRenderFrame() {
+    auto& frame = renderFrame;
 
     // One locked copy for the whole snapshot, so the jitter branch below, the
     // planar mirror and every pass that reads frame.settings agree. Reading a
@@ -644,16 +642,6 @@ void MazeLayer::captureRenderFrame(const uint32_t slotIndex) {
     // Last: everything above is real per-frame state now, not finishLoading()'s
     // pre-seeded defaults.
     frame.populated = true;
-
-    // Publication happens in onFrameSync() on the main thread, while both
-    // workers are idle — publishing here would race the in-flight render and
-    // make the frame pairing nondeterministic.
-    writtenSlot = slotIndex;
-}
-
-void MazeLayer::onFrameSync() {
-    // Release pairs with onRender()'s acquire load.
-    renderReadIndex.store(writtenSlot, std::memory_order_release);
 }
 
 void MazeLayer::applyPendingChanges() {
@@ -690,9 +678,8 @@ void MazeLayer::onRender() {
     // Render thread only — all GPU calls here.
     applyPendingChanges();
 
-    // Read the latest snapshot from the update thread.
-    const auto& frame =
-        renderFrames[renderReadIndex.load(std::memory_order_acquire)];
+    // The snapshot onUpdate() filled for this frame.
+    const auto& frame = renderFrame;
 
     // Draw nothing in two cases, and the frame keeps what is on screen. The
     // options screens paint an opaque full-screen quad over the scene. And

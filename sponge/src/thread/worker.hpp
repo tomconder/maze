@@ -8,10 +8,8 @@
 namespace sponge::thread {
 
 // Generic worker thread: the owner calls kick() to run a task and
-// waitForComplete() to synchronize before the next kick. Used for both the
-// update worker (game logic, no GPU) and the render worker (owns the GPU
-// context); kicking both in the same loop iteration overlaps update[N] with
-// render[N].
+// waitForComplete() to synchronize before the next kick. Application uses it
+// for the render worker, which runs the game logic and the GPU work.
 class Worker {
 public:
     ~Worker();

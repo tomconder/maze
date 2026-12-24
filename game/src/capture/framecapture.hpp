@@ -18,7 +18,7 @@ namespace game::capture {
 class FrameCapture {
 public:
     // Render task, flip, update task, wait for render, wait for update.
-    static constexpr size_t loopFields = 5;
+    static constexpr size_t loopFields = 3;
 
     FrameCapture(uint32_t frames, bool stats) : frames(frames), stats(stats) {}
 

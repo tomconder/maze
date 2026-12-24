@@ -245,25 +245,8 @@ bool Application::onUserCreate() {
     return true;
 }
 
-bool Application::onUserUpdate(const double elapsedTime) {
-    SPONGE_PROFILE_SECTION("Application::onUserUpdate");
-
-    // Only update-thread layers run here. Render-thread layers run in the
-    // render task.
-    bool result = true;
-
-    for (const auto& layer : *layerStack) {
-        if (!layer->isActive() || !layer->runsOnUpdateThread()) {
-            continue;
-        }
-
-        if (!layer->onUpdate(elapsedTime)) {
-            result = false;
-            break;
-        }
-    }
-
-    return result;
+bool Application::onUserUpdate(double /*elapsedTime*/) {
+    return true;
 }
 
 bool Application::onUserDestroy() {
@@ -386,6 +369,11 @@ bool Application::renderFrame() {
     SPONGE_PROFILE_SECTION("RenderThread:frame");
 
     renderThreadRequests.drain();
+
+    if (!onUserUpdate(elapsed)) {
+        renderThreadQuit.store(true, std::memory_order_release);
+    }
+
     drawLayers(elapsed);
 
     const auto flipStart = std::chrono::steady_clock::now();
@@ -419,11 +407,10 @@ void Application::drawLayers(const double elapsed) {
         if (!layer->isActive()) {
             continue;
         }
-        if (layer->runsOnUpdateThread()) {
-            layer->onRender();
-        } else if (!layer->onUpdate(elapsed)) {
+        if (!layer->onUpdate(elapsed)) {
             renderThreadQuit.store(true, std::memory_order_release);
         }
+        layer->onRender();
     }
     {
         SPONGE_PROFILE_SECTION("imgui render");
@@ -431,24 +418,12 @@ void Application::drawLayers(const double elapsed) {
     }
 }
 
-// Frame 0 runs synchronously to give the render thread a valid snapshot.
+// Gives the first render task a valid input snapshot and elapsed time.
 void Application::primeFrame() {
     mainTimer.tick();
     glfwPollEvents();
     inputManager.update();
-    const double primeElapsed = mainTimer.getElapsedSeconds();
-    onUserUpdate(primeElapsed);
-    renderElapsedTime = primeElapsed;
-}
-
-// Both workers are idle here. Publish the update-thread layer state for the
-// next render so that the frame pairing is deterministic.
-void Application::frameSync() const {
-    for (const auto& layer : *layerStack) {
-        if (layer->isActive() && layer->runsOnUpdateThread()) {
-            layer->onFrameSync();
-        }
-    }
+    renderElapsedTime = mainTimer.getElapsedSeconds();
 }
 
 void Application::applyDisplayMode() {
@@ -548,17 +523,14 @@ void Application::stopThreads() {
     renderThread.waitForComplete();
 
     renderThread.stop();
-    updateThread.stop();
 }
 
 void Application::startThreads() {
     renderThread.start();
-    updateThread.start();
 
-    SPONGE_CORE_INFO("Iterating loop (threaded: 1 update + 1 render)");
+    SPONGE_CORE_INFO("Iterating loop (threaded: 1 render)");
 
     primeFrame();
-    frameSync();
 
     // Warm up the render thread, which acquires the GPU context, before the
     // main loop.
@@ -580,26 +552,20 @@ bool Application::runFrame(
     glfwPollEvents();
     mainThreadRequests.drain();
 
-    // Wait for update thread before writing new snapshot data.
-    const auto updateWaitStart = std::chrono::steady_clock::now();
-    const bool updateResult    = updateThread.waitForComplete();
-    loopTimes.waitUpdateUs.store(microsSince(updateWaitStart),
-                                 std::memory_order_relaxed);
-
     // Now safe: all previous-frame reads of the snapshot are complete.
     inputManager.update();
     const double elapsed = mainTimer.getElapsedSeconds();
 
     // A render-thread layer can ask to quit.
-    if (!updateResult || renderThreadQuit.load(std::memory_order_acquire)) {
+    if (renderThreadQuit.load(std::memory_order_acquire)) {
         onUserDestroy();
         return false;
     }
 
     // Minimised. There is nothing to show, so there is no update, no render
     // and no spinning, because the swap does not block for a minimised
-    // window. Both workers are idle here, so skipping the kicks keeps the
-    // frame pairing intact. The timer ticks at the top of the loop, so the
+    // window. The render worker is idle here, so skipping the kick is safe.
+    // The timer ticks at the top of the loop, so the
     // first frame after a restore sees the last wait and not the whole time
     // minimised. Audio runs on its own device thread and keeps playing.
     if (glfwGetWindowAttrib(glfwWindow, GLFW_ICONIFIED) == GLFW_TRUE) {
@@ -616,19 +582,9 @@ bool Application::runFrame(
     // Update elapsed time for render-thread layers.
     renderElapsedTime = elapsed;
 
-    frameSync();
     limitFrameRate(glfwWindow, lastFrameStart);
 
-    // Game logic for frame N into the free snapshot slot.
-    updateThread.kick([this, elapsed] {
-        const auto start  = std::chrono::steady_clock::now();
-        const bool result = onUserUpdate(elapsed);
-        loopTimes.updateTaskUs.store(microsSince(start),
-                                     std::memory_order_relaxed);
-        return result;
-    });
-
-    // GPU work for frame N, which overlaps with update[N].
+    // Game logic and GPU work for frame N.
     renderThread.kick([this] { return renderFrame(); });
     return true;
 }
@@ -648,7 +604,7 @@ void Application::run() {
 
     auto lastFrameStart = std::chrono::steady_clock::now();
 
-    // Main loop: update[N] runs at the same time as render[N].
+    // Main loop: each render task runs the game logic and then the GPU work.
     while (runFrame(glfwWin, lastFrameStart)) {
     }
 

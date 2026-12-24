@@ -83,7 +83,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   `mainThreadRequests` for GLFW window calls and `renderThreadRequests` for
   calls that need the GPU context. Each thread drains its queue once a frame
   and runs the calls in the order they were posted — never call the GLFW
-  function directly from a layer's update thread.
+  function directly from a layer.
 * The main loop only paces itself through the blocking swap, which a minimised
   window does not do. So `Application::run()` reads `GLFW_ICONIFIED` and
   `GLFW_FOCUSED` each iteration, once both workers are idle. Minimised: no
@@ -280,7 +280,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   vectors and must normalize the normal and tangent before use.
 * A mesh carries a cluster LOD hierarchy over one vertex range.
   `Model::render` draws the slice of a `ClusterCut` that the caller passes,
-  with one `multiDrawIndexed` per mesh; no cut draws LOD0. The update thread makes the camera cut once per frame. The
+  with one `multiDrawIndexed` per mesh; no cut draws LOD0. `onUpdate()` makes the camera cut once per frame. The
   depth prepass and the opaque pass must draw the same cut, because the
   opaque pass draws with `LessEqual` and depth writes off against the
   prepass depth. Never make a cut inside a pass.

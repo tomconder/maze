@@ -159,23 +159,18 @@ the `engine-core` and `platform-backends` skills.
 
 ## Contracts & Invariants
 
-* Only `MazeLayer` opts into `runsOnUpdateThread()`. Its `onUpdate()` runs on
-  the update thread and must issue **no GPU calls**; `onRender()` runs on the
-  render thread and owns all GPU commands. Other game layers keep the default
-  (`false`) so `onUpdate()` runs on the render thread. See the double-buffered
-  `renderFrames` / `renderReadIndex` in `mazelayer.hpp`.
+* `MazeLayer::onUpdate()` makes the camera and fills the `renderFrame`
+  snapshot and issues **no GPU calls**; `onRender()` runs right after it on the
+  render thread and owns all GPU commands. Other game layers draw in
+  `onUpdate()`.
 * TAA's previous-frame state — `prevCameraViewProj` and
   `prevObjectModelMatrices` — is carried in the snapshot, not held on the
   render thread, so the camera history and the object history always describe
-  the same past frame. Never read the live `camera` at resolve time:
-  `render[N]` reads `update[N-1]`, so it is frames ahead and the history
-  smears.
-* `onFrameSync()` runs on the main thread and publishes the slot from the last
-  completed `captureRenderFrame()`, so render\[N] always reads update\[N-1]'s
-  snapshot — never read a slot the update thread might still be writing.
-* Settings touched by both ImGui (render thread) and `captureRenderFrame()`
-  (update thread) — lights, directional light, anti-aliasing and bloom
-  params — go through `settingsMutex`.
+  the same past frame. Never read the live `camera` at resolve time: the
+  history smears.
+* Settings touched by both ImGui and `captureRenderFrame()` — lights,
+  directional light, anti-aliasing and bloom params — go through
+  `settingsMutex`.
 * Deferred state that must apply on a specific thread (viewport and
   post-process resize, shadow map FBO rebuild) is set via an atomic flag +
   payload and consumed in `onRender()` on the render thread; don't apply it inline
@@ -267,7 +262,7 @@ the `engine-core` and `platform-backends` skills.
 * Don't call GLFW or raw Vulkan from this tree; go through sponge platform wrappers.
 * Don't put engine primitives here (buffers, shaders, Worker) — those belong in
   `sponge/src`.
-* Don't apply viewport / post-process / shadow-FBO changes on the update thread.
+* Don't apply viewport / post-process / shadow-FBO changes outside `onRender()`.
 * Don't put scene content back into the source. Object list, camera placement
   and light parameters belong in `assets/scenes/maze.yaml`.
 

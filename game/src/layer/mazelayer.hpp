@@ -51,12 +51,6 @@ public:
 
     explicit MazeLayer(std::string_view scenePath = defaultScenePath);
 
-    // onUpdate() runs on the update thread (no GPU); onRender() issues all GPU
-    // commands.
-    bool runsOnUpdateThread() const override {
-        return true;
-    }
-
     // The final pass writes the whole back buffer, unless an options screen
     // has taken over and onRender() skips the scene.
     bool coversScreen() const override;
@@ -65,15 +59,11 @@ public:
 
     void onEvent(sponge::event::Event& event) override;
 
-    // Update thread: camera logic + fill per-frame snapshot. No GPU calls.
+    // Camera logic + fill per-frame snapshot. No GPU calls.
     bool onUpdate(double elapsedTime) override;
 
     // Render thread: all GPU commands, reads from latest update snapshot.
     void onRender() override;
-
-    // Main thread, both workers idle: publish the slot written by the last
-    // completed onUpdate() so render[N] always reads update[N-1]'s frame.
-    void onFrameSync() override;
 
     float getAmbientStrength() const;
 
@@ -83,7 +73,7 @@ public:
 
     // The live settings. The render thread (debug UI, options screens,
     // startup) is the only writer, so it may read settings() directly. The
-    // update thread takes one copy per frame with snapshotSettings().
+    // snapshot takes one copy per frame with snapshotSettings().
     const thread::LiveSettings& settings() const {
         return live;
     }
@@ -143,8 +133,8 @@ public:
 
     bool isImguiActive() const;
 
-    // This frame's frustum-culling stats, for the debug UI. Updated on the
-    // update thread in captureRenderFrame(), read from the render thread.
+    // This frame's frustum-culling stats, for the debug UI. Updated in
+    // captureRenderFrame().
     uint32_t getVisibleMeshCount() const {
         return visibleMeshCount.load(std::memory_order_relaxed);
     }
@@ -163,7 +153,7 @@ public:
         return drawnRangeCount.load(std::memory_order_relaxed);
     }
 
-    // Wall-clock cost of the cull test itself, on the update thread.
+    // Wall-clock cost of the cull test itself.
     uint32_t getCullMicros() const {
         return cullMicros.load(std::memory_order_relaxed);
     }
@@ -203,7 +193,7 @@ private:
     // per-mesh and per-object world bounds and the world-space clusters, and
     // the static data both snapshot slots start with.
     void computeWorldBounds();
-    void seedRenderFrames();
+    void seedRenderFrame();
 
     // Loaded in the constructor, before any other member reads it.
     const scene::Scene sceneDesc;
@@ -229,7 +219,7 @@ private:
     std::vector<sponge::asset::MeshCluster>         worldClusters;
     std::vector<std::vector<sponge::math::MeshCut>> objectMeshClusters;
     // The last shadow cut of each cascade, and the texel size it was made
-    // for. Update thread only.
+    // for.
     std::array<std::shared_ptr<const sponge::math::ClusterCut>,
                sponge::render::ShadowMap::maxCascades>
                                                               shadowCuts;
@@ -247,14 +237,8 @@ private:
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;
 
-    // Double-buffered snapshots: update writes, render reads, no overlap.
-    std::array<thread::MazeRenderFrame, 2> renderFrames;
-    std::atomic<uint32_t>                  renderReadIndex{ 0 };
-
-    // Slot filled by the last completed captureRenderFrame(). Written on the
-    // update thread, read in onFrameSync() on the main thread — ordered by
-    // the Worker wait/kick handshake, so no atomic needed.
-    uint32_t writtenSlot{ 0 };
+    // The snapshot onUpdate() fills and onRender() reads in the same frame.
+    thread::MazeRenderFrame renderFrame;
 
     // Deferred viewport/FXAA resize: set by onWindowResize(), applied in
     // onRender(). Dimensions are packed into one uint64_t (width << 32 |
@@ -268,7 +252,7 @@ private:
     mutable std::atomic<bool>     pendingShadowRebuild{ false };
     mutable std::atomic<uint32_t> pendingShadowRebuildRes{ 0 };
 
-    void captureRenderFrame(uint32_t slotIndex);
+    void captureRenderFrame();
     void cullCamera(thread::MazeRenderFrame& frame);
     void capturePlanar(thread::MazeRenderFrame&    frame,
                        const thread::LiveSettings& s);
@@ -279,18 +263,17 @@ private:
     // Render thread: the pieces of onRender().
     void applyPendingChanges();
 
-    // Update-thread only: the previous snapshot's unjittered view-projection,
-    // published into the next frame so TAA's camera history and object history
-    // always describe the same past frame. Never read the live camera at
-    // resolve time — render[N] reads update[N-1], so it is frames ahead.
+    // The previous snapshot's unjittered view-projection, published into the
+    // next frame so TAA's camera history and object history always describe
+    // the same past frame. Never read the live camera at resolve time.
     glm::mat4 prevCameraViewProj{ 1.F };
 
-    // Update-thread only: last frame's light positions, published into the
+    // Last frame's light positions, published into the
     // next snapshot so the light cubes get motion vectors of their own.
     std::array<glm::vec3, thread::MazeRenderFrame::maxLights>
         prevLightPositions{};
 
-    // Update-thread only: index into the Halton jitter sequence.
+    // Index into the Halton jitter sequence.
     uint32_t jitterIndex{ 0 };
 
     void queueResize(uint32_t w, uint32_t h) const;
@@ -299,12 +282,12 @@ private:
     std::atomic<bool> resourcesReady{ false };
 
     // The settings the render thread writes (debug UI, options, startup) and
-    // captureRenderFrame() copies on the update thread. settingsMutex guards
+    // captureRenderFrame() copies. settingsMutex guards
     // them; it is uncontended except while a debug slider is dragged.
     thread::LiveSettings live;
     mutable std::mutex   settingsMutex;
 
-    // Update thread only: the point lights, rebuilt from live.numLights when
+    // The point lights, rebuilt from live.numLights when
     // that count changes. builtLights is the count they were built for.
     std::array<scene::PointLight, thread::MazeRenderFrame::maxLights>
             pointLights;
@@ -314,7 +297,7 @@ private:
     std::atomic<int32_t> screenHeight{ 0 };
 
     // Frustum-cull stats from the last captureRenderFrame(), for the debug
-    // UI. Written on the update thread, read on the render thread.
+    // UI.
     std::atomic<uint32_t> visibleMeshCount{ 0 };
     std::atomic<uint32_t> totalMeshCount{ 0 };
     std::atomic<uint32_t> cullMicros{ 0 };

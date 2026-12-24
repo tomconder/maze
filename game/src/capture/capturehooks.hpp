@@ -55,8 +55,8 @@ public:
     // A frame capture skips the intro and loads the maze at once.
     void startLoad(Maze& maze) const;
 
-    // Update thread: moves the camera whatever the UI holds, so the run does
-    // not measure a still camera.
+    // Start of onUpdate(): moves the camera whatever the UI holds, so the run
+    // does not measure a still camera.
     void beforeUpdate(layer::MazeLayer& layer) const;
     // Render thread, start of a frame.
     bool wantsGpuTimer() const;

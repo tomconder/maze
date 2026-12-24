@@ -82,9 +82,9 @@ public:
 
     void setVerticalSync(bool val);
 
-    // Thread-safe request to change vsync from a non-main thread (e.g. an
-    // update-thread or render-thread layer). hasVerticalSync() reflects the new
-    // value at once, and glfwSwapInterval runs on the context-owning thread.
+    // Thread-safe request to change vsync from a non-main thread (e.g. a
+    // render-thread layer). hasVerticalSync() reflects the new value at once,
+    // and the swapchain changes on the render thread.
     void requestVerticalSync(bool val);
 
     // Thread-safe, because the main loop reads it each frame. 0 removes the
@@ -104,7 +104,7 @@ public:
     void setMouseVisible(bool value) const;
 
     // Thread-safe request to change mouse visibility from a non-main thread
-    // (e.g. an update-thread layer). Applied on the main thread, which owns
+    // (e.g. a render-thread layer). Applied on the main thread, which owns
     // the GLFW window.
     void requestMouseVisible(bool value);
 
@@ -143,11 +143,8 @@ public:
         // Render thread: the whole render task, and the buffer swap in it.
         std::atomic<uint32_t> renderTaskUs{ 0 };
         std::atomic<uint32_t> flipUs{ 0 };
-        // Update thread: the whole update task.
-        std::atomic<uint32_t> updateTaskUs{ 0 };
-        // Main thread: time blocked waiting for the render and update tasks.
+        // Main thread: time blocked waiting for the render task.
         std::atomic<uint32_t> waitRenderUs{ 0 };
-        std::atomic<uint32_t> waitUpdateUs{ 0 };
     };
     LoopTimes loopTimes;
 
@@ -158,7 +155,6 @@ private:
 
     // Main thread, in run().
     void primeFrame();
-    void frameSync() const;
     void applyDisplayMode();
     void applyResolution(uint32_t width, uint32_t height);
     void limitFrameRate(
@@ -187,10 +183,9 @@ private:
 
     ApplicationSpecification appSpec;
 
-    // One update thread (game logic, no GPU) and one render thread (owns the
-    // GPU context).
+    // One render thread, which runs game logic and then owns the
+    // GPU work.
     thread::Worker renderThread;
-    thread::Worker updateThread;
 
     input::InputManager inputManager;
 

@@ -17,7 +17,7 @@ enum class ObjectKind : uint8_t {
 
 // Frames an object waits before it is deleted. A frame in flight may still
 // use it, and Vulkan has no implicit protection for that. The value is more
-// than the frames in flight of any backend.
+// than framesInFlight.
 constexpr uint32_t deletionDelayFrames = 3;
 
 // Deletes the objects once deletionDelayFrames frames have passed. Every
