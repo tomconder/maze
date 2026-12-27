@@ -218,19 +218,16 @@ void generateMipmaps(const uint32_t id) {
 
 void clearColorAttachment(const uint32_t framebuffer, const uint32_t attachment,
                           const std::array<float, 4>& value) {
-    Framebuffer target;
-    if (!findFramebuffer(framebuffer, target) ||
-        attachment >= target.colors.size()) {
-        return;
-    }
     VkClearColorValue clear{};
     for (size_t i = 0; i < value.size(); i++) {
         clear.float32[i] = value[i];
     }
 
     const State& s = state();
+    // The swapchain image has no framebuffer entry, so an open pass is cleared
+    // before the lookup.
     if (s.pass.commands != VK_NULL_HANDLE &&
-        s.pass.framebuffer == framebuffer) {
+        s.pass.framebuffer == framebuffer && attachment < s.pass.colorCount) {
         VkClearAttachment inPass{};
         inPass.aspectMask       = VK_IMAGE_ASPECT_COLOR_BIT;
         inPass.colorAttachment  = attachment;
@@ -240,6 +237,11 @@ void clearColorAttachment(const uint32_t framebuffer, const uint32_t attachment,
         return;
     }
 
+    Framebuffer target;
+    if (!findFramebuffer(framebuffer, target) ||
+        attachment >= target.colors.size()) {
+        return;
+    }
     Image image;
     if (!findImage(target.colors[attachment], image)) {
         return;
