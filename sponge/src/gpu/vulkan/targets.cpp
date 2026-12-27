@@ -81,7 +81,7 @@ bool beginTargetRendering(const uint32_t              framebuffer,
     rendering.colorAttachmentCount = static_cast<uint32_t>(colors.size());
     rendering.pColorAttachments    = colors.data();
     rendering.pDepthAttachment = target.depth != 0 ? &depthAttachment : nullptr;
-    vkCmdBeginRendering(commands, &rendering);
+    state().dispatch.cmdBeginRenderingKHR(commands, &rendering);
 
     s.pass = { commands, PassFlip::None, extent, framebuffer };
     for (const uint32_t id : target.colors) {
@@ -190,7 +190,7 @@ void generateMipmaps(const uint32_t id) {
     for (uint32_t level = 1; level <= image.levels; level++) {
         barrier.subresourceRange = { image.aspect, level - 1, 1, 0,
                                      image.layers };
-        vkCmdPipelineBarrier2(commands, &dependency);
+        state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
         if (level == image.levels) {
             break;
         }

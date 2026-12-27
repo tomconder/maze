@@ -73,7 +73,10 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
 
 ## Contracts & Invariants
 
-* The backend is Vulkan 1.3: dynamic rendering, synchronization2, VMA. A
+* The backend is Vulkan 1.2 with `VK_KHR_dynamic_rendering`,
+  `VK_KHR_synchronization2` and `VK_EXT_shader_demote_to_helper_invocation`,
+  so it runs on Haswell. Call the KHR functions through `State::dispatch`,
+  and do not call a 1.3 core function. VMA allocates the memory. A
   GPU object is deleted with `destroyLater()`. Texture storage is immutable,
   so a resize deletes and recreates the texture.
 * `Application` owns the GLFW window and the Vulkan context. Anything that must

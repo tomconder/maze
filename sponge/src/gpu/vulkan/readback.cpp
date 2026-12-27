@@ -57,7 +57,7 @@ void hostBarrier(const VkCommandBuffer commands) {
     VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     dependency.memoryBarrierCount = 1;
     dependency.pMemoryBarriers    = &barrier;
-    vkCmdPipelineBarrier2(commands, &dependency);
+    vk::state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 }
 
 // A barrier for the layout change of the swapchain image.
@@ -86,7 +86,7 @@ void swapchainBarrier(const VkCommandBuffer commands, const VkImage image,
     VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     dependency.imageMemoryBarrierCount = 1;
     dependency.pImageMemoryBarriers    = &barrier;
-    vkCmdPipelineBarrier2(commands, &dependency);
+    vk::state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 }
 
 // The channels and the bytes of one channel, for a format a texture can have.

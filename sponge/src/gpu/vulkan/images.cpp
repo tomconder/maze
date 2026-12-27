@@ -130,7 +130,7 @@ void submitOnce(const std::function<void(VkCommandBuffer)>& record) {
     submit.pCommandBufferInfos    = &commandInfo;
     {
         const std::scoped_lock lock(s.queueMutex);
-        vkQueueSubmit2(s.queue, 1, &submit, fence);
+        state().dispatch.queueSubmit2KHR(s.queue, 1, &submit, fence);
     }
     vkWaitForFences(s.device.device, 1, &fence, VK_TRUE, UINT64_MAX);
 
@@ -225,7 +225,7 @@ uint32_t createTexture2D(const VkFormat                   format,
         barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
         barrier.oldLayout     = VK_IMAGE_LAYOUT_UNDEFINED;
         barrier.newLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        vkCmdPipelineBarrier2(commands, &dependency);
+        state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 
         vkCmdCopyBufferToImage(commands, stagingBuffer.handle, image.handle,
                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -239,7 +239,7 @@ uint32_t createTexture2D(const VkFormat                   format,
         barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
         barrier.oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         barrier.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        vkCmdPipelineBarrier2(commands, &dependency);
+        state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
     });
     destroyBuffer(staging);
     image.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -397,8 +397,7 @@ uint32_t createLayeredImage(const LayeredInfo& layered) {
     viewInfo.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, image.levels, 0,
                                   image.layers };
     vkCreateImageView(s.device.device, &viewInfo, nullptr, &image.view);
-    image.sampler =
-        createSampler(layered.sampler, layered.levels);
+    image.sampler = createSampler(layered.sampler, layered.levels);
 
     uint32_t id = 0;
     {
@@ -541,7 +540,7 @@ void transition(const VkCommandBuffer commands, const uint32_t id,
     VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     dependency.imageMemoryBarrierCount = 1;
     dependency.pImageMemoryBarriers    = &barrier;
-    vkCmdPipelineBarrier2(commands, &dependency);
+    state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 }
 
 uint32_t createFramebuffer(const Framebuffer& framebuffer) {

@@ -155,7 +155,7 @@ fn create_session(
         });
     let target = slang::TargetDesc::default()
         .format(slang::CompileTarget::Spirv)
-        .profile(global.find_profile("spirv_1_6"))
+        .profile(global.find_profile("spirv_1_5"))
         .options(&options);
     let targets = [target];
     let paths: Vec<*const i8> = search.iter().map(|path| path.as_ptr()).collect();
