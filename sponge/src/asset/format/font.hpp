@@ -3,11 +3,18 @@
 #include "asset/format/assetlayout.generated.hpp"
 
 #include <cstdint>
-#include <flat_map>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+#include <version>
+
+// libstdc++ has <flat_map> from GCC 15.
+#ifdef __cpp_lib_flat_map
+#include <flat_map>
+#else
+#include <map>
+#endif
 
 // Baked font file (.spnga): the shaping tables and the glyph atlas as a whole
 // KTX2 file. Written by the converter, read by BitmapFont. The byte layout is
@@ -27,6 +34,14 @@ constexpr uint32_t version = layout::FONT_VERSION;
 // Horizontal subpixel positions baked per glyph, in 1/4 pixel steps.
 constexpr uint32_t subpixelPhases = layout::SUBPIXEL_PHASES;
 
+#ifdef __cpp_lib_flat_map
+template <typename Key, typename Value>
+using LookupTable = std::flat_map<Key, Value>;
+#else
+template <typename Key, typename Value>
+using LookupTable = std::map<Key, Value>;
+#endif
+
 // Atlas placement of one glyph at one size and phase. width and height of 0
 // mean nothing to draw.
 using Glyph = layout::FontGlyph;
@@ -39,17 +54,17 @@ struct Size {
     std::vector<int32_t> advances;  // per slot
     std::vector<Glyph>   glyphs;    // slot * subpixelPhases + phase
     // (first slot << 16 | second slot) to the change in the first advance.
-    std::flat_map<uint32_t, int32_t> kerning;
+    LookupTable<uint32_t, int32_t> kerning;
 };
 
 // Glyphs are numbered by slot, not by font glyph index. Slot 0 is the
 // missing glyph: an unknown codepoint advances by its width and draws
 // nothing.
 struct Font {
-    uint32_t                          slotCount{ 0 };
-    std::flat_map<char32_t, uint32_t> slots;
-    std::flat_map<char32_t, uint32_t> tabularSlots;  // with fixed-width digits
-    std::vector<Size>                 sizes;
+    uint32_t                        slotCount{ 0 };
+    LookupTable<char32_t, uint32_t> slots;
+    LookupTable<char32_t, uint32_t> tabularSlots;  // with fixed-width digits
+    std::vector<Size>               sizes;
 };
 
 struct ShapedGlyph {

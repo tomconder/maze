@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <flat_map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,6 +15,7 @@
 namespace {
 using sponge::asset::font::Font;
 using sponge::asset::font::Glyph;
+using sponge::asset::font::LookupTable;
 using sponge::asset::font::Size;
 using sponge::asset::font::subpixelPhases;
 using sponge::asset::font::version;
@@ -55,7 +55,7 @@ private:
 };
 
 bool takeSlots(Reader& reader, const uint32_t count, const uint32_t slotCount,
-               std::flat_map<char32_t, uint32_t>& slots) {
+               LookupTable<char32_t, uint32_t>& slots) {
     for (uint32_t i = 0; i < count; i++) {
         SlotEntry entry{};
         if (!reader.take(&entry, 1) || entry.slot >= slotCount) {
