@@ -185,5 +185,45 @@
             "description": "Sets release build type and linux arch",
             "inherits": ["base-linux", "ninja", "release", "vcpkg"]
         }
+    ],
+    "buildPresets": [
+        {
+            "name": "windows-debug",
+            "configurePreset": "windows-debug"
+        },
+        {
+            "name": "windows-debug-yeschef-test",
+            "configurePreset": "windows-debug",
+            "targets": ["yeschef-test"]
+        },
+        {
+            "name": "linux-debug",
+            "configurePreset": "linux-debug"
+        },
+        {
+            "name": "linux-debug-yeschef-test",
+            "configurePreset": "linux-debug",
+            "targets": ["yeschef-test"]
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "windows-debug",
+            "displayName": "Windows x64 - Debug build and yeschef tests",
+            "steps": [
+                {"type": "configure", "name": "windows-debug"},
+                {"type": "build", "name": "windows-debug"},
+                {"type": "build", "name": "windows-debug-yeschef-test"}
+            ]
+        },
+        {
+            "name": "linux-debug",
+            "displayName": "Linux - Debug build and yeschef tests",
+            "steps": [
+                {"type": "configure", "name": "linux-debug"},
+                {"type": "build", "name": "linux-debug"},
+                {"type": "build", "name": "linux-debug-yeschef-test"}
+            ]
+        }
     ]
 }
