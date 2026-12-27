@@ -54,7 +54,7 @@ void storageBufferBarrier(const VkCommandBuffer       commands,
     VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     dependency.memoryBarrierCount = 1;
     dependency.pMemoryBarriers    = &barrier;
-    vkCmdPipelineBarrier2(commands, &dependency);
+    vk::state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 }
 
 // A 1x1 image for a unit that has no texture, or whose texture the pass draws

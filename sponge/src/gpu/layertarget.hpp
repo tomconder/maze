@@ -4,9 +4,7 @@
 #include "gpu/pass.hpp"
 #include "gpu/texturehandle.hpp"
 
-#include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,9 +28,6 @@ struct LayerTargetInfo {
     ColorFormat format = ColorFormat::Rgba16F;
     LayerKind   kind   = LayerKind::Array2D;
     LayerFilter filter = LayerFilter::Linear;
-    // Outside the texture, a lookup reads this colour. Left out, it reads the
-    // nearest edge texel.
-    std::optional<std::array<float, 4>> border;
 };
 
 // A layered colour texture that a pass draws into one layer at a time, with

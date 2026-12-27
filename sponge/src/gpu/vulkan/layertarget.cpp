@@ -13,11 +13,7 @@ LayerTarget::LayerTarget(const LayerTargetInfo& info) :
     vulkan::SamplerSpec sampler;
     sampler.filter = info.filter == LayerFilter::Linear ? VK_FILTER_LINEAR :
                                                           VK_FILTER_NEAREST;
-    if (info.border) {
-        sampler.address = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
-        sampler.border  = *info.border;
-    }
-    id = vulkan::createLayeredImage({
+    id             = vulkan::createLayeredImage({
         .format = vulkan::vkColorFormat(info.format),
         .viewType =
             cube ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_2D_ARRAY,

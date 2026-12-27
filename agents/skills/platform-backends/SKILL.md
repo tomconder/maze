@@ -73,7 +73,10 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
 
 ## Contracts & Invariants
 
-* The backend is Vulkan 1.3: dynamic rendering, synchronization2, VMA. A
+* The backend is Vulkan 1.2 with `VK_KHR_dynamic_rendering`,
+  `VK_KHR_synchronization2` and `VK_EXT_shader_demote_to_helper_invocation`,
+  so it runs on Haswell. Call the KHR functions through `State::dispatch`,
+  and do not call a 1.3 core function. VMA allocates the memory. A
   GPU object is deleted with `destroyLater()`. Texture storage is immutable,
   so a resize deletes and recreates the texture.
 * `Application` owns the GLFW window and the Vulkan context. Anything that must
@@ -141,8 +144,8 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   mirrored view and the reflection probe stay correct. All
   `maxCascades` (4) layers are always allocated, and one cascade is at most
   `ShadowMap::maxResolution` (2048) on a side, so a larger request
-  builds a 2048 map. The blur reads a 2D view per layer. A view does not inherit the parent's sampler state, so set
-  the filter, wrap and border colour on the view.
+  builds a 2048 map. The blur reads a 2D view per layer. A view shares the
+  parent's sampler.
 * A near cascade is a box around the camera eye, not around the middle of the
   frustum slice: a centre in front of the camera moves when the camera
   turns, and that would redraw the cascade on every turn. Its size comes from

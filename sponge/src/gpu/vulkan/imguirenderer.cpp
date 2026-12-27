@@ -31,7 +31,7 @@ void initImGuiRenderer(GLFWwindow* window) {
     rendering.pColorAttachmentFormats = &colorFormat;
 
     ImGui_ImplVulkan_InitInfo info{};
-    info.ApiVersion = VK_API_VERSION_1_3;
+    info.ApiVersion = vulkan::apiVersion;
     info.Instance   = s.instance.instance;
     info.PhysicalDevice =
         static_cast<VkPhysicalDevice>(s.device.physical_device.physical_device);

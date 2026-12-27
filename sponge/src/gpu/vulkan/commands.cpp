@@ -2,6 +2,7 @@
 
 #include "gpu/vulkan/drawstate.hpp"
 #include "gpu/vulkan/dynamicstate.hpp"
+#include "gpu/vulkan/targets.hpp"
 #include "gpu/vulkan/vulkan.hpp"
 
 #include <string>
@@ -82,7 +83,13 @@ void setViewport(const int32_t x, const int32_t y, const int32_t width,
     vulkan::recordDynamicState();
 }
 
-void clearColor() {}
+void clearColor() {
+    const auto& s = vulkan::state();
+    if (s.pass.commands == VK_NULL_HANDLE) {
+        return;
+    }
+    vulkan::clearColorAttachment(s.pass.framebuffer, 0, s.clearColor);
+}
 
 void bindTexture(const uint32_t unit, const TextureHandle texture) {
     auto& textures = vulkan::drawState().textures;

@@ -20,15 +20,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <mutex>
-#include <string_view>
 #include <utility>
 
 namespace sponge::gpu::vulkan {
 
 namespace {
 
-constexpr uint32_t apiMajor     = 1;
-constexpr uint32_t apiMinor     = 3;
 constexpr uint64_t fenceTimeout = UINT64_MAX;
 
 std::atomic<uint32_t> messageCount{ 0 };
@@ -44,10 +41,6 @@ VKAPI_ATTR VkBool32 VKAPI_CALL
         VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
     const uint32_t increment = (type & counted) != 0 ? 1 : 0;
     const char*    id        = data->pMessageIdName ? data->pMessageIdName : "";
-    // The border colour of the shadow map is the use that extension is for.
-    if (std::string_view(id) == "BestPractices-specialuse-extension") {
-        return VK_FALSE;
-    }
     if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0) {
         SPONGE_GPU_ERROR("[{}] {}", id, data->pMessage);
         messageCount += increment;
@@ -92,7 +85,7 @@ void cmdBarrier(VkCommandBuffer              commandBuffer,
     VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     dependency.imageMemoryBarrierCount = 1;
     dependency.pImageMemoryBarriers    = &barrier;
-    vkCmdPipelineBarrier2(commandBuffer, &dependency);
+    state().dispatch.cmdPipelineBarrier2KHR(commandBuffer, &dependency);
 }
 
 bool createSwapchain(State& s, VkExtent2D extent, VkSwapchainKHR old,
@@ -172,7 +165,7 @@ void createDevice(State& s, GLFWwindow* window) {
 #endif
     vkb::InstanceBuilder instanceBuilder(vkGetInstanceProcAddr);
     instanceBuilder.set_app_name("maze")
-        .require_api_version(apiMajor, apiMinor, 0)
+        .require_api_version(apiVersion)
         .use_default_debug_messenger()
         .set_debug_callback(debugCallback);
 #ifndef NDEBUG
@@ -203,13 +196,19 @@ void createDevice(State& s, GLFWwindow* window) {
 
     // The features the shaders and the passes need. Each was found by a
     // validation message.
-    VkPhysicalDeviceVulkan13Features features13{
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
+    VkPhysicalDeviceDynamicRenderingFeaturesKHR renderingFeatures{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR
     };
-    features13.dynamicRendering = VK_TRUE;
-    features13.synchronization2 = VK_TRUE;
+    renderingFeatures.dynamicRendering = VK_TRUE;
+    VkPhysicalDeviceSynchronization2FeaturesKHR syncFeatures{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR
+    };
+    syncFeatures.synchronization2 = VK_TRUE;
     // Slang turns discard into DemoteToHelperInvocation.
-    features13.shaderDemoteToHelperInvocation = VK_TRUE;
+    VkPhysicalDeviceShaderDemoteToHelperInvocationFeaturesEXT demoteFeatures{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DEMOTE_TO_HELPER_INVOCATION_FEATURES_EXT
+    };
+    demoteFeatures.shaderDemoteToHelperInvocation = VK_TRUE;
     // Slang computes SV_InstanceID as InstanceIndex - BaseInstance.
     VkPhysicalDeviceVulkan11Features features11{
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES
@@ -228,23 +227,22 @@ void createDevice(State& s, GLFWwindow* window) {
     // pbr samples the point shadow maps as a cube map array.
     features10.imageCubeArray = VK_TRUE;
 
-    // The shadow map reads a border colour that is not black or white.
-    VkPhysicalDeviceCustomBorderColorFeaturesEXT borderFeatures{
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT
-    };
-    borderFeatures.customBorderColors = VK_TRUE;
-
     auto physicalResult =
         vkb::PhysicalDeviceSelector(s.instance)
             .set_surface(s.surface)
             .set_required_features(features10)
-            .set_minimum_version(apiMajor, apiMinor)
+            .set_minimum_version(VK_API_VERSION_MAJOR(apiVersion),
+                                 VK_API_VERSION_MINOR(apiVersion))
             .set_required_features_11(features11)
             .set_required_features_12(features12)
-            .set_required_features_13(features13)
             .add_required_extension(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME)
-            .add_required_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME)
-            .add_required_extension_features(borderFeatures)
+            .add_required_extension(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME)
+            .add_required_extension_features(renderingFeatures)
+            .add_required_extension(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME)
+            .add_required_extension_features(syncFeatures)
+            .add_required_extension(
+                VK_EXT_SHADER_DEMOTE_TO_HELPER_INVOCATION_EXTENSION_NAME)
+            .add_required_extension_features(demoteFeatures)
             .select();
     if (!physicalResult) {
         fail("physical device", physicalResult.error().message());
@@ -255,7 +253,8 @@ void createDevice(State& s, GLFWwindow* window) {
     if (!deviceResult) {
         fail("device", deviceResult.error().message());
     }
-    s.device = deviceResult.value();
+    s.device   = deviceResult.value();
+    s.dispatch = s.device.make_table();
 
     auto queueResult = s.device.get_queue(vkb::QueueType::graphics);
     auto queueFamily = s.device.get_queue_index(vkb::QueueType::graphics);
@@ -269,11 +268,10 @@ void createDevice(State& s, GLFWwindow* window) {
     functions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
     functions.vkGetDeviceProcAddr   = vkGetDeviceProcAddr;
     VmaAllocatorCreateInfo allocatorInfo{};
-    allocatorInfo.instance       = s.instance.instance;
-    allocatorInfo.physicalDevice = s.device.physical_device.physical_device;
-    allocatorInfo.device         = s.device.device;
-    allocatorInfo.vulkanApiVersion =
-        VK_MAKE_API_VERSION(0, apiMajor, apiMinor, 0);
+    allocatorInfo.instance         = s.instance.instance;
+    allocatorInfo.physicalDevice   = s.device.physical_device.physical_device;
+    allocatorInfo.device           = s.device.device;
+    allocatorInfo.vulkanApiVersion = apiVersion;
     allocatorInfo.pVulkanFunctions = &functions;
     vmaCreateAllocator(&allocatorInfo, &s.allocator);
 
@@ -448,7 +446,7 @@ bool beginBackbufferRendering(const std::array<float, 4>* clear) {
     rendering.colorAttachmentCount = 1;
     rendering.pColorAttachments    = &color;
     VkCommandBuffer commands       = frameCommands();
-    vkCmdBeginRendering(commands, &rendering);
+    s.dispatch.cmdBeginRenderingKHR(commands, &rendering);
 
     s.backbufferWritten = true;
     s.pass = { commands, PassFlip::Flipped, s.swapchain.handle.extent, 0 };
@@ -462,7 +460,7 @@ void endRendering() {
     if (s.pass.commands == VK_NULL_HANDLE) {
         return;
     }
-    vkCmdEndRendering(s.pass.commands);
+    s.dispatch.cmdEndRenderingKHR(s.pass.commands);
     const uint32_t framebuffer = s.pass.framebuffer;
     s.pass                     = {};
     finishOffscreen(framebuffer);
@@ -497,7 +495,7 @@ void flushFrame() {
     vkCreateFence(s.device.device, &fenceInfo, nullptr, &fence);
     {
         const std::scoped_lock lock(s.queueMutex);
-        vkQueueSubmit2(s.queue, 1, &submit, fence);
+        s.dispatch.queueSubmit2KHR(s.queue, 1, &submit, fence);
     }
     vkWaitForFences(s.device.device, 1, &fence, VK_TRUE, fenceTimeout);
     vkDestroyFence(s.device.device, fence, nullptr);
@@ -555,7 +553,7 @@ void endFrame() {
     submit.pSignalSemaphoreInfos    = &signal;
     {
         const std::scoped_lock lock(s.queueMutex);
-        vkQueueSubmit2(s.queue, 1, &submit, frame.fence);
+        s.dispatch.queueSubmit2KHR(s.queue, 1, &submit, frame.fence);
     }
 
     VkPresentInfoKHR present{ VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };

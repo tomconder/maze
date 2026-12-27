@@ -68,8 +68,6 @@ struct Framebuffer {
 struct SamplerSpec {
     VkFilter             filter  = VK_FILTER_LINEAR;
     VkSamplerAddressMode address = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    // Used with the address mode clamp to border.
-    std::array<float, 4> border{};
 };
 
 struct LayeredInfo {

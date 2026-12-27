@@ -70,8 +70,7 @@ VkSampler createSampler(const Filtering filtering, const uint32_t levels) {
     return sampler;
 }
 
-VkSampler createSampler(const SamplerSpec& spec, const VkFormat format,
-                        const uint32_t levels) {
+VkSampler createSampler(const SamplerSpec& spec, const uint32_t levels) {
     VkSamplerCreateInfo info{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     info.magFilter    = spec.filter;
     info.minFilter    = spec.filter;
@@ -82,18 +81,6 @@ VkSampler createSampler(const SamplerSpec& spec, const VkFormat format,
     info.addressModeV = spec.address;
     info.addressModeW = spec.address;
     info.maxLod       = levels > 1 ? static_cast<float>(levels) : 0.F;
-
-    VkSamplerCustomBorderColorCreateInfoEXT border{
-        VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT
-    };
-    if (spec.address == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) {
-        border.format = format;
-        for (size_t i = 0; i < spec.border.size(); i++) {
-            border.customBorderColor.float32[i] = spec.border[i];
-        }
-        info.borderColor = VK_BORDER_COLOR_FLOAT_CUSTOM_EXT;
-        info.pNext       = &border;
-    }
 
     VkSampler sampler = VK_NULL_HANDLE;
     vkCreateSampler(state().device.device, &info, nullptr, &sampler);
@@ -143,7 +130,7 @@ void submitOnce(const std::function<void(VkCommandBuffer)>& record) {
     submit.pCommandBufferInfos    = &commandInfo;
     {
         const std::scoped_lock lock(s.queueMutex);
-        vkQueueSubmit2(s.queue, 1, &submit, fence);
+        state().dispatch.queueSubmit2KHR(s.queue, 1, &submit, fence);
     }
     vkWaitForFences(s.device.device, 1, &fence, VK_TRUE, UINT64_MAX);
 
@@ -238,7 +225,7 @@ uint32_t createTexture2D(const VkFormat                   format,
         barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
         barrier.oldLayout     = VK_IMAGE_LAYOUT_UNDEFINED;
         barrier.newLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        vkCmdPipelineBarrier2(commands, &dependency);
+        state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 
         vkCmdCopyBufferToImage(commands, stagingBuffer.handle, image.handle,
                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -252,7 +239,7 @@ uint32_t createTexture2D(const VkFormat                   format,
         barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
         barrier.oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         barrier.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        vkCmdPipelineBarrier2(commands, &dependency);
+        state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
     });
     destroyBuffer(staging);
     image.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -410,8 +397,7 @@ uint32_t createLayeredImage(const LayeredInfo& layered) {
     viewInfo.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, image.levels, 0,
                                   image.layers };
     vkCreateImageView(s.device.device, &viewInfo, nullptr, &image.view);
-    image.sampler =
-        createSampler(layered.sampler, layered.format, layered.levels);
+    image.sampler = createSampler(layered.sampler, layered.levels);
 
     uint32_t id = 0;
     {
@@ -554,7 +540,7 @@ void transition(const VkCommandBuffer commands, const uint32_t id,
     VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     dependency.imageMemoryBarrierCount = 1;
     dependency.pImageMemoryBarriers    = &barrier;
-    vkCmdPipelineBarrier2(commands, &dependency);
+    state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
 }
 
 uint32_t createFramebuffer(const Framebuffer& framebuffer) {

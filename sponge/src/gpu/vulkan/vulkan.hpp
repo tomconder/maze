@@ -22,6 +22,10 @@ struct GLFWwindow;
 
 namespace sponge::gpu::vulkan {
 
+// The version the instance, the device and every library are given. Later
+// features come from extensions.
+inline constexpr uint32_t apiVersion = VK_API_VERSION_1_2;
+
 // Frame slots: the frame the CPU is recording and the one before it, which the
 // GPU may still run. Recording frame N waits for the fence of frame N-2, which
 // last used the same slot.
@@ -64,10 +68,12 @@ struct ActivePass {
 struct State {
     GLFWwindow* window = nullptr;
     // The queue is used by the render thread and by uploads.
-    std::mutex                            queueMutex;
-    vkb::Instance                         instance;
-    VkSurfaceKHR                          surface = VK_NULL_HANDLE;
-    vkb::Device                           device;
+    std::mutex    queueMutex;
+    vkb::Instance instance;
+    VkSurfaceKHR  surface = VK_NULL_HANDLE;
+    vkb::Device   device;
+    // Holds the extension functions, which the loader does not export.
+    vkb::DispatchTable                    dispatch;
     VkQueue                               queue       = VK_NULL_HANDLE;
     uint32_t                              queueFamily = 0;
     VmaAllocator                          allocator   = VK_NULL_HANDLE;

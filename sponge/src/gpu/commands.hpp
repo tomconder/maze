@@ -39,7 +39,8 @@ private:
 
 void setViewport(int32_t x, int32_t y, int32_t width, int32_t height);
 
-// Clears the colour buffer of the bound framebuffer to the clear colour.
+// Clears the colour buffer of the open pass to the clear colour. Does nothing
+// with no pass open.
 void clearColor();
 
 void setDepth(DepthFunc func, bool write);

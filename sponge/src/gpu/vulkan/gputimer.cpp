@@ -66,8 +66,8 @@ bool readPair(const VkQueryPool pool, const uint32_t first, uint64_t& start,
 }
 
 void writeStamp(const VkQueryPool pool, const uint32_t index) {
-    vkCmdWriteTimestamp2(vk::frameCommands(),
-                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, pool, index);
+    vk::state().dispatch.cmdWriteTimestamp2KHR(
+        vk::frameCommands(), VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, pool, index);
 }
 
 }  // namespace
