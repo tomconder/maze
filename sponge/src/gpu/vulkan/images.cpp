@@ -70,8 +70,7 @@ VkSampler createSampler(const Filtering filtering, const uint32_t levels) {
     return sampler;
 }
 
-VkSampler createSampler(const SamplerSpec& spec, const VkFormat format,
-                        const uint32_t levels) {
+VkSampler createSampler(const SamplerSpec& spec, const uint32_t levels) {
     VkSamplerCreateInfo info{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     info.magFilter    = spec.filter;
     info.minFilter    = spec.filter;
@@ -82,18 +81,6 @@ VkSampler createSampler(const SamplerSpec& spec, const VkFormat format,
     info.addressModeV = spec.address;
     info.addressModeW = spec.address;
     info.maxLod       = levels > 1 ? static_cast<float>(levels) : 0.F;
-
-    VkSamplerCustomBorderColorCreateInfoEXT border{
-        VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT
-    };
-    if (spec.address == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) {
-        border.format = format;
-        for (size_t i = 0; i < spec.border.size(); i++) {
-            border.customBorderColor.float32[i] = spec.border[i];
-        }
-        info.borderColor = VK_BORDER_COLOR_FLOAT_CUSTOM_EXT;
-        info.pNext       = &border;
-    }
 
     VkSampler sampler = VK_NULL_HANDLE;
     vkCreateSampler(state().device.device, &info, nullptr, &sampler);
@@ -411,7 +398,7 @@ uint32_t createLayeredImage(const LayeredInfo& layered) {
                                   image.layers };
     vkCreateImageView(s.device.device, &viewInfo, nullptr, &image.view);
     image.sampler =
-        createSampler(layered.sampler, layered.format, layered.levels);
+        createSampler(layered.sampler, layered.levels);
 
     uint32_t id = 0;
     {

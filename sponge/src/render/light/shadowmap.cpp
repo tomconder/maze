@@ -34,15 +34,12 @@ ShadowMap::ShadowMap(const uint32_t res) :
     shadowWidth(std::min(res, maxResolution)),
     // Moment array (RGBA32F): the first two moments of exp(c * depth) in the
     // red and green channels and of -exp(-c * depth) in the blue and alpha
-    // channels. One layer per cascade. Outside a cascade's frustum the
-    // moments must read as fully lit, which is what the border colour
-    // encodes.
+    // channels. One layer per cascade.
     moments({ .name   = "EVSM moments",
               .width  = shadowWidth,
               .height = shadowHeight,
               .layers = maxCascades,
-              .format = gpu::ColorFormat::Rgba32F,
-              .border = farMoments }) {
+              .format = gpu::ColorFormat::Rgba32F }) {
     createTextures();
     createShaders();
 }

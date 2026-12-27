@@ -142,7 +142,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   `maxCascades` (4) layers are always allocated, and one cascade is at most
   `ShadowMap::maxResolution` (2048) on a side, so a larger request
   builds a 2048 map. The blur reads a 2D view per layer. A view does not inherit the parent's sampler state, so set
-  the filter, wrap and border colour on the view.
+  the filter and wrap on the view.
 * A near cascade is a box around the camera eye, not around the middle of the
   frustum slice: a centre in front of the camera moves when the camera
   turns, and that would redraw the cascade on every turn. Its size comes from

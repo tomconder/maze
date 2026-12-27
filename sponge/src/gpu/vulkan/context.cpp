@@ -20,7 +20,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <mutex>
-#include <string_view>
 #include <utility>
 
 namespace sponge::gpu::vulkan {
@@ -44,10 +43,6 @@ VKAPI_ATTR VkBool32 VKAPI_CALL
         VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
     const uint32_t increment = (type & counted) != 0 ? 1 : 0;
     const char*    id        = data->pMessageIdName ? data->pMessageIdName : "";
-    // The border colour of the shadow map is the use that extension is for.
-    if (std::string_view(id) == "BestPractices-specialuse-extension") {
-        return VK_FALSE;
-    }
     if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0) {
         SPONGE_GPU_ERROR("[{}] {}", id, data->pMessage);
         messageCount += increment;
@@ -228,12 +223,6 @@ void createDevice(State& s, GLFWwindow* window) {
     // pbr samples the point shadow maps as a cube map array.
     features10.imageCubeArray = VK_TRUE;
 
-    // The shadow map reads a border colour that is not black or white.
-    VkPhysicalDeviceCustomBorderColorFeaturesEXT borderFeatures{
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT
-    };
-    borderFeatures.customBorderColors = VK_TRUE;
-
     auto physicalResult =
         vkb::PhysicalDeviceSelector(s.instance)
             .set_surface(s.surface)
@@ -243,8 +232,6 @@ void createDevice(State& s, GLFWwindow* window) {
             .set_required_features_12(features12)
             .set_required_features_13(features13)
             .add_required_extension(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME)
-            .add_required_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME)
-            .add_required_extension_features(borderFeatures)
             .select();
     if (!physicalResult) {
         fail("physical device", physicalResult.error().message());
