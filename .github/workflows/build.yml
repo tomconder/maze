@@ -197,7 +197,7 @@ jobs:
               run: |
                   sudo apt-get update
                   sudo apt-get install -y autoconf autoconf-archive automake libtool libasound2-dev \
-                      libltdl-dev libx11-dev libxcursor-dev libxext-dev libxfixes-dev \
+                      libgl1-mesa-dev libltdl-dev libx11-dev libxcursor-dev libxext-dev libxfixes-dev \
                       libxft-dev libxi-dev libxinerama-dev libxrandr-dev lld
 
             # Linux uses a file binary cache instead of NuGet, so it needs no mono.
