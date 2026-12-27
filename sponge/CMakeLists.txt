@@ -137,7 +137,8 @@ add_library(sponge::options ALIAS sponge_options)
 
 find_package(fmt CONFIG REQUIRED)
 
-add_library(sponge ${HEADER_FILES} ${SOURCE_FILES})
+add_library(sponge ${SOURCE_FILES})
+target_sources(sponge PUBLIC FILE_SET HEADERS BASE_DIRS src FILES ${HEADER_FILES})
 add_library(sponge::sponge ALIAS sponge)
 target_link_libraries(sponge PUBLIC sponge_options sponge_warnings)
 target_link_libraries(sponge PRIVATE fmt::fmt)
