@@ -66,6 +66,7 @@ setx VCPKG_ROOT <path to vcpkg>
 ### Install CMake
 
 Use a package manager to install [CMake](https://cmake.org/), a cross-platform build system, on your platform.
+The project needs CMake 4.0 or later.
 
 For example, on Windows use [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/) to install
 CMake.
