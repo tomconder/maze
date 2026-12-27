@@ -17,6 +17,8 @@ This repository holds two programs and one tool:
 * `maze` is a game built on `sponge`. The player walks through a maze.
 * `yeschef` is a Rust tool that the build runs. It converts source assets (glTF models, textures, fonts, shaders) into the formats the engine reads.
 
+To run the `yeschef` tests, build the `yeschef-test` target, for example `cmake --build out/build/windows-debug --target yeschef-test`. `cmake --workflow --preset windows-debug` (or `linux-debug`) configures, builds and runs them in one step. It sets `SLANG_DIR` and the library search path. To run `cargo` in `tools/yeschef` yourself, set `SLANG_DIR` to the vcpkg install folder of a configured preset, for example `out/build/windows-debug/vcpkg_installed/x64-windows-static-md`. On Windows, add its `bin` folder to `PATH` as well.
+
 The engine code that does not depend on the platform is kept apart from the GLFW, Vulkan and OS code. The game is the test of the engine.
 
 ## Project Scope

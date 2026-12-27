@@ -1,8 +1,8 @@
 {
     "version": 10,
     "cmakeMinimumRequired": {
-        "major": 3,
-        "minor": 24,
+        "major": 4,
+        "minor": 0,
         "patch": 0
     },
     "configurePresets": [
@@ -10,7 +10,10 @@
             "name": "default",
             "hidden": true,
             "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "installDir": "${sourceDir}/out/install/${presetName}"
+            "installDir": "${sourceDir}/out/install/${presetName}",
+            "cacheVariables": {
+                "CMAKE_LINK_WARNING_AS_ERROR": "ON"
+            }
         },
         {
             "name": "debug",
@@ -164,7 +167,8 @@
             "inherits": ["default", "host-linux"],
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "clang",
-                "CMAKE_CXX_COMPILER": "clang++"
+                "CMAKE_CXX_COMPILER": "clang++",
+                "CMAKE_LINKER_TYPE": "LLD"
             }
         },
         {
@@ -184,6 +188,46 @@
             "displayName": "Linux - Release",
             "description": "Sets release build type and linux arch",
             "inherits": ["base-linux", "ninja", "release", "vcpkg"]
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "windows-debug",
+            "configurePreset": "windows-debug"
+        },
+        {
+            "name": "windows-debug-yeschef-test",
+            "configurePreset": "windows-debug",
+            "targets": ["yeschef-test"]
+        },
+        {
+            "name": "linux-debug",
+            "configurePreset": "linux-debug"
+        },
+        {
+            "name": "linux-debug-yeschef-test",
+            "configurePreset": "linux-debug",
+            "targets": ["yeschef-test"]
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "windows-debug",
+            "displayName": "Windows x64 - Debug build and yeschef tests",
+            "steps": [
+                {"type": "configure", "name": "windows-debug"},
+                {"type": "build", "name": "windows-debug"},
+                {"type": "build", "name": "windows-debug-yeschef-test"}
+            ]
+        },
+        {
+            "name": "linux-debug",
+            "displayName": "Linux - Debug build and yeschef tests",
+            "steps": [
+                {"type": "configure", "name": "linux-debug"},
+                {"type": "build", "name": "linux-debug"},
+                {"type": "build", "name": "linux-debug-yeschef-test"}
+            ]
         }
     ]
 }

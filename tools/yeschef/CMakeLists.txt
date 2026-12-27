@@ -21,6 +21,27 @@ add_custom_target(yeschef ALL
         COMMENT "Building yeschef"
         VERBATIM)
 
+# Runs the cargo tests. The test binaries load the Slang library at run time,
+# so the library folder goes on the search path. Not part of ALL.
+if (WIN32)
+    set(SLANG_SEARCH_PATH "PATH=path_list_prepend:${SLANG_PREFIX}/bin")
+elseif (APPLE)
+    set(SLANG_SEARCH_PATH "DYLD_LIBRARY_PATH=path_list_prepend:${SLANG_PREFIX}/lib")
+else ()
+    set(SLANG_SEARCH_PATH "LD_LIBRARY_PATH=path_list_prepend:${SLANG_PREFIX}/lib")
+endif ()
+
+add_custom_target(yeschef-test
+        COMMAND ${CMAKE_COMMAND} -E env "SLANG_DIR=${SLANG_PREFIX}"
+        --modify "${SLANG_SEARCH_PATH}"
+        ${CARGO} test --workspace --locked --color always
+        --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
+        --target-dir "${YESCHEF_TARGET_DIR}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Testing yeschef"
+        USES_TERMINAL
+        VERBATIM)
+
 # Slang loads its GLSL module and glslang by name at run time, from the folder
 # of the Slang library. Windows finds the DLLs beside the exe, and the other
 # platforms through the library path.

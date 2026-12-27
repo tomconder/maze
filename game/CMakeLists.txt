@@ -55,11 +55,12 @@ if (WIN32)
 
     configure_file(bundle/resources/maze.rc.in maze.rc)
 
-    add_executable(game WIN32 ${SOURCE_FILES} ${HEADER_FILES} maze.rc)
+    add_executable(game WIN32 ${SOURCE_FILES} maze.rc)
     target_include_directories(game PRIVATE bundle/icons)
 else ()
-    add_executable(game ${SOURCE_FILES} ${HEADER_FILES})
+    add_executable(game ${SOURCE_FILES})
 endif ()
+target_sources(game PRIVATE FILE_SET HEADERS BASE_DIRS src FILES ${HEADER_FILES})
 
 # Licenses of the third-party code compiled into maze.exe. Asset licenses are
 # listed in assets/manifest.yaml. A missing file fails the configure, so a

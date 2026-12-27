@@ -10,25 +10,25 @@ publish = false
 anyhow = "1.0.105"
 base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["derive"] }
-ctt-bc7f = "0.6.1"
+ctt-bc7f = "0.7.1"
 fast_image_resize = { version = "6.2.0", features = ["rayon"] }
-glam = "0.34.3"
+glam = "0.34.4"
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "extensions"] }
 harfrust = "0.16.2"
-indexmap = { version = "2.14.2", features = ["serde"] }
+indexmap = { version = "2.15.0", features = ["serde"] }
 meshopt = "0.7.0"
 png = "0.18.1"
 rayon = "1.12.0"
 rectangle-pack = "0.4.2"
-serde = { version = "1.0.229", features = ["derive"] }
-serde-saphyr = "3.0.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde-saphyr = "3.2.0"
 shader-slang = "0.1.0"
 skrifa = "0.50.0"
 yeschef-format = { version = "0.1.0", path = "../format" }
 zeno = "0.3.3"
-zune-core = "0.5.4"
-zune-hdr = "0.5.2"
-zune-jpeg = "0.5.15"
+zune-core = "0.5.6"
+zune-hdr = "0.5.3"
+zune-jpeg = "0.5.19"
 
 [dev-dependencies]
 bytemuck = "1.25.2"
