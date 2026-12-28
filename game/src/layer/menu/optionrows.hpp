@@ -107,9 +107,9 @@ inline constexpr size_t shadowQualityCount = 3;
 inline constexpr size_t aaModeCount        = 3;
 
 // The Render Scale row steps through these, in percent of the window size.
-inline constexpr std::array<uint32_t, 4> renderScaleSteps = { 100, 75, 50, 25 };
+inline constexpr std::array<uint32_t, 4> renderScaleSteps = { 25, 50, 75, 100 };
 inline constexpr std::array<std::string_view, 4> renderScaleLabels = {
-    "100%", "75%", "50%", "25%"
+    "25%", "50%", "75%", "100%"
 };
 
 struct AspectRatioFilter {
