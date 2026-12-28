@@ -48,7 +48,7 @@ void FXAA::end() const {
     gpu::endPass();
 }
 
-void FXAA::apply() const {
+void FXAA::apply(const gpu::Sharpen& sharpen) const {
     // Depth testing would discard full-screen quad fragments behind anything
     // left in the depth buffer from the scene pass — disable for this blit.
     const gpu::StateScope scope(gpu::PipelineState{ .depthTest = false });
@@ -56,6 +56,7 @@ void FXAA::apply() const {
     shader->bind();
     shader->setFloat2("rcpFrame", glm::vec2(1.0f / static_cast<float>(width),
                                             1.0f / static_cast<float>(height)));
+    sharpen.bind(*shader);
 
     gpu::bindTexture(0, target.texture());
 

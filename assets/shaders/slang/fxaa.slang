@@ -1,6 +1,7 @@
 // fxaa.slang: fullscreen quad vertex + FXAA 3.11 (quality preset 12)
 // FXAA based on Timothy Lottes / NVIDIA, adapted to Slang.
 #include "include/dither.slang"
+#include "include/sharpen.slang"
 
 struct VSInput {
     float2 position : POSITION;
@@ -136,6 +137,14 @@ struct FSInput {
 float4 fragMain(FSInput input, float4 fragCoord : SV_Position) : SV_Target {
     // clang-format on
     float4 color = fxaaPass(input.texCoords);
-    color.rgb    = dither8(color.rgb, fragCoord.xy);
+    if (sharpness > 0.0) {
+        float2 uv = input.texCoords;
+        color.rgb = casSharpen(color.rgb,
+                               screenTexture.Sample(uv + float2(0.0, -rcpOutput.y)).rgb,
+                               screenTexture.Sample(uv + float2(-rcpOutput.x, 0.0)).rgb,
+                               screenTexture.Sample(uv + float2(rcpOutput.x, 0.0)).rgb,
+                               screenTexture.Sample(uv + float2(0.0, rcpOutput.y)).rgb);
+    }
+    color.rgb = dither8(color.rgb, fragCoord.xy);
     return color;
 };

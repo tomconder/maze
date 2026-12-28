@@ -19,7 +19,13 @@ using sponge::render::Ssao;
 using sponge::render::Ssr;
 using sponge::render::TAA;
 
+namespace {
+// CAS strength, 0 to 1, when the resolve scales the scene up.
+constexpr float upscaleSharpness = 0.5F;
+}  // namespace
+
 Postpass::Postpass(const uint32_t width, const uint32_t height) :
+    renderWidth(width),
     fxaa(std::make_unique<FXAA>(width, height)),
     taa(std::make_unique<TAA>(width, height)),
     bloom(std::make_unique<Bloom>(width, height)),
@@ -27,6 +33,7 @@ Postpass::Postpass(const uint32_t width, const uint32_t height) :
     ssr(std::make_unique<Ssr>()) {}
 
 void Postpass::resize(const uint32_t width, const uint32_t height) {
+    renderWidth = width;
     fxaa->resize(width, height);
     taa->resize(width, height);
     bloom->resize(width, height);
@@ -120,6 +127,14 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
                        const BloomResult bloomResult, const bool fxaaActive,
                        const bool               taaActive,
                        std::optional<GpuTimer>& timer) const {
+    // Sharpen only what the resolve scales up.
+    const auto                 upscaled = renderWidth < outputWidth;
+    const sponge::gpu::Sharpen sharpen{
+        .strength  = upscaled ? upscaleSharpness : 0.F,
+        .rcpOutput = { 1.F / static_cast<float>(outputWidth),
+                       1.F / static_cast<float>(outputHeight) },
+    };
+
     // Resolve to display. Anti-aliasing, when on, consumes the
     // resolved image and does its own dithered write to the back buffer.
     {
@@ -135,7 +150,8 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
             setOutputViewport();
         }
         target.resolve(bloomResult.texture, bloomResult.weight,
-                       !fxaaActive && !taaActive, frame.settings.toneMapper);
+                       !fxaaActive && !taaActive, frame.settings.toneMapper,
+                       sharpen);
         gpuEnd(timer);
     }
 
@@ -144,7 +160,7 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         gpuBegin(timer, "aa");
         fxaa->end();
         setOutputViewport();
-        fxaa->apply();
+        fxaa->apply(sharpen);
         gpuEnd(timer);
     } else if (taaActive) {
         // Simplification: TAA accumulates the tone-mapped image, which is where
@@ -156,7 +172,7 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         taa->end();
         taa->apply(prepass.getDepthTexture(), prepass.getVelocityTexture(),
                    frame.invCameraMVP, frame.prevCameraViewProj, outputWidth,
-                   outputHeight);
+                   outputHeight, sharpen);
         gpuEnd(timer);
     }
 }

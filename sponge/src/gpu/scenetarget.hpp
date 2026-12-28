@@ -2,6 +2,7 @@
 
 #include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
+#include "gpu/sharpen.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
@@ -55,7 +56,8 @@ public:
     // final 8-bit target — anti-aliasing, when enabled, runs afterwards and
     // dithers on its own write.
     void resolve(gpu::TextureHandle bloomTexId, float bloomIntensity,
-                 bool ditherOutput, ToneMapper toneMapper) const;
+                 bool ditherOutput, ToneMapper toneMapper,
+                 const Sharpen& sharpen) const;
 
     void resize(uint32_t newWidth, uint32_t newHeight);
 

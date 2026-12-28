@@ -2,6 +2,7 @@
 
 #include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
+#include "gpu/sharpen.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
@@ -40,7 +41,8 @@ public:
     // The history is the render size; the present pass writes the output size.
     void apply(gpu::TextureHandle depthTexId, gpu::TextureHandle velocityTexId,
                const glm::mat4& invViewProj, const glm::mat4& prevViewProj,
-               uint32_t outputWidth, uint32_t outputHeight);
+               uint32_t outputWidth, uint32_t outputHeight,
+               const gpu::Sharpen& sharpen);
 
     void resize(uint32_t newWidth, uint32_t newHeight);
 

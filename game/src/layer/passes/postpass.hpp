@@ -74,6 +74,7 @@ public:
 private:
     void setOutputViewport() const;
 
+    uint32_t renderWidth  = 0;
     uint32_t outputWidth  = 0;
     uint32_t outputHeight = 0;
 
