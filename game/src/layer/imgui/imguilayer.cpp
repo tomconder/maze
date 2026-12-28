@@ -472,6 +472,11 @@ void ImGuiLayer::showShadowControls() {
 }
 
 void ImGuiLayer::showRenderScaleControls() {
+    // The slider runs over step counts, so the handle can only rest on a step.
+    constexpr int renderScaleStep = 25;
+    static_assert(MazeLayer::minRenderScalePercent % renderScaleStep == 0 &&
+                  MazeLayer::maxRenderScalePercent % renderScaleStep == 0);
+
     if (ImGui::BeginTable("RenderScale##Table", 2, tableFlags)) {
         const auto mazeLayer = Maze::get().getMazeLayer();
 
@@ -479,15 +484,21 @@ void ImGuiLayer::showRenderScaleControls() {
             ImGui::Text("Render Scale");
             ImGui::TableNextColumn();
 
-            auto percent = static_cast<int>(mazeLayer->getRenderScalePercent());
+            const auto percent =
+                static_cast<int>(mazeLayer->getRenderScalePercent());
+            auto steps = percent / renderScaleStep;
+            // "%%" keeps the percent sign through the slider's own format.
+            const auto text = std::to_string(percent) + "%%";
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             if (ImGui::SliderInt(
-                    "##renderscale", &percent,
-                    static_cast<int>(MazeLayer::minRenderScalePercent),
-                    static_cast<int>(MazeLayer::maxRenderScalePercent),
-                    "%d%%")) {
+                    "##renderscale", &steps,
+                    static_cast<int>(MazeLayer::minRenderScalePercent) /
+                        renderScaleStep,
+                    static_cast<int>(MazeLayer::maxRenderScalePercent) /
+                        renderScaleStep,
+                    text.c_str())) {
                 mazeLayer->setRenderScalePercent(
-                    static_cast<uint32_t>(percent));
+                    static_cast<uint32_t>(steps * renderScaleStep));
             }
             // Saved once the drag ends, not on every frame of it.
             if (ImGui::IsItemDeactivatedAfterEdit()) {
