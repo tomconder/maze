@@ -3,7 +3,7 @@
 
 Usage: python tools/scripts/render_check.py <build>/maze [--update]
                                             [--save-exact=DIR | --exact=DIR]
-                                            [-- extra maze.exe flags]
+                                            [-- extra maze flags]
 
 Runs `maze --capture-frames 120` from the build's maze folder, once per case,
 and reads the linear scene image. A case is a set of extra maze flags: the
@@ -24,6 +24,7 @@ images are big and depend on the GPU, so keep DIR out of the repository.
 """
 import array
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -42,6 +43,7 @@ BLOCK = 50
 RELATIVE = 0.03
 ABSOLUTE = 0.01
 MIN_MEAN = 0.01
+EXECUTABLE = "maze.exe" if os.name == "nt" else "maze"
 
 
 def read_pfm(path):
@@ -129,8 +131,9 @@ def check_exact(name, data, width, height, exact_dir, save):
 
 
 def check(folder, name, flags, update, exact_dir=None, save=False):
+    # Absolute, because Linux resolves a relative program path against cwd.
     subprocess.run(
-        [str(folder / "maze.exe"), "--capture-frames", "120",
+        [str(folder.resolve() / EXECUTABLE), "--capture-frames", "120",
          "--capture-hidden", *flags],
         cwd=folder, check=True, timeout=300, stdout=subprocess.DEVNULL,
     )
