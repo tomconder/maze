@@ -30,17 +30,23 @@ public:
     // Sub-pixel camera offset in NDC for frame `index`, from the Halton(2,3)
     // sequence. This is the only part of TAA that is not GPU.
     static glm::vec2 haltonJitter(uint32_t index, uint32_t width,
-                                  uint32_t height);
+                                  uint32_t height, uint32_t phaseCount);
+
+    // Length of the jitter cycle. Each output pixel needs its own sample
+    // phase, and a render pixel covers upscaleRatio squared of them, so the
+    // cycle grows with the ratio of output size to render size.
+    static uint32_t jitterPhaseCount(float upscaleRatio);
 
     void begin() const;
     void end() const;
 
     // Resolves the scene into the history buffer and presents it.
+    // `jitter` is this frame's camera offset in NDC, as haltonJitter() gave it.
     // `velocityTexId` supplies per-pixel motion wherever `depthTexId` is not
     // at the far plane; elsewhere the two matrices reproject the camera alone.
     void apply(gpu::TextureHandle depthTexId, gpu::TextureHandle velocityTexId,
                const glm::mat4& invViewProj, const glm::mat4& prevViewProj,
-               const gpu::Sharpen& sharpen);
+               const glm::vec2& jitter, const gpu::Sharpen& sharpen);
 
     // The scene input size. The history keeps the output size.
     void resize(uint32_t newWidth, uint32_t newHeight);

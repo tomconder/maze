@@ -172,7 +172,8 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         gpuBegin(timer, "aa");
         taa->end();
         taa->apply(prepass.getDepthTexture(), prepass.getVelocityTexture(),
-                   frame.invCameraMVP, frame.prevCameraViewProj, sharpen);
+                   frame.invCameraMVP, frame.prevCameraViewProj, frame.jitter,
+                   sharpen);
         gpuEnd(timer);
     }
 }

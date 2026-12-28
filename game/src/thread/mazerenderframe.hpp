@@ -33,6 +33,8 @@ struct MazeRenderFrame {
     // Camera
     // Jittered when TAA is on — this is what the geometry passes use.
     glm::mat4 cameraMVP{ 1.F };
+    // The offset cameraMVP carries, in NDC. Zero without TAA.
+    glm::vec2 jitter{ 0.F };
     // Unjittered view-projection, and the inverse of the jittered one: TAA
     // reprojects through the depth buffer between the two.
     glm::mat4 cameraViewProj{ 1.F };
