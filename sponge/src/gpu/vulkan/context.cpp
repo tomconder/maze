@@ -31,6 +31,7 @@ namespace {
 
 constexpr uint64_t fenceTimeout = UINT64_MAX;
 
+#ifdef ENABLE_CAPTURE
 // Adds the time of its scope to a total.
 class WaitTimer {
 public:
@@ -46,6 +47,13 @@ private:
     std::chrono::steady_clock::time_point start =
         std::chrono::steady_clock::now();
 };
+#else
+// Only the capture report reads the wait times, so other builds take none.
+class WaitTimer {
+public:
+    explicit WaitTimer(std::chrono::nanoseconds&) {}
+};
+#endif
 
 // Two stamps for each frame slot: its first command and its last.
 constexpr uint32_t stampsPerFrame = 2;

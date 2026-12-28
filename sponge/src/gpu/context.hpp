@@ -27,7 +27,8 @@ public:
 
     // Time the render thread spent blocked, in microseconds, since the last
     // call: for the GPU to free the frame slot, for the swapchain image, and
-    // in the submit and present of the frame.
+    // in the submit and present of the frame. All 0 in a build without
+    // ENABLE_CAPTURE.
     struct WaitTimes {
         uint32_t fenceUs   = 0;
         uint32_t acquireUs = 0;

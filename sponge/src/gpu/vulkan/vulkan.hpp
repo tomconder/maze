@@ -107,7 +107,7 @@ struct State {
         double idleMs = 0.;
     } gpuFrame;
     // Time the render thread spent blocked since Context::takeWaitTimes().
-    // Render thread only.
+    // Render thread only. Stays 0 in a build without ENABLE_CAPTURE.
     struct {
         std::chrono::nanoseconds fence{};
         std::chrono::nanoseconds acquire{};
