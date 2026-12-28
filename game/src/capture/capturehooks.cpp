@@ -65,6 +65,15 @@ CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
                 parseNumber(value.substr(0, x), hooks.windowWidth);
                 parseNumber(value.substr(x + 1), hooks.windowHeight);
             }
+        } else if (args[i].starts_with("--capture-aa=")) {
+            const auto mode = args[i].substr(13);
+            if (mode == "none") {
+                hooks.antiAliasing = thread::AntiAliasing::None;
+            } else if (mode == "fxaa") {
+                hooks.antiAliasing = thread::AntiAliasing::Fxaa;
+            } else if (mode == "taa") {
+                hooks.antiAliasing = thread::AntiAliasing::Taa;
+            }
         } else if (args[i].starts_with("--capture-scale=")) {
             parseNumber(args[i].substr(16), hooks.scalePercent);
         } else if (args[i].starts_with("--capture-cascades=")) {

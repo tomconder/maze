@@ -1,9 +1,11 @@
 #pragma once
 
 #include "gpu/texturehandle.hpp"
+#include "thread/livesettings.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace game {
@@ -57,6 +59,9 @@ public:
     }
     uint32_t scalePercentOverride() const {
         return 0;
+    }
+    std::optional<thread::AntiAliasing> antiAliasingOverride() const {
+        return std::nullopt;
     }
     void checkLod(size_t, size_t) const {}
     void afterRender(layer::MazeLayer&, const thread::MazeRenderFrame&, bool,

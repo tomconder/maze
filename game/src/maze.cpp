@@ -87,6 +87,9 @@ bool Maze::onUserCreate() {
                             static_cast<uint32_t>(thread::AntiAliasing::Count) ?
                         static_cast<thread::AntiAliasing>(savedAa) :
                         thread::AntiAliasing::Taa);
+    if (const auto forced = captureHooks.antiAliasingOverride()) {
+        setAntiAliasing(*forced);
+    }
     setBloomEnabled(
         sponge::core::Settings::getBool("video.bloomEnabled", true));
 
