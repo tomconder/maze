@@ -366,7 +366,10 @@ void createDevice(State& s, GLFWwindow* window) {
                           &frame.acquired);
     }
 
-    // A queue family with no valid timestamp bits gives no frame stamps.
+#ifdef ENABLE_CAPTURE
+    // Only the capture report reads the frame stamps, so a build without it
+    // has no pool and writes none. A queue family with no valid timestamp bits
+    // gives none either.
     uint32_t familyCount = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(
         s.device.physical_device.physical_device, &familyCount, nullptr);
@@ -383,6 +386,7 @@ void createDevice(State& s, GLFWwindow* window) {
         vkCreateQueryPool(s.device.device, &stampsInfo, nullptr,
                           &s.frameStamps);
     }
+#endif
 
     if (!createSwapchain(s, framebufferExtent(window), VK_NULL_HANDLE,
                          s.swapchain)) {

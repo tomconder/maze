@@ -39,7 +39,7 @@ public:
     // frames old. span runs from the first command of the frame to the last,
     // so it holds everything the frame drew, including a stall on the
     // swapchain image. idle is the time from the end of the frame before to
-    // the start of this one.
+    // the start of this one. Both are 0 in a build without ENABLE_CAPTURE.
     struct GpuFrameTimes {
         double spanMs = 0.;
         double idleMs = 0.;

@@ -95,7 +95,9 @@ struct State {
     uint32_t   imageIndex    = 0;
     ActivePass pass;
     // GPU clock stamps at the first and last command of each frame slot, from
-    // the pool and slot flags below. gpuFrame has the newest frame read.
+    // the pool and slot flags below. gpuFrame has the newest frame read. The
+    // pool exists only in a build with ENABLE_CAPTURE, and without it gpuFrame
+    // stays 0.
     VkQueryPool                      frameStamps = VK_NULL_HANDLE;
     std::array<bool, framesInFlight> frameStamped{};
     bool                             previousEndValid = false;
