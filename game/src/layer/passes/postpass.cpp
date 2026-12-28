@@ -18,6 +18,7 @@ using sponge::render::FXAA;
 using sponge::render::Ssao;
 using sponge::render::Ssr;
 using sponge::render::TAA;
+using sponge::render::Upscale;
 
 namespace {
 // CAS strength, 0 to 1, when the resolve scales the scene up.
@@ -30,11 +31,13 @@ Postpass::Postpass(const uint32_t width, const uint32_t height) :
     taa(std::make_unique<TAA>(width, height)),
     bloom(std::make_unique<Bloom>(width, height)),
     ssao(std::make_unique<Ssao>(width, height)),
-    ssr(std::make_unique<Ssr>()) {}
+    ssr(std::make_unique<Ssr>()),
+    upscale(std::make_unique<Upscale>(width, height)) {}
 
 void Postpass::resize(const uint32_t width, const uint32_t height) {
     renderWidth = width;
     fxaa->resize(width, height);
+    upscale->resize(width, height);
     taa->resize(width, height);
     bloom->resize(width, height);
     ssao->resize(width, height);
@@ -136,8 +139,9 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
                        1.F / static_cast<float>(outputHeight) },
     };
 
-    // Resolve to display. Anti-aliasing, when on, consumes the
+    // Resolve to display. Anti-aliasing or the upscale, when on, consumes the
     // resolved image and does its own dithered write to the back buffer.
+    const auto direct = !fxaaActive && !taaActive && !upscaled;
     {
         SPONGE_PROFILE_SECTION("resolve");
         gpuBegin(timer, "resolve");
@@ -145,14 +149,14 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
             fxaa->begin();
         } else if (taaActive) {
             taa->begin();
-        }
-
-        if (!fxaaActive && !taaActive) {
+        } else if (upscaled) {
+            upscale->begin();
+        } else {
             setOutputViewport();
         }
-        target.resolve(bloomResult.texture, bloomResult.weight,
-                       !fxaaActive && !taaActive, frame.settings.toneMapper,
-                       sharpen);
+
+        target.resolve(bloomResult.texture, bloomResult.weight, direct,
+                       frame.settings.toneMapper);
         gpuEnd(timer);
     }
 
@@ -174,6 +178,13 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         taa->apply(prepass.getDepthTexture(), prepass.getVelocityTexture(),
                    frame.invCameraMVP, frame.prevCameraViewProj, frame.jitter,
                    sharpen);
+        gpuEnd(timer);
+    } else if (upscaled) {
+        SPONGE_PROFILE_SECTION("upscale");
+        gpuBegin(timer, "upscale");
+        upscale->end();
+        setOutputViewport();
+        upscale->apply(sharpen);
         gpuEnd(timer);
     }
 }

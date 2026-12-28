@@ -7,6 +7,7 @@
 #include "render/effect/ssao.hpp"
 #include "render/effect/ssr.hpp"
 #include "render/effect/taa.hpp"
+#include "render/effect/upscale.hpp"
 #include "render/visibility/depthprepass.hpp"
 #include "thread/mazerenderframe.hpp"
 
@@ -64,7 +65,8 @@ public:
                     std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
     // Tone-maps the scene target to the back buffer, through FXAA or TAA when
-    // one is active.
+    // one is active, or through the upscale pass when the render size is
+    // smaller than the output.
     void resolve(const thread::MazeRenderFrame&      frame,
                  sponge::gpu::SceneTarget&           target,
                  const sponge::render::DepthPrepass& prepass,
@@ -78,10 +80,11 @@ private:
     uint32_t outputWidth  = 0;
     uint32_t outputHeight = 0;
 
-    std::unique_ptr<sponge::render::FXAA>  fxaa;
-    std::unique_ptr<sponge::render::TAA>   taa;
-    std::unique_ptr<sponge::render::Bloom> bloom;
-    std::unique_ptr<sponge::render::Ssao>  ssao;
-    std::unique_ptr<sponge::render::Ssr>   ssr;
+    std::unique_ptr<sponge::render::FXAA>    fxaa;
+    std::unique_ptr<sponge::render::TAA>     taa;
+    std::unique_ptr<sponge::render::Bloom>   bloom;
+    std::unique_ptr<sponge::render::Ssao>    ssao;
+    std::unique_ptr<sponge::render::Ssr>     ssr;
+    std::unique_ptr<sponge::render::Upscale> upscale;
 };
 }  // namespace game::layer::passes

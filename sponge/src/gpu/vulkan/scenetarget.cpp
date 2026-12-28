@@ -58,8 +58,7 @@ TextureHandle SceneTarget::copyColor() const {
 
 void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
                           const float bloomIntensity, const bool ditherOutput,
-                          const ToneMapper toneMapper,
-                          const Sharpen&   sharpen) const {
+                          const ToneMapper toneMapper) const {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
     const StateScope scope(PipelineState{ .depthTest = false });
@@ -68,7 +67,6 @@ void SceneTarget::resolve(const gpu::TextureHandle bloomTexId,
     shader->setFloat("bloomIntensity", bloomIntensity);
     shader->setBoolean("ditherOutput", ditherOutput);
     shader->setInteger("toneMapper", static_cast<int>(toneMapper));
-    sharpen.bind(*shader);
 
     bindTexture(0, target.texture());
     bindTexture(1, bloomTexId);
