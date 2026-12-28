@@ -24,6 +24,28 @@ public:
 
     // Presents the frame.
     void flip(void* window) const;
+
+    // Time the render thread spent blocked, in microseconds, since the last
+    // call: for the GPU to free the frame slot, for the swapchain image, and
+    // in the submit and present of the frame. All 0 in a build without
+    // ENABLE_CAPTURE.
+    struct WaitTimes {
+        uint32_t fenceUs   = 0;
+        uint32_t acquireUs = 0;
+        uint32_t presentUs = 0;
+    };
+    WaitTimes takeWaitTimes() const;
+
+    // GPU clock times of the newest finished frame, in ms, which is about two
+    // frames old. span runs from the first command of the frame to the last,
+    // so it holds everything the frame drew, including a stall on the
+    // swapchain image. idle is the time from the end of the frame before to
+    // the start of this one. Both are 0 in a build without ENABLE_CAPTURE.
+    struct GpuFrameTimes {
+        double spanMs = 0.;
+        double idleMs = 0.;
+    };
+    GpuFrameTimes gpuFrameTimes() const;
 };
 
 }  // namespace sponge::gpu

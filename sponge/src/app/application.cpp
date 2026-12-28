@@ -370,11 +370,15 @@ bool Application::renderFrame() {
 
     renderThreadRequests.drain();
 
+    auto update = std::chrono::steady_clock::duration::zero();
+
+    const auto userUpdateStart = std::chrono::steady_clock::now();
     if (!onUserUpdate(elapsed)) {
         renderThreadQuit.store(true, std::memory_order_release);
     }
+    update += std::chrono::steady_clock::now() - userUpdateStart;
 
-    drawLayers(elapsed);
+    drawLayers(elapsed, update);
 
     const auto flipStart = std::chrono::steady_clock::now();
     {
@@ -383,13 +387,33 @@ bool Application::renderFrame() {
     }
     gpu::checkNoPendingWrites();
     gpu::endFrame();
-    loopTimes.flipUs.store(microsSince(flipStart), std::memory_order_relaxed);
-    loopTimes.renderTaskUs.store(microsSince(taskStart),
-                                 std::memory_order_relaxed);
+
+    const auto flipUs   = microsSince(flipStart);
+    const auto taskUs   = microsSince(taskStart);
+    const auto updateUs = static_cast<uint32_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(update).count());
+    loopTimes.flipUs.store(flipUs, std::memory_order_relaxed);
+    loopTimes.renderTaskUs.store(taskUs, std::memory_order_relaxed);
+    loopTimes.updateUs.store(updateUs, std::memory_order_relaxed);
+    const auto waits = graphics->takeWaitTimes();
+    const auto other = flipUs + updateUs + waits.fenceUs + waits.acquireUs;
+    loopTimes.recordUs.store(taskUs - std::min(taskUs, other),
+                             std::memory_order_relaxed);
+    loopTimes.fenceWaitUs.store(waits.fenceUs, std::memory_order_relaxed);
+    loopTimes.acquireWaitUs.store(waits.acquireUs, std::memory_order_relaxed);
+    loopTimes.presentUs.store(waits.presentUs, std::memory_order_relaxed);
+
+    constexpr double usPerMs = 1000.;
+    const auto       gpu     = graphics->gpuFrameTimes();
+    loopTimes.gpuFrameUs.store(static_cast<uint32_t>(gpu.spanMs * usPerMs),
+                               std::memory_order_relaxed);
+    loopTimes.gpuIdleUs.store(static_cast<uint32_t>(gpu.idleMs * usPerMs),
+                              std::memory_order_relaxed);
     return true;
 }
 
-void Application::drawLayers(const double elapsed) {
+void Application::drawLayers(const double                         elapsed,
+                             std::chrono::steady_clock::duration& update) {
     {
         SPONGE_PROFILE_SECTION("clear");
         const bool covered =
@@ -407,9 +431,11 @@ void Application::drawLayers(const double elapsed) {
         if (!layer->isActive()) {
             continue;
         }
+        const auto updateStart = std::chrono::steady_clock::now();
         if (!layer->onUpdate(elapsed)) {
             renderThreadQuit.store(true, std::memory_order_release);
         }
+        update += std::chrono::steady_clock::now() - updateStart;
         layer->onRender();
     }
     {

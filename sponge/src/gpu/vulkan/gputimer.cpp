@@ -17,34 +17,10 @@ namespace vk = vulkan;
 
 namespace {
 
-constexpr double nanosecondsPerMs = 1e6;
-
 // A ring slot has a start and an end stamp for each pass, then the start and
 // the end stamp of the frame.
 constexpr uint32_t stampsPerSlot(const uint32_t passes) {
     return (passes + 1) * 2;
-}
-
-// The ticks between two stamps, in ms. The counter has fewer than 64 valid
-// bits on some devices, and wraps.
-double elapsedMs(const uint64_t start, const uint64_t end) {
-    static const uint32_t validBits = [] {
-        uint32_t   count  = 0;
-        const auto device = vk::state().device;
-        vkGetPhysicalDeviceQueueFamilyProperties(
-            device.physical_device.physical_device, &count, nullptr);
-        std::vector<VkQueueFamilyProperties> families(count);
-        vkGetPhysicalDeviceQueueFamilyProperties(
-            device.physical_device.physical_device, &count, families.data());
-        return families[vk::state().queueFamily].timestampValidBits;
-    }();
-    constexpr uint32_t fullBits = 64;
-    const uint64_t     mask =
-        validBits >= fullBits ? ~0ULL : (1ULL << validBits) - 1ULL;
-    const double period = static_cast<double>(
-        vk::state().device.physical_device.properties.limits.timestampPeriod);
-    return static_cast<double>((end - start) & mask) * period /
-           nanosecondsPerMs;
 }
 
 // The two stamps at first and first + 1, or false while the GPU has not
@@ -103,15 +79,16 @@ void GpuTimer::nextFrame() {
     for (size_t i = 0; i < counts[slot]; i++) {
         if (readPair(pool, base + static_cast<uint32_t>(i) * 2, start, end)) {
             samples.push_back({ slotFrame[slot], names[slot * maxPerFrame + i],
-                                elapsedMs(start, end) });
+                                vk::timestampMs(start, end) });
         }
     }
     if (stamped[slot]) {
         if (readPair(pool, base + maxPerFrame * 2, start, end)) {
             // The first frame has no previous start to measure a period from.
             if (previousStartNs != 0) {
-                frameSamples.push_back({ slotFrame[slot], elapsedMs(start, end),
-                                         elapsedMs(previousStartNs, start) });
+                frameSamples.push_back(
+                    { slotFrame[slot], vk::timestampMs(start, end),
+                      vk::timestampMs(previousStartNs, start) });
             }
             previousStartNs = start;
         }

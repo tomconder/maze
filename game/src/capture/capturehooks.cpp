@@ -54,6 +54,8 @@ CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
             hooks.scene = std::string(args[i].substr(16));
         } else if (args[i] == "--capture-hidden") {
             hooks.hiddenWindow = true;
+        } else if (args[i] == "--capture-vsync") {
+            hooks.vsyncOn = true;
         } else if (args[i] == "--dump-yoga") {
             dumpYoga = true;
         } else if (args[i].starts_with("--capture-size=")) {
@@ -226,6 +228,13 @@ void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
     frameCapture->recordLoop(
         { loop.renderTaskUs.load(std::memory_order_relaxed),
           loop.flipUs.load(std::memory_order_relaxed),
+          loop.updateUs.load(std::memory_order_relaxed),
+          loop.recordUs.load(std::memory_order_relaxed),
+          loop.fenceWaitUs.load(std::memory_order_relaxed),
+          loop.acquireWaitUs.load(std::memory_order_relaxed),
+          loop.presentUs.load(std::memory_order_relaxed),
+          loop.gpuFrameUs.load(std::memory_order_relaxed),
+          loop.gpuIdleUs.load(std::memory_order_relaxed),
           loop.waitRenderUs.load(std::memory_order_relaxed) });
     frameCapture->beginFrame();
 

@@ -36,6 +36,7 @@ maze.exe --capture-frames=600 --dump-nan-stats
   light cube shadows.
 * `--capture-cascades=N`: use N shadow cascades (1 to 4, default 2). One is
   the whole-scene map alone, for an A/B against the cascades.
+* `--capture-vsync`: run with vsync on, which a capture run has off by default. Do not combine it with `--capture-hidden`: a hidden window may not wait for the display.
 * `--capture-hidden`: never show the window, so a capture run does not flash a window or take focus. `render_check.py` passes it.
 * `--capture-scene=<name>`: load `assets/scenes/<name>.yaml` in place of
   `maze.yaml`. `lodtest` is the mesh LOD test scene.
@@ -69,8 +70,17 @@ maze.exe --capture-frames=600 --dump-nan-stats
   start to the next. Period minus span is the time the GPU spends idle, in
   the swap, or in work outside `onRender()`. The `cpu` line gives the median
   wall time of each part of the frame loop (`Application::loopTimes`): the
-  render task (game logic and GPU work), the buffer swap inside it, and the
-  time the main thread waits for the render task.
+  render task (game logic and GPU work), the buffer swap inside it, the
+  update calls (`onUserUpdate` and each layer's `onUpdate`), the record time
+  (the CPU time of the rest of the task, without the swap and without the two
+  waits that follow), `fenceWait` (blocked for the GPU to free the frame slot),
+  `acquireWait` (blocked for the swapchain image), `present` (submit and
+  present, which is part of the swap), `gpuFrame` (GPU clock, first command of
+  a frame to its last, with everything the frame drew and any stall on the
+  swapchain image), `gpuIdle` (GPU clock, from the end of the frame before to
+  the start of this one) and the time the main thread waits for the render
+  task. The two GPU values are for a frame about two frames old. A layer that
+  draws in `onUpdate()` has that work counted as update.
 * Stages: `scene` and `bloom` (RGB16F, linear radiance), `tonemap` and `taa`
   or `fxaa` input (0 to 1), `backbuffer` (8-bit). Files go to the working
   directory, so run from the build directory as above.

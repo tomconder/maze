@@ -17,8 +17,8 @@ namespace game::capture {
 // black pixel. Render thread only.
 class FrameCapture {
 public:
-    // Render task, flip, update task, wait for render, wait for update.
-    static constexpr size_t loopFields = 3;
+    // The loop times recordLoop() takes.
+    static constexpr size_t loopFields = 10;
 
     FrameCapture(uint32_t frames, bool stats) : frames(frames), stats(stats) {}
 
@@ -39,8 +39,8 @@ public:
     }
 
     // The loop times of the last frame, in microseconds: render task, flip,
-    // update task, wait for render, wait for update. Call once per frame,
-    // before beginFrame().
+    // update, record, fence wait, acquire wait, present, GPU frame, GPU idle,
+    // wait for render. Call once per frame, before beginFrame().
     void recordLoop(const std::array<uint32_t, loopFields>& us) {
         for (size_t i = 0; i < loopFields; i++) {
             loopMs[i].push_back(static_cast<double>(us[i]) / 1000.);

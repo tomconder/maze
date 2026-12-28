@@ -35,6 +35,9 @@ public:
     bool hidden() const {
         return hiddenWindow;
     }
+    bool vsync() const {
+        return vsyncOn;
+    }
     // A menu capture has no title bar.
     bool decorated() const {
         return menu.empty();
@@ -79,6 +82,7 @@ private:
     uint32_t windowWidth  = 1600;
     uint32_t windowHeight = 900;
     bool     hiddenWindow = false;
+    bool     vsyncOn      = false;
     uint32_t frames       = 0;
     bool     nanStats     = false;
     // A comma list of passes to turn off; see docs/capture-flags.md.

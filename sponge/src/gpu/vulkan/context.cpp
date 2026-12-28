@@ -16,17 +16,87 @@
 #include <GLFW/glfw3.h>
 #include <fmt/format.h>
 
+#include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <mutex>
 #include <utility>
+#include <vector>
 
 namespace sponge::gpu::vulkan {
 
 namespace {
 
 constexpr uint64_t fenceTimeout = UINT64_MAX;
+
+#ifdef ENABLE_CAPTURE
+// Adds the time of its scope to a total.
+class WaitTimer {
+public:
+    explicit WaitTimer(std::chrono::nanoseconds& total) : total(total) {}
+    ~WaitTimer() {
+        total += std::chrono::steady_clock::now() - start;
+    }
+    WaitTimer(const WaitTimer&)            = delete;
+    WaitTimer& operator=(const WaitTimer&) = delete;
+
+private:
+    std::chrono::nanoseconds&             total;
+    std::chrono::steady_clock::time_point start =
+        std::chrono::steady_clock::now();
+};
+#else
+// Only the capture report reads the wait times, so other builds take none.
+class WaitTimer {
+public:
+    explicit WaitTimer(std::chrono::nanoseconds&) {}
+};
+#endif
+
+// Two stamps for each frame slot: its first command and its last.
+constexpr uint32_t stampsPerFrame = 2;
+
+void writeFrameStamp(State& s, const VkCommandBuffer commands,
+                     const uint32_t index) {
+    s.dispatch.cmdWriteTimestamp2KHR(
+        commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, s.frameStamps, index);
+}
+
+// Reads the frame that last used the slot, and opens the slot's stamps for
+// this frame. The fence of the slot has signaled, so the results are ready.
+// idleMs is the time from the end of the frame before to the start of this
+// one.
+void restartFrameStamps(State& s, const uint32_t slot,
+                        const VkCommandBuffer commands) {
+    if (s.frameStamps == VK_NULL_HANDLE) {
+        return;
+    }
+    const uint32_t first = slot * stampsPerFrame;
+    if (s.frameStamped[slot]) {
+        // The value then the availability of each stamp.
+        std::array<uint64_t, 4> data{};
+        const VkResult          read = vkGetQueryPoolResults(
+            s.device.device, s.frameStamps, first, stampsPerFrame, sizeof(data),
+            data.data(), sizeof(uint64_t) * 2,
+            VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+        if (read == VK_SUCCESS && data[1] != 0 && data[3] != 0) {
+            s.gpuFrame.spanMs = timestampMs(data[0], data[2]);
+            if (s.previousEndValid) {
+                s.gpuFrame.idleMs = timestampMs(s.previousEnd, data[0]);
+            }
+            s.previousEnd      = data[2];
+            s.previousEndValid = true;
+        }
+    } else {
+        s.previousEndValid = false;
+    }
+    s.frameStamped[slot] = false;
+
+    vkCmdResetQueryPool(commands, s.frameStamps, first, stampsPerFrame);
+    writeFrameStamp(s, commands, first);
+}
 
 std::atomic<uint32_t> messageCount{ 0 };
 
@@ -304,6 +374,28 @@ void createDevice(State& s, GLFWwindow* window) {
                           &frame.acquired);
     }
 
+#ifdef ENABLE_CAPTURE
+    // Only the capture report reads the frame stamps, so a build without it
+    // has no pool and writes none. A queue family with no valid timestamp bits
+    // gives none either.
+    uint32_t familyCount = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(
+        s.device.physical_device.physical_device, &familyCount, nullptr);
+    std::vector<VkQueueFamilyProperties> families(familyCount);
+    vkGetPhysicalDeviceQueueFamilyProperties(
+        s.device.physical_device.physical_device, &familyCount,
+        families.data());
+    if (families[s.queueFamily].timestampValidBits > 0) {
+        VkQueryPoolCreateInfo stampsInfo{
+            VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO
+        };
+        stampsInfo.queryType  = VK_QUERY_TYPE_TIMESTAMP;
+        stampsInfo.queryCount = framesInFlight * stampsPerFrame;
+        vkCreateQueryPool(s.device.device, &stampsInfo, nullptr,
+                          &s.frameStamps);
+    }
+#endif
+
     if (!createSwapchain(s, framebufferExtent(window), VK_NULL_HANDLE,
                          s.swapchain)) {
         fail("swapchain", "could not be created");
@@ -335,6 +427,8 @@ void destroyDevice(State& s) {
         vkDestroyFence(s.device.device, frame.fence, nullptr);
         vkDestroyCommandPool(s.device.device, frame.pool, nullptr);
     }
+    vkDestroyQueryPool(s.device.device, s.frameStamps, nullptr);
+    s.frameStamps = VK_NULL_HANDLE;
     vmaDestroyAllocator(s.allocator);
     vkb::destroy_device(s.device);
     vkb::destroy_surface(s.instance, s.surface);
@@ -359,7 +453,11 @@ VkCommandBuffer frameCommands() {
     if (s.recording) {
         return frame.commandBuffer;
     }
-    vkWaitForFences(s.device.device, 1, &frame.fence, VK_TRUE, fenceTimeout);
+    {
+        const WaitTimer timer(s.waits.fence);
+        vkWaitForFences(s.device.device, 1, &frame.fence, VK_TRUE,
+                        fenceTimeout);
+    }
     vkResetCommandPool(s.device.device, frame.pool, 0);
 
     VkCommandBufferBeginInfo begin{
@@ -367,6 +465,8 @@ VkCommandBuffer frameCommands() {
     };
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(frame.commandBuffer, &begin);
+    restartFrameStamps(s, static_cast<uint32_t>(s.frameNumber % framesInFlight),
+                       frame.commandBuffer);
     s.recording          = true;
     s.backbufferAcquired = false;
     s.backbufferWritten  = false;
@@ -397,9 +497,13 @@ bool acquireBackbuffer(State& s) {
 
     VkCommandBuffer commands = frameCommands();
     FrameSlot&      frame    = s.frames[s.frameNumber % framesInFlight];
-    const VkResult  acquire  = vkAcquireNextImageKHR(
-        s.device.device, s.swapchain.handle.swapchain, fenceTimeout,
-        frame.acquired, VK_NULL_HANDLE, &s.imageIndex);
+    VkResult        acquire  = VK_SUCCESS;
+    {
+        const WaitTimer timer(s.waits.acquire);
+        acquire = vkAcquireNextImageKHR(
+            s.device.device, s.swapchain.handle.swapchain, fenceTimeout,
+            frame.acquired, VK_NULL_HANDLE, &s.imageIndex);
+    }
     if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
         recreateSwapchain(s, extent);
         return false;
@@ -531,6 +635,11 @@ void endFrame() {
                             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                             VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                             VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0));
+    if (s.frameStamps != VK_NULL_HANDLE) {
+        const auto slot = static_cast<uint32_t>(s.frameNumber % framesInFlight);
+        writeFrameStamp(s, frame.commandBuffer, slot * stampsPerFrame + 1);
+        s.frameStamped[slot] = true;
+    }
     vkEndCommandBuffer(frame.commandBuffer);
     vkResetFences(s.device.device, 1, &frame.fence);
 
@@ -551,6 +660,7 @@ void endFrame() {
     submit.pCommandBufferInfos      = &commands;
     submit.signalSemaphoreInfoCount = 1;
     submit.pSignalSemaphoreInfos    = &signal;
+    const WaitTimer presentTimer(s.waits.present);
     {
         const std::scoped_lock lock(s.queueMutex);
         s.dispatch.queueSubmit2KHR(s.queue, 1, &submit, frame.fence);
@@ -613,6 +723,25 @@ void Context::setVerticalSync(const VerticalSync mode) const {
 
 void Context::flip(void*) const {
     vulkan::endFrame();
+}
+
+Context::WaitTimes Context::takeWaitTimes() const {
+    using std::chrono::duration_cast;
+    using std::chrono::microseconds;
+
+    auto&      waits = vulkan::state().waits;
+    const auto us    = [](const std::chrono::nanoseconds ns) {
+        return static_cast<uint32_t>(duration_cast<microseconds>(ns).count());
+    };
+    const WaitTimes taken{ us(waits.fence), us(waits.acquire),
+                           us(waits.present) };
+    waits = {};
+    return taken;
+}
+
+Context::GpuFrameTimes Context::gpuFrameTimes() const {
+    const auto& frame = vulkan::state().gpuFrame;
+    return { frame.spanMs, frame.idleMs };
 }
 
 }  // namespace sponge::gpu
