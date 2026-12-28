@@ -34,6 +34,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
 * `--capture-lights=N`: use N point lights in place of the scene's count (0 to
   128). The shipped scene has none, so this is how a capture draws the point
   light cube shadows.
+* `--capture-scale=P`: render the scene at P percent of the window size
+  (25 to 100, default 100) and scale it up in the resolve.
 * `--capture-cascades=N`: use N shadow cascades (1 to 4, default 2). One is
   the whole-scene map alone, for an A/B against the cascades.
 * `--capture-vsync`: run with vsync on, which a capture run has off by default. Do not combine it with `--capture-hidden`: a hidden window may not wait for the display.

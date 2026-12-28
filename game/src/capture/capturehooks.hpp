@@ -63,6 +63,10 @@ public:
     void beforeUpdate(layer::MazeLayer& layer) const;
     // Render thread, start of a frame.
     bool wantsGpuTimer() const;
+    // The render scale a capture run forces, in percent. 0 keeps the setting.
+    uint32_t scalePercentOverride() const {
+        return scalePercent;
+    }
     // The opaque pass draws what the prepass laid depth for. A difference
     // means one of them did not use this frame's cut.
     void checkLod(size_t prepassIndices, size_t opaqueIndices) const;
@@ -89,9 +93,10 @@ private:
     std::string off;
     bool        offApplied = false;
     // World units per update along +X, with the yaw fixed, instead of turning.
-    float       walk     = 0.F;
-    uint32_t    cascades = 0;
-    int32_t     lights   = -1;
+    float       walk         = 0.F;
+    uint32_t    cascades     = 0;
+    uint32_t    scalePercent = 0;
+    int32_t     lights       = -1;
     std::string menu;
     std::string scene;
 

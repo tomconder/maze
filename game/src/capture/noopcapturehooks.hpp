@@ -55,6 +55,9 @@ public:
     bool wantsGpuTimer() const {
         return false;
     }
+    uint32_t scalePercentOverride() const {
+        return 0;
+    }
     void checkLod(size_t, size_t) const {}
     void afterRender(layer::MazeLayer&, const thread::MazeRenderFrame&, bool,
                      bool, sponge::gpu::TextureHandle) {}

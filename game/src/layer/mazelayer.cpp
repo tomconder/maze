@@ -302,10 +302,15 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     shadows = std::make_unique<passes::Shadowpass>(directional.shadowMapRes);
 
+    auto scale = sponge::core::Settings::getUInt32("video.renderScalePercent",
+                                                   maxRenderScalePercent);
+    if (const auto forced =
+            Maze::get().getCaptureHooks().scalePercentOverride();
+        forced != 0) {
+        scale = forced;
+    }
     renderScalePercent =
-        std::clamp(sponge::core::Settings::getUInt32("video.renderScalePercent",
-                                                     maxRenderScalePercent),
-                   minRenderScalePercent, maxRenderScalePercent);
+        std::clamp(scale, minRenderScalePercent, maxRenderScalePercent);
     const auto renderWidth  = scaledSize(width);
     const auto renderHeight = scaledSize(height);
 
