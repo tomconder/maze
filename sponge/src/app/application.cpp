@@ -395,8 +395,20 @@ bool Application::renderFrame() {
     loopTimes.flipUs.store(flipUs, std::memory_order_relaxed);
     loopTimes.renderTaskUs.store(taskUs, std::memory_order_relaxed);
     loopTimes.updateUs.store(updateUs, std::memory_order_relaxed);
-    loopTimes.recordUs.store(taskUs - std::min(taskUs, flipUs + updateUs),
+    const auto waits = graphics->takeWaitTimes();
+    const auto other = flipUs + updateUs + waits.fenceUs + waits.acquireUs;
+    loopTimes.recordUs.store(taskUs - std::min(taskUs, other),
                              std::memory_order_relaxed);
+    loopTimes.fenceWaitUs.store(waits.fenceUs, std::memory_order_relaxed);
+    loopTimes.acquireWaitUs.store(waits.acquireUs, std::memory_order_relaxed);
+    loopTimes.presentUs.store(waits.presentUs, std::memory_order_relaxed);
+
+    constexpr double usPerMs = 1000.;
+    const auto       gpu     = graphics->gpuFrameTimes();
+    loopTimes.gpuFrameUs.store(static_cast<uint32_t>(gpu.spanMs * usPerMs),
+                               std::memory_order_relaxed);
+    loopTimes.gpuIdleUs.store(static_cast<uint32_t>(gpu.idleMs * usPerMs),
+                              std::memory_order_relaxed);
     return true;
 }
 

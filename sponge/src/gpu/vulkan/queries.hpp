@@ -20,6 +20,10 @@ struct QuerySet {
 // Returns an id above 0, or 0 when a pool failed.
 uint32_t createQuerySet(VkQueryType type, uint32_t count, uint32_t poolCount);
 
+// The ticks between two timestamps, in ms. The counter has fewer than 64 valid
+// bits on some devices, and wraps.
+double timestampMs(uint64_t start, uint64_t end);
+
 // Null for an id that is not a set.
 QuerySet* findQuerySet(uint32_t id);
 

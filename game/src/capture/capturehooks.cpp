@@ -228,6 +228,11 @@ void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
           loop.flipUs.load(std::memory_order_relaxed),
           loop.updateUs.load(std::memory_order_relaxed),
           loop.recordUs.load(std::memory_order_relaxed),
+          loop.fenceWaitUs.load(std::memory_order_relaxed),
+          loop.acquireWaitUs.load(std::memory_order_relaxed),
+          loop.presentUs.load(std::memory_order_relaxed),
+          loop.gpuFrameUs.load(std::memory_order_relaxed),
+          loop.gpuIdleUs.load(std::memory_order_relaxed),
           loop.waitRenderUs.load(std::memory_order_relaxed) });
     frameCapture->beginFrame();
 

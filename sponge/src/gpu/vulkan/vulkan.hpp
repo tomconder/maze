@@ -14,6 +14,7 @@
 #endif
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <vector>
@@ -93,6 +94,23 @@ struct State {
     bool       acquireWaited = false;
     uint32_t   imageIndex    = 0;
     ActivePass pass;
+    // GPU clock stamps at the first and last command of each frame slot, from
+    // the pool and slot flags below. gpuFrame has the newest frame read.
+    VkQueryPool                      frameStamps = VK_NULL_HANDLE;
+    std::array<bool, framesInFlight> frameStamped{};
+    bool                             previousEndValid = false;
+    uint64_t                         previousEnd      = 0;
+    struct {
+        double spanMs = 0.;
+        double idleMs = 0.;
+    } gpuFrame;
+    // Time the render thread spent blocked since Context::takeWaitTimes().
+    // Render thread only.
+    struct {
+        std::chrono::nanoseconds fence{};
+        std::chrono::nanoseconds acquire{};
+        std::chrono::nanoseconds present{};
+    } waits;
 };
 
 State& state();

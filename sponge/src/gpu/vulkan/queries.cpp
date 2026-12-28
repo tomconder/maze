@@ -3,6 +3,7 @@
 #include "logging/log.hpp"
 
 #include <unordered_map>
+#include <vector>
 
 namespace sponge::gpu::vulkan {
 
@@ -16,7 +17,29 @@ std::unordered_map<uint32_t, QuerySet>& sets() {
 
 uint32_t nextSetId = 1;
 
+constexpr double nanosecondsPerMs = 1e6;
+
 }  // namespace
+
+double timestampMs(const uint64_t start, const uint64_t end) {
+    static const uint32_t validBits = [] {
+        uint32_t   count  = 0;
+        const auto device = state().device;
+        vkGetPhysicalDeviceQueueFamilyProperties(
+            device.physical_device.physical_device, &count, nullptr);
+        std::vector<VkQueueFamilyProperties> families(count);
+        vkGetPhysicalDeviceQueueFamilyProperties(
+            device.physical_device.physical_device, &count, families.data());
+        return families[state().queueFamily].timestampValidBits;
+    }();
+    constexpr uint32_t fullBits = 64;
+    const uint64_t     mask =
+        validBits >= fullBits ? ~0ULL : (1ULL << validBits) - 1ULL;
+    const double period = static_cast<double>(
+        state().device.physical_device.properties.limits.timestampPeriod);
+    return static_cast<double>((end - start) & mask) * period /
+           nanosecondsPerMs;
+}
 
 uint32_t createQuerySet(const VkQueryType type, const uint32_t count,
                         const uint32_t poolCount) {

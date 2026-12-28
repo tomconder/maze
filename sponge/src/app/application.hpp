@@ -144,10 +144,21 @@ public:
         std::atomic<uint32_t> renderTaskUs{ 0 };
         std::atomic<uint32_t> flipUs{ 0 };
         // Render thread: the update calls (onUserUpdate and each layer's
-        // onUpdate), and the rest of the task without the swap. A layer that
-        // draws in onUpdate has that GPU recording counted as update.
+        // onUpdate), and the CPU recording: the rest of the task without the
+        // swap and without the two waits below. A layer that draws in
+        // onUpdate has that GPU recording counted as update.
         std::atomic<uint32_t> updateUs{ 0 };
         std::atomic<uint32_t> recordUs{ 0 };
+        // Render thread: time blocked for the GPU to free the frame slot and
+        // for the swapchain image, both inside the task before the swap, and
+        // the submit and present, which are part of flipUs.
+        std::atomic<uint32_t> fenceWaitUs{ 0 };
+        std::atomic<uint32_t> acquireWaitUs{ 0 };
+        std::atomic<uint32_t> presentUs{ 0 };
+        // GPU clock, not wall time, of a frame about two frames old: first
+        // command to last, and the gap from the end of the frame before.
+        std::atomic<uint32_t> gpuFrameUs{ 0 };
+        std::atomic<uint32_t> gpuIdleUs{ 0 };
         // Main thread: time blocked waiting for the render task.
         std::atomic<uint32_t> waitRenderUs{ 0 };
     };

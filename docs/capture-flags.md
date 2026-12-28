@@ -71,9 +71,15 @@ maze.exe --capture-frames=600 --dump-nan-stats
   wall time of each part of the frame loop (`Application::loopTimes`): the
   render task (game logic and GPU work), the buffer swap inside it, the
   update calls (`onUserUpdate` and each layer's `onUpdate`), the record time
-  (the rest of the task without the swap), and the time the main thread waits
-  for the render task. A layer that draws in `onUpdate()` has that work counted
-  as update.
+  (the CPU time of the rest of the task, without the swap and without the two
+  waits that follow), `fenceWait` (blocked for the GPU to free the frame slot),
+  `acquireWait` (blocked for the swapchain image), `present` (submit and
+  present, which is part of the swap), `gpuFrame` (GPU clock, first command of
+  a frame to its last, with everything the frame drew and any stall on the
+  swapchain image), `gpuIdle` (GPU clock, from the end of the frame before to
+  the start of this one) and the time the main thread waits for the render
+  task. The two GPU values are for a frame about two frames old. A layer that
+  draws in `onUpdate()` has that work counted as update.
 * Stages: `scene` and `bloom` (RGB16F, linear radiance), `tonemap` and `taa`
   or `fxaa` input (0 to 1), `backbuffer` (8-bit). Files go to the working
   directory, so run from the build directory as above.
