@@ -25,6 +25,12 @@ Ssao::Ssao(const uint32_t width, const uint32_t height) :
         .fragmentShader = "ssao_blur.frag",
     });
 
+    upsampleShader = AssetManager::createShader(gpu::ShaderCreateInfo{
+        .name           = "ssao_upsample",
+        .vertexShader   = "screenquad.vert",
+        .fragmentShader = "ssao_upsample.frag",
+    });
+
     createNoiseTexture();
     createTargets();
 }
@@ -48,12 +54,16 @@ void Ssao::createNoiseTexture() {
 }
 
 void Ssao::createTargets() {
-    const gpu::RenderTargetInfo info{ .name   = "SSAO",
-                                      .width  = width,
-                                      .height = height,
-                                      .format = gpu::ColorFormat::R16F };
+    gpu::RenderTargetInfo info{ .name   = "SSAO",
+                                .width  = halfWidth(),
+                                .height = halfHeight(),
+                                .format = gpu::ColorFormat::R16F };
     rawTarget  = gpu::RenderTarget(info);
     blurTarget = gpu::RenderTarget(info);
+
+    info.width   = width;
+    info.height  = height;
+    outputTarget = gpu::RenderTarget(info);
 }
 
 void Ssao::process(const gpu::TextureHandle depthTexId,
@@ -67,18 +77,22 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
     const gpu::StateScope scope(
         gpu::PipelineState{ .depthTest = false, .blend = false });
 
+    const auto rcpFull =
+        1.F / glm::vec2(static_cast<float>(width), static_cast<float>(height));
+    const auto halfSize = glm::vec2(static_cast<float>(halfWidth()),
+                                    static_cast<float>(halfHeight()));
+
     const std::array ssaoReads{ depthTexId, normalTexId,
                                 noiseTexture->handle() };
     gpu::beginPass({ .target = rawTarget.framebuffer(),
-                     .width  = width,
-                     .height = height,
+                     .width  = halfWidth(),
+                     .height = halfHeight(),
                      .reads  = ssaoReads });
     ssaoShader->bind();
     ssaoShader->setMat4("projection", projection);
     ssaoShader->setMat4("invProjection", invProjection);
-    ssaoShader->setFloat2(
-        "noiseScale",
-        glm::vec2(static_cast<float>(width), static_cast<float>(height)) / 4.F);
+    ssaoShader->setFloat2("noiseScale", halfSize / 4.F);
+    ssaoShader->setFloat2("rcpFull", rcpFull);
     ssaoShader->setFloat("radius", radius);
     gpu::bindTexture(0, depthTexId);
     gpu::bindTexture(1, normalTexId);
@@ -89,17 +103,30 @@ void Ssao::process(const gpu::TextureHandle depthTexId,
 
     const std::array blurReads{ rawTarget.texture(), depthTexId };
     gpu::beginPass({ .target = blurTarget.framebuffer(),
-                     .width  = width,
-                     .height = height,
+                     .width  = halfWidth(),
+                     .height = halfHeight(),
                      .reads  = blurReads });
     blurShader->bind();
-    blurShader->setFloat2(
-        "texelSize",
-        1.F / glm::vec2(static_cast<float>(width), static_cast<float>(height)));
+    blurShader->setFloat2("texelSize", 1.F / halfSize);
+    blurShader->setFloat2("rcpFull", rcpFull);
     gpu::bindTexture(0, rawTarget.texture());
     gpu::bindTexture(1, depthTexId);
     quad.draw();
     blurShader->unbind();
+    gpu::endPass();
+
+    const std::array upsampleReads{ blurTarget.texture(), depthTexId };
+    gpu::beginPass({ .target = outputTarget.framebuffer(),
+                     .width  = width,
+                     .height = height,
+                     .reads  = upsampleReads });
+    upsampleShader->bind();
+    upsampleShader->setFloat2("halfTexelSize", 1.F / halfSize);
+    upsampleShader->setFloat2("rcpFull", rcpFull);
+    gpu::bindTexture(0, blurTarget.texture());
+    gpu::bindTexture(1, depthTexId);
+    quad.draw();
+    upsampleShader->unbind();
     gpu::endPass();
 }
 
