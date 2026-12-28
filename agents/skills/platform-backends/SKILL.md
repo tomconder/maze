@@ -65,7 +65,8 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   * `render/mesh/` - `Mesh`, `Model`.
   * `render/light/` - `ClusteredLights`, `ShadowMap`, `PointShadowMap`,
     `ReflectionProbe`, `PlanarReflection`.
-  * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`.
+  * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`,
+    `Upscale`.
   * `render/visibility/` - `DepthPrepass`, `OcclusionCuller`.
 * `gpu/debug/` - GPU diagnostics/profiler, debug-build only.
 * `platform/{windows,linux}/core/*file.*` - the only OS-specific file I/O

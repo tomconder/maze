@@ -4,7 +4,6 @@
 // bloom chain both run on unbounded radiance, so the bloom threshold is a real
 // radiance value rather than a point on an already-compressed curve.
 #include "include/dither.slang"
-#include "include/sharpen.slang"
 
 struct FSInput {
     float2 texCoords : TEXCOORD0;
@@ -95,14 +94,6 @@ float4 fragMain(FSInput input, float4 fragCoord : SV_Position) : SV_Target {
     float3 color = displayColor(input.texCoords);
 
     if (ditherOutput) {
-        if (sharpness > 0.0) {
-            float2 uv = input.texCoords;
-            color     = casSharpen(color,
-                                   displayColor(uv + float2(0.0, -rcpOutput.y)),
-                                   displayColor(uv + float2(-rcpOutput.x, 0.0)),
-                                   displayColor(uv + float2(rcpOutput.x, 0.0)),
-                                   displayColor(uv + float2(0.0, rcpOutput.y)));
-        }
         color = dither8(color, fragCoord.xy);
     }
     return float4(color, 1.0);

@@ -2,7 +2,6 @@
 
 #include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
-#include "gpu/sharpen.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
@@ -53,11 +52,10 @@ public:
     // Composites bloom in linear light, then tone maps and gamma encodes into
     // whichever framebuffer is currently bound. `bloomTexId` may be 0 when
     // `bloomIntensity` is 0. Set `ditherOutput` only when this pass writes the
-    // final 8-bit target — anti-aliasing, when enabled, runs afterwards and
-    // dithers on its own write.
+    // final 8-bit target — anti-aliasing or the upscale, when enabled, runs
+    // afterwards and dithers on its own write.
     void resolve(gpu::TextureHandle bloomTexId, float bloomIntensity,
-                 bool ditherOutput, ToneMapper toneMapper,
-                 const Sharpen& sharpen) const;
+                 bool ditherOutput, ToneMapper toneMapper) const;
 
     void resize(uint32_t newWidth, uint32_t newHeight);
 

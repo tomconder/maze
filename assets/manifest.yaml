@@ -135,4 +135,5 @@ shaders:
     taa_present.frag: shaders/slang/taa.slang:presentFragMain
     taa_resolve.frag: shaders/slang/taa.slang:resolveFragMain
     text.frag: shaders/slang/sprite.slang:textFragMain
+    upscale.frag: shaders/slang/upscale.slang:fragMain
     tonemap.frag: shaders/slang/tonemap.slang:fragMain
