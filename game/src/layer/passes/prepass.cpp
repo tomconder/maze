@@ -15,7 +15,12 @@ using sponge::render::AlphaPass;
 using sponge::render::Cube;
 using sponge::render::DepthPrepass;
 using sponge::render::OcclusionCuller;
+using sponge::render::VelocityWrite;
 using thread::AntiAliasing;
+
+namespace {
+enum class ObjectMotion : uint8_t { Static, Moving };
+}  // namespace
 
 Prepass::Prepass(const uint32_t width, const uint32_t height,
                  const size_t objectCount) :
@@ -60,17 +65,26 @@ bool Prepass::visible(const size_t object) const {
 size_t Prepass::draw(const thread::MazeRenderFrame& frame,
                      const float                    cubeScale) const {
     SPONGE_PROFILE_SECTION("renderDepthPrepass");
-    // Only TAA reads the velocity target, so the other modes mask the writes
-    // off. They still carry the plumbing: the RG16F attachment stays
-    // allocated and the prepass shader still computes both clip-space
-    // varyings. Cheap, but not free — measure before assuming parity with the
-    // old depth-only pass.
-    const bool writeVelocity = frame.settings.antiAliasing == AntiAliasing::Taa;
+    // Only TAA reads the velocity target, so the other modes never write it.
+    // They still carry the plumbing: the RG16F attachment stays allocated and
+    // the prepass shader still computes both clip-space varyings.
+    //
+    // TAA writes velocity only for objects that moved, drawn after the rest;
+    // everything else reads as camera motion, which the resolve rebuilds from
+    // depth. Writing it for every object cost about 0.5 ms at 4K.
+    const auto writeVelocity =
+        frame.settings.antiAliasing == AntiAliasing::Taa ? VelocityWrite::On :
+                                                           VelocityWrite::Off;
 
     depth->begin(writeVelocity);
 
+    const auto moved = [&frame](const size_t i) {
+        return frame.objectModelMatrices[i] != frame.prevObjectModelMatrices[i];
+    };
+
     size_t     drawn       = 0;
-    const auto drawObjects = [&](const auto& shader, const AlphaPass pass) {
+    const auto drawObjects = [&](const auto& shader, const AlphaPass pass,
+                                 const ObjectMotion motion) {
         shader->bind();
         for (size_t i = 0; i < frame.objectModels.size(); ++i) {
             if (pass == AlphaPass::Masked &&
@@ -78,6 +92,9 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
                 continue;
             }
             if (!visible(i)) {
+                continue;
+            }
+            if (moved(i) != (motion == ObjectMotion::Moving)) {
                 continue;
             }
 
@@ -103,8 +120,14 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
         }
         shader->unbind();
     };
-    drawObjects(depthPrepassShader, AlphaPass::Opaque);
-    drawObjects(depthPrepassMaskedShader, AlphaPass::Masked);
+    drawObjects(depthPrepassShader, AlphaPass::Opaque, ObjectMotion::Static);
+    drawObjects(depthPrepassMaskedShader, AlphaPass::Masked,
+                ObjectMotion::Static);
+
+    depth->setVelocityWrite(writeVelocity);
+    drawObjects(depthPrepassShader, AlphaPass::Opaque, ObjectMotion::Moving);
+    drawObjects(depthPrepassMaskedShader, AlphaPass::Masked,
+                ObjectMotion::Moving);
 
     // Light cubes: one instanced draw. Including them here is what gives them
     // depth coverage and motion vectors. The instance buffer filled here is

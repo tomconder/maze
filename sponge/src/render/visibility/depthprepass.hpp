@@ -8,6 +8,9 @@
 
 namespace sponge::render {
 
+// Whether the prepass writes screen-space motion for the draws that follow.
+enum class VelocityWrite : uint8_t { Off, On };
+
 // The depth prepass target: depth, screen-space motion and view-space normal
 // in one FBO. The prepass writes all three; SSAO, SSR and TAA read them.
 class DepthPrepass {
@@ -19,11 +22,21 @@ public:
     DepthPrepass& operator=(const DepthPrepass&) = delete;
 
     // Binds the FBO and clears it for the prepass draw: depth writes on
-    // (Less), blending off, velocity masked to writeVelocity, velocity and
-    // normal cleared to zero. end() restores blending and the colour mask and
-    // binds the default framebuffer.
-    void begin(bool writeVelocity) const;
+    // (Less), blending off, velocity writes off, normal cleared to zero. With
+    // `clearVelocity` On the velocity is cleared to noObjectMotion, so a pixel
+    // no moving object drew reads as camera motion only. end() restores
+    // blending and the colour mask and binds the default framebuffer.
+    void begin(VelocityWrite clearVelocity) const;
     void end() const;
+
+    // Turns the velocity writes on or off for the draws that follow. A later
+    // draw that is not writing velocity leaves the velocity of the draw it
+    // covers behind, so draw the moving objects last.
+    void setVelocityWrite(VelocityWrite write) const;
+
+    // The velocity of a pixel no moving object drew. Matches taa.slang. Real
+    // velocities are UV deltas, well under 1.
+    static constexpr float noObjectMotion = 1000.F;
 
     // Binds the FBO without touching any other state, for depth-test-only
     // passes (occlusion queries) against the depth just rasterized.

@@ -24,6 +24,12 @@ uniform float2 rcpHistory;
 uniform float    historyBlend;
 uniform float4x4 invViewProj;   // inverse of this frame's jittered view-proj
 uniform float4x4 prevViewProj;  // last frame's unjittered view-proj
+// The prepass clears the velocity to this where no moving object drew. Must
+// match DepthPrepass::noObjectMotion. Real velocities are UV deltas, well under
+// 1, so anything past the limit includes some of the cleared value, even
+// where a linear read blends it with a real velocity.
+static const float noObjectMotion    = 1000.0;
+static const float objectMotionLimit = 8.0;
 // The input is smaller than the history: rebuild it from the jittered samples.
 uniform bool   upscaling;
 uniform float2 jitterUV;  // this frame's camera offset, in texture coordinates
@@ -123,19 +129,29 @@ float4 resolveFragMain(FSInput input) : SV_Target {
 
     // Depth is 1.0 exactly where the prepass drew nothing, so it doubles as
     // the velocity buffer's coverage mask — no sentinel value needed.
-    float  depth = depthTex.Sample(uv).r;
+    float  depth    = depthTex.Sample(uv).r;
+    float2 velocity = velocityTex.Sample(uv).rg;
     float2 prevUV;
     bool   valid;
-    if (depth < 1.0) {
-        prevUV = uv - velocityTex.Sample(uv).rg;
+    if (depth < 1.0 && all(abs(velocity) < objectMotionLimit)) {
+        // A moving object drew this pixel.
+        prevUV = uv - velocity;
         valid  = true;
     } else {
-        // Reconstruct at the far plane and reproject with the camera alone.
-        float4 clipPos  = float4(uv * 2.0 - 1.0, depth, 1.0);
-        float4 worldPos = mul(invViewProj, clipPos);
+        // Reconstruct the world position from depth and reproject it with the
+        // camera alone: the background, and every object that stood still.
+        // The depth belongs to the input texel under uv, which is not at uv
+        // when the input is smaller than the output. Reproject that texel's
+        // centre and carry its motion over to uv. The camera was offset by
+        // jitterUV, so the texel shows the scene at texelUV - jitterUV, and
+        // that is where the motion starts: the history is unjittered.
+        float2 texelUV    = (floor(uv / rcpFrame) + 0.5) * rcpFrame;
+        float  texelDepth = depthTex.Sample(texelUV).r;
+        float4 clipPos    = float4(texelUV * 2.0 - 1.0, texelDepth, 1.0);
+        float4 worldPos   = mul(invViewProj, clipPos);
         worldPos /= worldPos.w;
         float4 prevClip = mul(prevViewProj, worldPos);
-        prevUV          = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
+        prevUV          = uv + ((prevClip.xy / prevClip.w) * 0.5 + 0.5 - (texelUV - jitterUV));
         valid           = prevClip.w > 0.0;
     }
 
