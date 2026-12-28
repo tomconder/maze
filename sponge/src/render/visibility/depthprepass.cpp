@@ -28,7 +28,7 @@ void DepthPrepass::createFramebuffer() {
         .colors = { gpu::ColorFormat::Rg16F, gpu::ColorFormat::Rgba16F } });
 }
 
-void DepthPrepass::begin(const bool writeVelocity) const {
+void DepthPrepass::begin(const VelocityWrite clearVelocity) const {
     // Blending is on by default. Without turning it off, the shader's writes
     // blend against the clear colour instead of landing untouched — wrong for
     // motion vectors and for normals alike.
@@ -36,22 +36,27 @@ void DepthPrepass::begin(const bool writeVelocity) const {
                      .clearDepth = 1.F,
                      .state      = gpu::PipelineState{
                          .depthFunc = gpu::DepthFunc::Less, .blend = false } });
-    // Indexed mask: attachment 0 (velocity) follows writeVelocity, attachment
-    // 1 (normal) is always live — SSAO and SSR both read it every frame
-    // regardless of AA mode. endPass() applies the state again, which opens
-    // every mask.
-    gpu::setAttachmentColorMask(0, writeVelocity, writeVelocity, false, false);
+    // Indexed mask: attachment 0 (velocity) starts off, attachment 1 (normal)
+    // is always live — SSAO and SSR both read it every frame regardless of AA
+    // mode. endPass() applies the state again, which opens every mask.
+    setVelocityWrite(VelocityWrite::Off);
     gpu::setAttachmentColorMask(1, true, true, true, true);
-    if (writeVelocity) {
-        // Explicit zero rather than a clear call, which would use the global
+    if (clearVelocity == VelocityWrite::On) {
+        // Explicit value rather than a clear call, which would use the global
         // grey clear colour and read back as ~22 pixels of bogus motion.
-        constexpr std::array noMotion = { 0.F, 0.F, 0.F, 0.F };
+        constexpr std::array noMotion = { noObjectMotion, noObjectMotion, 0.F,
+                                          0.F };
         target->clearColor(velocityAttachment, noMotion);
     }
     // Zero normal reads as "no surface here" (see ssao.slang), which is
     // exactly right for pixels the prepass never draws to.
     constexpr std::array noNormal = { 0.F, 0.F, 0.F, 0.F };
     target->clearColor(normalAttachment, noNormal);
+}
+
+void DepthPrepass::setVelocityWrite(const VelocityWrite write) const {
+    const auto on = write == VelocityWrite::On;
+    gpu::setAttachmentColorMask(velocityAttachment, on, on, false, false);
 }
 
 void DepthPrepass::end() const {

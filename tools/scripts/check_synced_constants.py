@@ -54,6 +54,11 @@ PAIRS = [
         number(SLANG + "shadows.slang", r"maxPointShadows\s*=\s*(\d+)"),
         number(LIGHT + "pointshadowmap.hpp", r"maxLights\s*=\s*(\d+)"),
     ),
+    (
+        "noObjectMotion",
+        number("assets/shaders/slang/taa.slang", r"noObjectMotion\s*=\s*([\d.]+)"),
+        number("sponge/src/render/visibility/depthprepass.hpp", r"noObjectMotion\s*=\s*([\d.]+)"),
+    ),
 ]
 
 PAIRS_LISTS = [
