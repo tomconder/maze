@@ -143,6 +143,11 @@ public:
         // Render thread: the whole render task, and the buffer swap in it.
         std::atomic<uint32_t> renderTaskUs{ 0 };
         std::atomic<uint32_t> flipUs{ 0 };
+        // Render thread: the update calls (onUserUpdate and each layer's
+        // onUpdate), and the rest of the task without the swap. A layer that
+        // draws in onUpdate has that GPU recording counted as update.
+        std::atomic<uint32_t> updateUs{ 0 };
+        std::atomic<uint32_t> recordUs{ 0 };
         // Main thread: time blocked waiting for the render task.
         std::atomic<uint32_t> waitRenderUs{ 0 };
     };
@@ -151,7 +156,8 @@ public:
 private:
     // Render thread.
     bool renderFrame();
-    void drawLayers(double elapsed);
+    void drawLayers(double                               elapsed,
+                    std::chrono::steady_clock::duration& update);
 
     // Main thread, in run().
     void primeFrame();

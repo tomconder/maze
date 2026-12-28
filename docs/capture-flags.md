@@ -69,8 +69,11 @@ maze.exe --capture-frames=600 --dump-nan-stats
   start to the next. Period minus span is the time the GPU spends idle, in
   the swap, or in work outside `onRender()`. The `cpu` line gives the median
   wall time of each part of the frame loop (`Application::loopTimes`): the
-  render task (game logic and GPU work), the buffer swap inside it, and the
-  time the main thread waits for the render task.
+  render task (game logic and GPU work), the buffer swap inside it, the
+  update calls (`onUserUpdate` and each layer's `onUpdate`), the record time
+  (the rest of the task without the swap), and the time the main thread waits
+  for the render task. A layer that draws in `onUpdate()` has that work counted
+  as update.
 * Stages: `scene` and `bloom` (RGB16F, linear radiance), `tonemap` and `taa`
   or `fxaa` input (0 to 1), `backbuffer` (8-bit). Files go to the working
   directory, so run from the build directory as above.
