@@ -1,6 +1,7 @@
 #include "layer/passes/postpass.hpp"
 
 #include "debug/profiler.hpp"
+#include "gpu/commands.hpp"
 #include "layer/passes/gpupass.hpp"
 
 #include <glm/glm.hpp>
@@ -18,7 +19,13 @@ using sponge::render::Ssao;
 using sponge::render::Ssr;
 using sponge::render::TAA;
 
+namespace {
+// CAS strength, 0 to 1, when the resolve scales the scene up.
+constexpr float upscaleSharpness = 0.5F;
+}  // namespace
+
 Postpass::Postpass(const uint32_t width, const uint32_t height) :
+    renderWidth(width),
     fxaa(std::make_unique<FXAA>(width, height)),
     taa(std::make_unique<TAA>(width, height)),
     bloom(std::make_unique<Bloom>(width, height)),
@@ -26,10 +33,16 @@ Postpass::Postpass(const uint32_t width, const uint32_t height) :
     ssr(std::make_unique<Ssr>()) {}
 
 void Postpass::resize(const uint32_t width, const uint32_t height) {
+    renderWidth = width;
     fxaa->resize(width, height);
     taa->resize(width, height);
     bloom->resize(width, height);
     ssao->resize(width, height);
+}
+
+void Postpass::setOutputSize(const uint32_t width, const uint32_t height) {
+    outputWidth  = width;
+    outputHeight = height;
 }
 
 void Postpass::invalidateTaaHistory() {
@@ -104,11 +117,24 @@ Postpass::BloomResult
              .weight  = frame.settings.bloomIntensity };
 }
 
+void Postpass::setOutputViewport() const {
+    sponge::gpu::setViewport(0, 0, static_cast<int32_t>(outputWidth),
+                             static_cast<int32_t>(outputHeight));
+}
+
 void Postpass::resolve(const thread::MazeRenderFrame& frame,
                        SceneTarget& target, const DepthPrepass& prepass,
                        const BloomResult bloomResult, const bool fxaaActive,
                        const bool               taaActive,
                        std::optional<GpuTimer>& timer) const {
+    // Sharpen only what the resolve scales up.
+    const auto                 upscaled = renderWidth < outputWidth;
+    const sponge::gpu::Sharpen sharpen{
+        .strength  = upscaled ? upscaleSharpness : 0.F,
+        .rcpOutput = { 1.F / static_cast<float>(outputWidth),
+                       1.F / static_cast<float>(outputHeight) },
+    };
+
     // Resolve to display. Anti-aliasing, when on, consumes the
     // resolved image and does its own dithered write to the back buffer.
     {
@@ -120,8 +146,12 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
             taa->begin();
         }
 
+        if (!fxaaActive && !taaActive) {
+            setOutputViewport();
+        }
         target.resolve(bloomResult.texture, bloomResult.weight,
-                       !fxaaActive && !taaActive, frame.settings.toneMapper);
+                       !fxaaActive && !taaActive, frame.settings.toneMapper,
+                       sharpen);
         gpuEnd(timer);
     }
 
@@ -129,7 +159,8 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         SPONGE_PROFILE_SECTION("aa");
         gpuBegin(timer, "aa");
         fxaa->end();
-        fxaa->apply();
+        setOutputViewport();
+        fxaa->apply(sharpen);
         gpuEnd(timer);
     } else if (taaActive) {
         // Simplification: TAA accumulates the tone-mapped image, which is where
@@ -140,7 +171,8 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         gpuBegin(timer, "aa");
         taa->end();
         taa->apply(prepass.getDepthTexture(), prepass.getVelocityTexture(),
-                   frame.invCameraMVP, frame.prevCameraViewProj);
+                   frame.invCameraMVP, frame.prevCameraViewProj, outputWidth,
+                   outputHeight, sharpen);
         gpuEnd(timer);
     }
 }

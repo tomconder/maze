@@ -100,7 +100,9 @@ void TAA::end() const {
 
 void TAA::apply(const gpu::TextureHandle depthTexId,
                 const gpu::TextureHandle velocityTexId,
-                const glm::mat4& invViewProj, const glm::mat4& prevViewProj) {
+                const glm::mat4& invViewProj, const glm::mat4& prevViewProj,
+                const uint32_t outputWidth, const uint32_t outputHeight,
+                const gpu::Sharpen& sharpen) {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
     const gpu::StateScope scope(gpu::PipelineState{ .depthTest = false });
@@ -113,6 +115,8 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
                                    historyTargets[readIndex].texture(),
                                    depthTexId, velocityTexId };
     gpu::beginPass({ .target = historyTargets[historyIndex].framebuffer(),
+                     .width  = width,
+                     .height = height,
                      .reads  = resolveReads });
 
     resolveShader->bind();
@@ -134,8 +138,11 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
     // Pass 2: present the resolved history. A blit would skip the dither the
     // rest of the pipeline applies when writing an 8-bit target.
     gpu::endPass();
+    gpu::setViewport(0, 0, static_cast<int32_t>(outputWidth),
+                     static_cast<int32_t>(outputHeight));
 
     presentShader->bind();
+    sharpen.bind(*presentShader);
     // Unit 1: the present pass shares historyTex with the resolve pass.
     gpu::bindTexture(1, historyTargets[historyIndex].texture());
     quad.draw();

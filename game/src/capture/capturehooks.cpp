@@ -65,6 +65,8 @@ CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
                 parseNumber(value.substr(0, x), hooks.windowWidth);
                 parseNumber(value.substr(x + 1), hooks.windowHeight);
             }
+        } else if (args[i].starts_with("--capture-scale=")) {
+            parseNumber(args[i].substr(16), hooks.scalePercent);
         } else if (args[i].starts_with("--capture-cascades=")) {
             parseNumber(args[i].substr(19), hooks.cascades);
         } else if (args[i].starts_with("--capture-lights=")) {

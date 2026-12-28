@@ -223,6 +223,10 @@ void ImGuiLayer::showGraphicsSection() {
             showShadowControls();
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Scale##Tab")) {
+            showRenderScaleControls();
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Bloom##Tab")) {
             showBloomControls();
             ImGui::EndTabItem();
@@ -462,6 +466,47 @@ void ImGuiLayer::showShadowControls() {
                       "%.2f")) {
             mazeLayer->setShadowSplitLambda(lambda);
         }
+
+        ImGui::EndTable();
+    }
+}
+
+void ImGuiLayer::showRenderScaleControls() {
+    // The slider runs over step counts, so the handle can only rest on a step.
+    constexpr int renderScaleStep = 25;
+    static_assert(MazeLayer::minRenderScalePercent % renderScaleStep == 0 &&
+                  MazeLayer::maxRenderScalePercent % renderScaleStep == 0);
+
+    if (ImGui::BeginTable("RenderScale##Table", 2, tableFlags)) {
+        const auto mazeLayer = Maze::get().getMazeLayer();
+
+        showTableRow([&] {
+            ImGui::Text("Render Scale");
+            ImGui::TableNextColumn();
+
+            const auto percent =
+                static_cast<int>(mazeLayer->getRenderScalePercent());
+            auto steps = percent / renderScaleStep;
+            // "%%" keeps the percent sign through the slider's own format.
+            const auto text = std::to_string(percent) + "%%";
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+            if (ImGui::SliderInt(
+                    "##renderscale", &steps,
+                    static_cast<int>(MazeLayer::minRenderScalePercent) /
+                        renderScaleStep,
+                    static_cast<int>(MazeLayer::maxRenderScalePercent) /
+                        renderScaleStep,
+                    text.c_str())) {
+                mazeLayer->setRenderScalePercent(
+                    static_cast<uint32_t>(steps * renderScaleStep));
+            }
+            // Saved once the drag ends, not on every frame of it.
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                sponge::core::Settings::set("video.renderScalePercent",
+                                            mazeLayer->getRenderScalePercent());
+                sponge::core::Settings::save();
+            }
+        });
 
         ImGui::EndTable();
     }

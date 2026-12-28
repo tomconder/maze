@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -302,17 +303,30 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     shadows = std::make_unique<passes::Shadowpass>(directional.shadowMapRes);
 
-    post = std::make_unique<passes::Postpass>(width, height);
+    auto scale = sponge::core::Settings::getUInt32("video.renderScalePercent",
+                                                   maxRenderScalePercent);
+    if (const auto forced =
+            Maze::get().getCaptureHooks().scalePercentOverride();
+        forced != 0) {
+        scale = forced;
+    }
+    renderScalePercent =
+        std::clamp(scale, minRenderScalePercent, maxRenderScalePercent);
+    const auto renderWidth  = scaledSize(width);
+    const auto renderHeight = scaledSize(height);
+
+    post = std::make_unique<passes::Postpass>(renderWidth, renderHeight);
+    post->setOutputSize(width, height);
 
     reflections = std::make_unique<passes::Reflectionpass>(
-        planarObject.has_value(), width, height, sceneDesc.probe);
+        planarObject.has_value(), renderWidth, renderHeight, sceneDesc.probe);
 
-    sceneTarget = std::make_unique<SceneTarget>(width, height);
+    sceneTarget = std::make_unique<SceneTarget>(renderWidth, renderHeight);
 
     queueResize(width, height);
 
-    const auto w = static_cast<int>(width);
-    const auto h = static_cast<int>(height);
+    const auto w = static_cast<int>(renderWidth);
+    const auto h = static_cast<int>(renderHeight);
     screenWidth  = w;
     screenHeight = h;
     clusteredLights =
@@ -326,6 +340,10 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     shader->setFloat("farPlane", camera->getFar());
     shader->setFloat2("screenSize",
                       glm::vec2(static_cast<float>(w), static_cast<float>(h)));
+    // A smaller render target samples coarser mips; bias them back so the
+    // textures keep the detail the window size would give.
+    shader->setFloat("mipBias", std::log2(static_cast<float>(w) /
+                                          static_cast<float>(width)));
 
     setNumLights(live.numLights);
 
@@ -655,10 +673,13 @@ void MazeLayer::applyPendingChanges() {
     if (pendingResize.load(std::memory_order_acquire)) {
         const auto dims =
             pendingResizeDimensions.load(std::memory_order_relaxed);
-        const auto w = static_cast<uint32_t>(dims >> 32U);
-        const auto h = static_cast<uint32_t>(dims & 0xFFFFFFFFU);
-        sponge::gpu::setViewport(0, 0, static_cast<int32_t>(w),
-                                 static_cast<int32_t>(h));
+        const auto windowWidth  = static_cast<uint32_t>(dims >> 32U);
+        const auto windowHeight = static_cast<uint32_t>(dims & 0xFFFFFFFFU);
+        const auto w            = scaledSize(windowWidth);
+        const auto h            = scaledSize(windowHeight);
+        sponge::gpu::setViewport(0, 0, static_cast<int32_t>(windowWidth),
+                                 static_cast<int32_t>(windowHeight));
+        post->setOutputSize(windowWidth, windowHeight);
         post->resize(w, h);
         reflections->resize(w, h);
         sceneTarget->resize(w, h);
@@ -669,6 +690,8 @@ void MazeLayer::applyPendingChanges() {
         const auto shader = Mesh::getShader();
         shader->setFloat2("screenSize", glm::vec2(static_cast<float>(w),
                                                   static_cast<float>(h)));
+        shader->setFloat("mipBias", std::log2(static_cast<float>(w) /
+                                              static_cast<float>(windowWidth)));
         pendingResize.store(false, std::memory_order_relaxed);
     }
 }
@@ -689,6 +712,10 @@ void MazeLayer::onRender() {
     if (Maze::get().isOptionsOpen() || !frame.populated) {
         return;
     }
+
+    // The passes below draw at the render size. The resolve switches to the
+    // window size, where the menus and the UI draw after it.
+    sponge::gpu::setViewport(0, 0, screenWidth.load(), screenHeight.load());
 
     if (Maze::get().getCaptureHooks().wantsGpuTimer()) {
         if (!gpuTimer) {
@@ -947,6 +974,19 @@ bool MazeLayer::onWindowResize(const WindowResizeEvent& event) const {
     camera->setViewportSize(event.getWidth(), event.getHeight());
     queueResize(event.getWidth(), event.getHeight());
     return false;
+}
+
+uint32_t MazeLayer::scaledSize(const uint32_t windowSize) const {
+    constexpr uint32_t percentBase = 100;
+    return std::max(1U,
+                    (windowSize * renderScalePercent.load() + percentBase / 2) /
+                        percentBase);
+}
+
+void MazeLayer::setRenderScalePercent(const uint32_t percent) {
+    renderScalePercent =
+        std::clamp(percent, minRenderScalePercent, maxRenderScalePercent);
+    pendingResize.store(true, std::memory_order_release);
 }
 
 void MazeLayer::queueResize(const uint32_t w, const uint32_t h) const {

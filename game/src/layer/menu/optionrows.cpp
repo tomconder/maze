@@ -19,6 +19,9 @@ float maxCycleValueWidth(const ui::RowText& text, const OptionRowData& data) {
     for (const auto label : displayModeLabels) {
         width = std::max(width, text.measure(label, text.fontSize).width);
     }
+    for (const auto label : renderScaleLabels) {
+        width = std::max(width, text.measure(label, text.fontSize).width);
+    }
     for (const auto& label : data.resolutionLabels) {
         width = std::max(width, text.measure(label, text.fontSize, true).width);
     }
@@ -37,6 +40,8 @@ size_t dotCount(const OptionMenuItem item, const OptionRowData& data) {
             return aaModeCount;
         case OptionMenuItem::ShadowQuality:
             return shadowQualityCount;
+        case OptionMenuItem::RenderScale:
+            return renderScaleSteps.size();
         default:
             return 0;
     }

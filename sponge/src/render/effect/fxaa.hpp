@@ -2,6 +2,7 @@
 
 #include "gpu/rendertarget.hpp"
 #include "gpu/shader.hpp"
+#include "gpu/sharpen.hpp"
 #include "gpu/texturehandle.hpp"
 #include "render/draw/screenquad.hpp"
 
@@ -21,7 +22,7 @@ public:
 
     void begin() const;
     void end() const;
-    void apply() const;
+    void apply(const gpu::Sharpen& sharpen) const;
 
     // The tone-mapped image FXAA reads. For debug readback only.
     gpu::TextureHandle getInputTexture() const {

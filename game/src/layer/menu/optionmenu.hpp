@@ -43,6 +43,7 @@ private:
     std::unique_ptr<ui::SelectList> resolutionList;
     std::unique_ptr<ui::SelectList> displayModeList;
     std::unique_ptr<ui::SelectList> shadowQualityList;
+    std::unique_ptr<ui::SelectList> renderScaleList;
     std::unique_ptr<ui::SelectList> antiAliasingList;
     std::unique_ptr<ui::Slider>     frameRateSlider;
     // By row; null for the rows that are not checkboxes.

@@ -5,6 +5,7 @@
 // touched (background, light cubes) fall back to reconstructing the world
 // position from depth and reprojecting it with the camera alone.
 #include "include/dither.slang"
+#include "include/sharpen.slang"
 
 struct FSInput {
     float2 texCoords : TEXCOORD0;
@@ -125,5 +126,13 @@ float4 presentFragMain(FSInput input, float4 fragCoord : SV_Position) : SV_Targe
     // clang-format on
     // The slot just written by resolveFragMain, still on binding 1.
     float3 color = historyTex.Sample(input.texCoords).rgb;
+    if (sharpness > 0.0) {
+        float2 uv = input.texCoords;
+        color     = casSharpen(color,
+                               historyTex.Sample(uv + float2(0.0, -rcpOutput.y)).rgb,
+                               historyTex.Sample(uv + float2(-rcpOutput.x, 0.0)).rgb,
+                               historyTex.Sample(uv + float2(rcpOutput.x, 0.0)).rgb,
+                               historyTex.Sample(uv + float2(0.0, rcpOutput.y)).rgb);
+    }
     return float4(dither8(color, fragCoord.xy), 1.0);
 };

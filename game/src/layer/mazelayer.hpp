@@ -108,6 +108,15 @@ public:
     }
     void setShadowQuality(ShadowQuality quality);
 
+    // The scene renders at this percent of the window size and the resolve
+    // scales it up to the back buffer. The change applies on the render thread.
+    static constexpr uint32_t minRenderScalePercent = 25;
+    static constexpr uint32_t maxRenderScalePercent = 100;
+    void                      setRenderScalePercent(uint32_t percent);
+    uint32_t                  getRenderScalePercent() const {
+        return renderScalePercent.load();
+    }
+
     void setShadowCascades(const uint32_t count) {
         edit([count](auto& s) {
             s.shadowCascades =
@@ -246,6 +255,11 @@ private:
     // width/height.
     mutable std::atomic<bool>     pendingResize{ false };
     mutable std::atomic<uint64_t> pendingResizeDimensions{ 0 };
+
+    std::atomic<uint32_t> renderScalePercent{ maxRenderScalePercent };
+
+    // The window size scaled by renderScalePercent, never below one pixel.
+    uint32_t scaledSize(uint32_t windowSize) const;
 
     // Deferred shadow map FBO rebuild: set from any thread, applied in
     // onRender() on the render thread.

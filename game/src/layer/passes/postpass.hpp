@@ -25,6 +25,10 @@ public:
 
     void resize(uint32_t width, uint32_t height);
 
+    // The back buffer size. The scene renders at the size given to the
+    // constructor and resize(); the resolve writes to this size.
+    void setOutputSize(uint32_t width, uint32_t height);
+
     // The accumulated TAA history belongs to whatever was on screen before.
     void invalidateTaaHistory();
 
@@ -68,6 +72,12 @@ public:
                  std::optional<sponge::gpu::debug::GpuTimer>& timer) const;
 
 private:
+    void setOutputViewport() const;
+
+    uint32_t renderWidth  = 0;
+    uint32_t outputWidth  = 0;
+    uint32_t outputHeight = 0;
+
     std::unique_ptr<sponge::render::FXAA>  fxaa;
     std::unique_ptr<sponge::render::TAA>   taa;
     std::unique_ptr<sponge::render::Bloom> bloom;
