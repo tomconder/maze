@@ -73,11 +73,14 @@ float widenRoughness(float roughness, float3 n) {
 float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing : SV_IsFrontFace) : SV_Target {
     // clang-format on
     float2 albedoUV  = applyUVTransform(input.texCoords, params.albedoUVTransform);
-    float4 texSample = texture_diffuse1.Sample(albedoUV);
+    float4 texSample = texture_diffuse1.SampleBias(albedoUV, params.mipBias);
     float3 texColor  = pow(texSample.rgb, float3(2.2));
     float3 albedo    = lerp(texColor, float3(1.0), float(params.hasNoTexture)) * params.baseColorFactor.rgb;
-    float  alpha     = (params.hasNoTexture ? 1.0 : texSample.a) * params.baseColorFactor.a;
-    // glTF MASK. The depth prepass and the shadow pass run the same test.
+    // glTF MASK. The depth prepass and the shadow pass run the same test, on an
+    // unbiased alpha, so the mask samples it unbiased here too: a sharper alpha
+    // would pass fragments the prepass depth rejected.
+    float texAlpha = params.alphaCutoff > 0.0 ? texture_diffuse1.Sample(albedoUV).a : texSample.a;
+    float alpha    = (params.hasNoTexture ? 1.0 : texAlpha) * params.baseColorFactor.a;
     if (params.alphaCutoff > 0.0 && alpha < params.alphaCutoff) {
         discard;
     }
@@ -104,7 +107,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
         // the surface, so the positive root is the right one. Three-channel
         // normal maps give the same result, since their stored Z agrees with
         // their XY.
-        float2 sampledXY = normalMap.Sample(normalUV).rg * 2.0 - 1.0;
+        float2 sampledXY = normalMap.SampleBias(normalUV, params.mipBias).rg * 2.0 - 1.0;
         float  sampledZ  = sqrt(saturate(1.0 - dot(sampledXY, sampledXY)));
         N                = normalize(T * sampledXY.x + B * sampledXY.y + N * sampledZ);
     }
@@ -115,7 +118,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float aoTex = 1.0;
     if (params.hasAOMap) {
         float2 occlusionUV = applyUVTransform(input.texCoords, params.occlusionUVTransform);
-        aoTex *= occlusionMap.Sample(occlusionUV).r;
+        aoTex *= occlusionMap.SampleBias(occlusionUV, params.mipBias).r;
     }
     if (params.ssaoEnabled) {
         aoTex *= ssaoTexture.Sample(fragCoord.xy / params.screenSize).r;
@@ -125,7 +128,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float3 emissiveTexColor = float3(0.0);
     if (params.hasEmissiveMap) {
         float2 emissiveUV = applyUVTransform(input.texCoords, params.emissiveUVTransform);
-        emissiveTexColor  = pow(emissiveMap.Sample(emissiveUV).rgb, float3(2.2));
+        emissiveTexColor  = pow(emissiveMap.SampleBias(emissiveUV, params.mipBias).rgb, float3(2.2));
     }
 
     // glTF convention: G = roughness, B = metallic
@@ -133,7 +136,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float roughness = params.roughnessFactor;
     if (params.hasMetallicRoughnessMap) {
         float2 metallicRoughnessUV = applyUVTransform(input.texCoords, params.metallicRoughnessUVTransform);
-        float3 mr                  = metallicRoughnessMap.Sample(metallicRoughnessUV).rgb;
+        float3 mr                  = metallicRoughnessMap.SampleBias(metallicRoughnessUV, params.mipBias).rgb;
         metallic *= mr.b;
         roughness *= mr.g;
     }
@@ -149,7 +152,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     if (params.hasDiffuseTransmissionMap) {
         // KHR_materials_diffuse_transmission: the strength is in alpha.
         float2 transmissionUV = applyUVTransform(input.texCoords, params.diffuseTransmissionUVTransform);
-        transmission *= diffuseTransmissionMap.Sample(transmissionUV).a;
+        transmission *= diffuseTransmissionMap.SampleBias(transmissionUV, params.mipBias).a;
     }
 
     float3 V  = normalize(params.viewPos - input.worldPosition);

@@ -60,6 +60,7 @@ struct PbrParams {
     float            clusterNear;       // near bound of the cluster grid
     float            farPlane;
     float2           screenSize;
+    float            mipBias;        // log2(render size / window size), 0 at full scale
     float3           viewForward;    // world-space camera forward, normalized
     bool             probeEnabled;   // sample probeMap for the ambient specular term
     float3           probePosition;  // world-space capture point

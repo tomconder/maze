@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -339,6 +340,10 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     shader->setFloat("farPlane", camera->getFar());
     shader->setFloat2("screenSize",
                       glm::vec2(static_cast<float>(w), static_cast<float>(h)));
+    // A smaller render target samples coarser mips; bias them back so the
+    // textures keep the detail the window size would give.
+    shader->setFloat("mipBias", std::log2(static_cast<float>(w) /
+                                          static_cast<float>(width)));
 
     setNumLights(live.numLights);
 
@@ -685,6 +690,8 @@ void MazeLayer::applyPendingChanges() {
         const auto shader = Mesh::getShader();
         shader->setFloat2("screenSize", glm::vec2(static_cast<float>(w),
                                                   static_cast<float>(h)));
+        shader->setFloat("mipBias", std::log2(static_cast<float>(w) /
+                                              static_cast<float>(windowWidth)));
         pendingResize.store(false, std::memory_order_relaxed);
     }
 }
