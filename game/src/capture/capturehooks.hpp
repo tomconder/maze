@@ -2,6 +2,7 @@
 
 #include "capture/framecapture.hpp"
 #include "gpu/texturehandle.hpp"
+#include "thread/livesettings.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -67,6 +68,10 @@ public:
     uint32_t scalePercentOverride() const {
         return scalePercent;
     }
+    // The anti-aliasing mode a capture run forces. Empty keeps the setting.
+    std::optional<thread::AntiAliasing> antiAliasingOverride() const {
+        return antiAliasing;
+    }
     // The opaque pass draws what the prepass laid depth for. A difference
     // means one of them did not use this frame's cut.
     void checkLod(size_t prepassIndices, size_t opaqueIndices) const;
@@ -93,12 +98,13 @@ private:
     std::string off;
     bool        offApplied = false;
     // World units per update along +X, with the yaw fixed, instead of turning.
-    float       walk         = 0.F;
-    uint32_t    cascades     = 0;
-    uint32_t    scalePercent = 0;
-    int32_t     lights       = -1;
-    std::string menu;
-    std::string scene;
+    float                               walk         = 0.F;
+    uint32_t                            cascades     = 0;
+    uint32_t                            scalePercent = 0;
+    std::optional<thread::AntiAliasing> antiAliasing;
+    int32_t                             lights = -1;
+    std::string                         menu;
+    std::string                         scene;
 
     std::optional<FrameCapture> frameCapture;
 };

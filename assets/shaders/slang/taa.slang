@@ -16,11 +16,17 @@ struct FSInput {
 [[vk::binding(2)]] Sampler2D<float4> depthTex;
 [[vk::binding(4)]] Sampler2D<float4> velocityTex;
 
+// One texel of the render-size input, depth and velocity.
 uniform float2 rcpFrame;
+// One texel of the output-size history.
+uniform float2 rcpHistory;
 // 1.0 discards history entirely (first frame after a resize or a mode change)
 uniform float    historyBlend;
 uniform float4x4 invViewProj;   // inverse of this frame's jittered view-proj
 uniform float4x4 prevViewProj;  // last frame's unjittered view-proj
+// The input is smaller than the history: rebuild it from the jittered samples.
+uniform bool   upscaling;
+uniform float2 jitterUV;  // this frame's camera offset, in texture coordinates
 
 // The input is already the resolved display image (bloom composited, tone
 // mapped), so the clamp box and the history are in the same space.
@@ -35,7 +41,7 @@ float3 sceneColor(float2 uv) {
 // the high frequencies. Its overshoot is bounded by the neighbourhood clamp
 // applied to the result.
 float3 sampleHistory(float2 uv) {
-    float2 texSize   = 1.0 / rcpFrame;
+    float2 texSize   = 1.0 / rcpHistory;
     float2 samplePos = uv * texSize;
     float2 texPos1   = floor(samplePos - 0.5) + 0.5;
     float2 f         = samplePos - texPos1;
@@ -49,9 +55,9 @@ float3 sampleHistory(float2 uv) {
     float2 w12      = w1 + w2;
     float2 offset12 = w2 / w12;
 
-    float2 texPos0  = (texPos1 - 1.0) * rcpFrame;
-    float2 texPos3  = (texPos1 + 2.0) * rcpFrame;
-    float2 texPos12 = (texPos1 + offset12) * rcpFrame;
+    float2 texPos0  = (texPos1 - 1.0) * rcpHistory;
+    float2 texPos3  = (texPos1 + 2.0) * rcpHistory;
+    float2 texPos12 = (texPos1 + offset12) * rcpHistory;
 
     float3 result = float3(0.0);
     result += historyTex.Sample(float2(texPos12.x, texPos0.y)).rgb * w12.x * w0.y;
@@ -67,12 +73,53 @@ float3 sampleHistory(float2 uv) {
     return result / weight;
 }
 
+// The input pixels around an output pixel, weighted by how far each sample
+// sits from it. The camera was offset by jitterUV, so the texel at coordinate
+// t shows the scene at t - jitterUV. Gaussian weights, sigma about 0.41 input pixel.
+// confidence is the weight of the nearest sample: a sample that lands on the
+// output pixel is trusted more than one a pixel away.
+float3 reconstructCurrent(float2 uv, out float3 boxMin, out float3 boxMax,
+                          out float confidence) {
+    float2 inputSize = 1.0 / rcpFrame;
+    float2 pos       = (uv + jitterUV) * inputSize - 0.5;
+    float2 base      = round(pos);
+
+    float3 sum   = float3(0.0);
+    float  total = 0.0;
+    boxMin       = float3(1e9);
+    boxMax       = float3(-1e9);
+    confidence   = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float2 tap    = base + float2(x, y);
+            float2 offset = tap - pos;
+            float  weight = exp(-3.0 * dot(offset, offset));
+            float3 color  = currentTex.Sample((tap + 0.5) * rcpFrame).rgb;
+            sum += color * weight;
+            total += weight;
+            boxMin     = min(boxMin, color);
+            boxMax     = max(boxMax, color);
+            confidence = max(confidence, weight);
+        }
+    }
+    return sum / total;
+}
+
 // clang-format off
 [shader("fragment")]
 float4 resolveFragMain(FSInput input) : SV_Target {
     // clang-format on
-    float2 uv      = input.texCoords;
-    float3 current = sceneColor(uv);
+    float2 uv = input.texCoords;
+
+    float3 current;
+    float3 boxMin;
+    float3 boxMax;
+    float  confidence = 1.0;
+    if (upscaling) {
+        current = reconstructCurrent(uv, boxMin, boxMax, confidence);
+    } else {
+        current = sceneColor(uv);
+    }
 
     // Depth is 1.0 exactly where the prepass drew nothing, so it doubles as
     // the velocity buffer's coverage mask — no sentinel value needed.
@@ -97,6 +144,9 @@ float4 resolveFragMain(FSInput input) : SV_Target {
     valid = valid && all(prevUV >= 0.0) && all(prevUV <= 1.0);
 
     float blend = valid ? historyBlend : 1.0;
+    if (blend < 1.0) {
+        blend *= confidence;
+    }
 
     if (blend >= 1.0) {
         return float4(current, 1.0);
@@ -105,14 +155,16 @@ float4 resolveFragMain(FSInput input) : SV_Target {
     // Clamping the history to the current 3x3 colour box is what keeps
     // reprojection error (disocclusion, geometry missing from the prepass)
     // from turning into a ghost trail.
-    float3 boxMin = current;
-    float3 boxMax = current;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            float3 neighbor =
-                sceneColor(uv + float2(x, y) * rcpFrame);
-            boxMin = min(boxMin, neighbor);
-            boxMax = max(boxMax, neighbor);
+    if (!upscaling) {
+        boxMin = current;
+        boxMax = current;
+        for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+                float3 neighbor =
+                    sceneColor(uv + float2(x, y) * rcpFrame);
+                boxMin = min(boxMin, neighbor);
+                boxMax = max(boxMax, neighbor);
+            }
         }
     }
 

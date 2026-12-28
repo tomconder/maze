@@ -631,10 +631,15 @@ void MazeLayer::captureRenderFrame() {
 
     frame.cameraMVP      = camera->getMVP();
     frame.cameraViewProj = frame.cameraMVP;
+    frame.jitter         = glm::vec2(0.F);
     if (settings.antiAliasing == AntiAliasing::Taa) {
-        const auto jitter = TAA::haltonJitter(
+        const auto upscaleRatio = static_cast<float>(maxRenderScalePercent) /
+                                  static_cast<float>(renderScalePercent.load());
+        const auto jitter       = TAA::haltonJitter(
             jitterIndex++, static_cast<uint32_t>(screenWidth.load()),
-            static_cast<uint32_t>(screenHeight.load()));
+            static_cast<uint32_t>(screenHeight.load()),
+            TAA::jitterPhaseCount(upscaleRatio));
+        frame.jitter = jitter;
         frame.cameraMVP =
             glm::translate(glm::mat4(1.F), glm::vec3(jitter, 0.F)) *
             frame.cameraMVP;

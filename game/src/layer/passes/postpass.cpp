@@ -43,6 +43,7 @@ void Postpass::resize(const uint32_t width, const uint32_t height) {
 void Postpass::setOutputSize(const uint32_t width, const uint32_t height) {
     outputWidth  = width;
     outputHeight = height;
+    taa->setOutputSize(width, height);
 }
 
 void Postpass::invalidateTaaHistory() {
@@ -171,8 +172,8 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         gpuBegin(timer, "aa");
         taa->end();
         taa->apply(prepass.getDepthTexture(), prepass.getVelocityTexture(),
-                   frame.invCameraMVP, frame.prevCameraViewProj, outputWidth,
-                   outputHeight, sharpen);
+                   frame.invCameraMVP, frame.prevCameraViewProj, frame.jitter,
+                   sharpen);
         gpuEnd(timer);
     }
 }
