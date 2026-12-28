@@ -16,7 +16,10 @@ struct FSInput {
 [[vk::binding(2)]] Sampler2D<float4> depthTex;
 [[vk::binding(4)]] Sampler2D<float4> velocityTex;
 
+// One texel of the render-size input, depth and velocity.
 uniform float2 rcpFrame;
+// One texel of the output-size history.
+uniform float2 rcpHistory;
 // 1.0 discards history entirely (first frame after a resize or a mode change)
 uniform float    historyBlend;
 uniform float4x4 invViewProj;   // inverse of this frame's jittered view-proj
@@ -35,7 +38,7 @@ float3 sceneColor(float2 uv) {
 // the high frequencies. Its overshoot is bounded by the neighbourhood clamp
 // applied to the result.
 float3 sampleHistory(float2 uv) {
-    float2 texSize   = 1.0 / rcpFrame;
+    float2 texSize   = 1.0 / rcpHistory;
     float2 samplePos = uv * texSize;
     float2 texPos1   = floor(samplePos - 0.5) + 0.5;
     float2 f         = samplePos - texPos1;
@@ -49,9 +52,9 @@ float3 sampleHistory(float2 uv) {
     float2 w12      = w1 + w2;
     float2 offset12 = w2 / w12;
 
-    float2 texPos0  = (texPos1 - 1.0) * rcpFrame;
-    float2 texPos3  = (texPos1 + 2.0) * rcpFrame;
-    float2 texPos12 = (texPos1 + offset12) * rcpFrame;
+    float2 texPos0  = (texPos1 - 1.0) * rcpHistory;
+    float2 texPos3  = (texPos1 + 2.0) * rcpHistory;
+    float2 texPos12 = (texPos1 + offset12) * rcpHistory;
 
     float3 result = float3(0.0);
     result += historyTex.Sample(float2(texPos12.x, texPos0.y)).rgb * w12.x * w0.y;

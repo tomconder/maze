@@ -40,7 +40,7 @@ namespace sponge::render {
 using gpu::AssetManager;
 
 TAA::TAA(const uint32_t width, const uint32_t height) :
-    width(width), height(height) {
+    width(width), height(height), outputWidth(width), outputHeight(height) {
     auto makeShader = [](std::string_view name, const char* frag) {
         return AssetManager::createShader(gpu::ShaderCreateInfo{
             .name           = std::string(name),
@@ -52,7 +52,8 @@ TAA::TAA(const uint32_t width, const uint32_t height) :
     resolveShader = makeShader(resolveShaderName, "taa_resolve.frag");
     presentShader = makeShader(presentShaderName, "taa_present.frag");
 
-    createTargets();
+    createSceneTarget();
+    createHistory();
 }
 
 TAA::~TAA() = default;
@@ -69,7 +70,7 @@ glm::vec2 TAA::haltonJitter(const uint32_t index, const uint32_t width,
                      (halton(i, 3) - 0.5F) * 2.F / static_cast<float>(height));
 }
 
-void TAA::createTargets() {
+void TAA::createSceneTarget() {
     // Receives the tone-mapped image from SceneTarget::resolve(). RGB16F
     // rather than 8-bit so the history accumulates without requantising the
     // input every frame.
@@ -77,13 +78,15 @@ void TAA::createTargets() {
                                       .width  = width,
                                       .height = height,
                                       .format = gpu::ColorFormat::Rgb16F });
+}
 
+void TAA::createHistory() {
     // Float history: with a 0.1 blend factor an 8-bit target quantises every
     // increment below 1/255 to zero and the image never converges.
     for (auto& history : historyTargets) {
         history = gpu::RenderTarget({ .name   = "TAA history",
-                                      .width  = width,
-                                      .height = height,
+                                      .width  = outputWidth,
+                                      .height = outputHeight,
                                       .format = gpu::ColorFormat::Rgb16F });
     }
 
@@ -101,7 +104,6 @@ void TAA::end() const {
 void TAA::apply(const gpu::TextureHandle depthTexId,
                 const gpu::TextureHandle velocityTexId,
                 const glm::mat4& invViewProj, const glm::mat4& prevViewProj,
-                const uint32_t outputWidth, const uint32_t outputHeight,
                 const gpu::Sharpen& sharpen) {
     // Depth testing would discard the full-screen quad behind whatever the
     // scene pass left in the depth buffer.
@@ -115,14 +117,17 @@ void TAA::apply(const gpu::TextureHandle depthTexId,
                                    historyTargets[readIndex].texture(),
                                    depthTexId, velocityTexId };
     gpu::beginPass({ .target = historyTargets[historyIndex].framebuffer(),
-                     .width  = width,
-                     .height = height,
+                     .width  = outputWidth,
+                     .height = outputHeight,
                      .reads  = resolveReads });
 
     resolveShader->bind();
     resolveShader->setFloat2("rcpFrame",
                              glm::vec2(1.F / static_cast<float>(width),
                                        1.F / static_cast<float>(height)));
+    resolveShader->setFloat2("rcpHistory",
+                             glm::vec2(1.F / static_cast<float>(outputWidth),
+                                       1.F / static_cast<float>(outputHeight)));
     resolveShader->setFloat("historyBlend", historyValid ? currentWeight : 1.F);
     resolveShader->setMat4("invViewProj", invViewProj);
     resolveShader->setMat4("prevViewProj", prevViewProj);
@@ -157,7 +162,17 @@ void TAA::resize(const uint32_t newWidth, const uint32_t newHeight) {
     }
     width  = newWidth;
     height = newHeight;
-    createTargets();
+    createSceneTarget();
+    historyValid = false;
+}
+
+void TAA::setOutputSize(const uint32_t newWidth, const uint32_t newHeight) {
+    if (outputWidth == newWidth && outputHeight == newHeight) {
+        return;
+    }
+    outputWidth  = newWidth;
+    outputHeight = newHeight;
+    createHistory();
 }
 
 }  // namespace sponge::render

@@ -38,13 +38,15 @@ public:
     // Resolves the scene into the history buffer and presents it.
     // `velocityTexId` supplies per-pixel motion wherever `depthTexId` is not
     // at the far plane; elsewhere the two matrices reproject the camera alone.
-    // The history is the render size; the present pass writes the output size.
     void apply(gpu::TextureHandle depthTexId, gpu::TextureHandle velocityTexId,
                const glm::mat4& invViewProj, const glm::mat4& prevViewProj,
-               uint32_t outputWidth, uint32_t outputHeight,
                const gpu::Sharpen& sharpen);
 
+    // The scene input size. The history keeps the output size.
     void resize(uint32_t newWidth, uint32_t newHeight);
+
+    // The back buffer size, which the history and the resolve run at.
+    void setOutputSize(uint32_t newWidth, uint32_t newHeight);
 
     // Drops the accumulated history; the next resolve starts from scratch.
     // The tone-mapped image TAA reads, and the latest resolved history. For
@@ -80,9 +82,12 @@ private:
 
     uint32_t width        = 0;
     uint32_t height       = 0;
+    uint32_t outputWidth  = 0;
+    uint32_t outputHeight = 0;
     bool     historyValid = false;
 
-    void createTargets();
+    void createSceneTarget();
+    void createHistory();
 };
 
 }  // namespace sponge::render
