@@ -303,6 +303,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     shadows = std::make_unique<passes::Shadowpass>(directional.shadowMapRes);
 
     post = std::make_unique<passes::Postpass>(width, height);
+    post->setOutputSize(width, height);
 
     reflections = std::make_unique<passes::Reflectionpass>(
         planarObject.has_value(), width, height, sceneDesc.probe);
@@ -659,6 +660,7 @@ void MazeLayer::applyPendingChanges() {
         const auto h = static_cast<uint32_t>(dims & 0xFFFFFFFFU);
         sponge::gpu::setViewport(0, 0, static_cast<int32_t>(w),
                                  static_cast<int32_t>(h));
+        post->setOutputSize(w, h);
         post->resize(w, h);
         reflections->resize(w, h);
         sceneTarget->resize(w, h);

@@ -1,6 +1,7 @@
 #include "layer/passes/postpass.hpp"
 
 #include "debug/profiler.hpp"
+#include "gpu/commands.hpp"
 #include "layer/passes/gpupass.hpp"
 
 #include <glm/glm.hpp>
@@ -30,6 +31,11 @@ void Postpass::resize(const uint32_t width, const uint32_t height) {
     taa->resize(width, height);
     bloom->resize(width, height);
     ssao->resize(width, height);
+}
+
+void Postpass::setOutputSize(const uint32_t width, const uint32_t height) {
+    outputWidth  = width;
+    outputHeight = height;
 }
 
 void Postpass::invalidateTaaHistory() {
@@ -104,6 +110,11 @@ Postpass::BloomResult
              .weight  = frame.settings.bloomIntensity };
 }
 
+void Postpass::setOutputViewport() const {
+    sponge::gpu::setViewport(0, 0, static_cast<int32_t>(outputWidth),
+                             static_cast<int32_t>(outputHeight));
+}
+
 void Postpass::resolve(const thread::MazeRenderFrame& frame,
                        SceneTarget& target, const DepthPrepass& prepass,
                        const BloomResult bloomResult, const bool fxaaActive,
@@ -120,6 +131,9 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
             taa->begin();
         }
 
+        if (!fxaaActive && !taaActive) {
+            setOutputViewport();
+        }
         target.resolve(bloomResult.texture, bloomResult.weight,
                        !fxaaActive && !taaActive, frame.settings.toneMapper);
         gpuEnd(timer);
@@ -129,6 +143,7 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         SPONGE_PROFILE_SECTION("aa");
         gpuBegin(timer, "aa");
         fxaa->end();
+        setOutputViewport();
         fxaa->apply();
         gpuEnd(timer);
     } else if (taaActive) {
@@ -140,7 +155,8 @@ void Postpass::resolve(const thread::MazeRenderFrame& frame,
         gpuBegin(timer, "aa");
         taa->end();
         taa->apply(prepass.getDepthTexture(), prepass.getVelocityTexture(),
-                   frame.invCameraMVP, frame.prevCameraViewProj);
+                   frame.invCameraMVP, frame.prevCameraViewProj, outputWidth,
+                   outputHeight);
         gpuEnd(timer);
     }
 }
