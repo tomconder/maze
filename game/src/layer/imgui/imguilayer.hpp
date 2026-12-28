@@ -41,6 +41,7 @@ private:
     static void showLightsSection();
     static void showGraphicsSection();
     static void showShadowControls();
+    static void showRenderScaleControls();
     static void showBloomControls();
     static void showToneMapControls();
     static void showSsaoControls();

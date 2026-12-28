@@ -223,6 +223,10 @@ void ImGuiLayer::showGraphicsSection() {
             showShadowControls();
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Scale##Tab")) {
+            showRenderScaleControls();
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Bloom##Tab")) {
             showBloomControls();
             ImGui::EndTabItem();
@@ -462,6 +466,36 @@ void ImGuiLayer::showShadowControls() {
                       "%.2f")) {
             mazeLayer->setShadowSplitLambda(lambda);
         }
+
+        ImGui::EndTable();
+    }
+}
+
+void ImGuiLayer::showRenderScaleControls() {
+    if (ImGui::BeginTable("RenderScale##Table", 2, tableFlags)) {
+        const auto mazeLayer = Maze::get().getMazeLayer();
+
+        showTableRow([&] {
+            ImGui::Text("Render Scale");
+            ImGui::TableNextColumn();
+
+            auto percent = static_cast<int>(mazeLayer->getRenderScalePercent());
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+            if (ImGui::SliderInt(
+                    "##renderscale", &percent,
+                    static_cast<int>(MazeLayer::minRenderScalePercent),
+                    static_cast<int>(MazeLayer::maxRenderScalePercent),
+                    "%d%%")) {
+                mazeLayer->setRenderScalePercent(
+                    static_cast<uint32_t>(percent));
+            }
+            // Saved once the drag ends, not on every frame of it.
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                sponge::core::Settings::set("video.renderScalePercent",
+                                            mazeLayer->getRenderScalePercent());
+                sponge::core::Settings::save();
+            }
+        });
 
         ImGui::EndTable();
     }
