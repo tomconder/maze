@@ -147,7 +147,8 @@ std::unique_ptr<sponge::app::Application>
                                       sponge::core::DisplayMode::Windowed);
     }
 
-    // A capture run uses a fixed window and no vsync, so runs compare.
+    // A capture run uses a fixed window and no vsync, so runs compare, unless
+    // --capture-vsync asks for it.
     const auto spec = ApplicationSpecification{
         .name   = game::project_name,
         .width  = capture.active() ? capture.width() :
@@ -157,7 +158,8 @@ std::unique_ptr<sponge::app::Application>
         .displayMode = capture.active() ?
                            sponge::core::DisplayMode::Windowed :
                            static_cast<sponge::core::DisplayMode>(savedMode),
-        .vsync = !capture.active() && Settings::getBool("video.vsync", true),
+        .vsync = capture.active() ? capture.vsync() :
+                                    Settings::getBool("video.vsync", true),
         // An undecorated window can be larger than the screen.
         .decorated            = capture.decorated(),
         .visible              = !capture.hidden(),

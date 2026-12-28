@@ -32,6 +32,9 @@ public:
     bool hidden() const {
         return false;
     }
+    bool vsync() const {
+        return false;
+    }
     bool decorated() const {
         return true;
     }

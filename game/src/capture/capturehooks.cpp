@@ -54,6 +54,8 @@ CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
             hooks.scene = std::string(args[i].substr(16));
         } else if (args[i] == "--capture-hidden") {
             hooks.hiddenWindow = true;
+        } else if (args[i] == "--capture-vsync") {
+            hooks.vsyncOn = true;
         } else if (args[i] == "--dump-yoga") {
             dumpYoga = true;
         } else if (args[i].starts_with("--capture-size=")) {
