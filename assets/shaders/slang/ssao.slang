@@ -15,7 +15,8 @@ struct FSInput {
 [[vk::binding(2)]] Sampler2D<float4> noiseTex;   // 4x4 tiling rotation vectors
 
 uniform float4x4 projection;
-uniform float2   noiseScale;  // screenSize / 4, tiles noiseTex across the screen
+uniform float2   noiseScale;  // target size / 4, tiles noiseTex across the target
+uniform float2   rcpFull;     // 1 / depth and normal resolution
 uniform float    radius;
 
 // Without this, a flat unoccluded surface still darkens by roughly half:
@@ -49,9 +50,14 @@ static const float3 kernel[16] = {
 
 // clang-format off
 [shader("fragment")]
-float fragMain(FSInput input) : SV_Target {
+float fragMain(FSInput input, float4 fragCoord : SV_Position) : SV_Target {
     // clang-format on
-    float3 n = normalTex.Sample(input.texCoords).xyz;
+    // This target is half the size of the depth and normal targets. Read the
+    // full-resolution pixel at the corner of each 2x2 block: one exact texel,
+    // where the block centre would blend four depths across an edge.
+    float2 uv = (floor(fragCoord.xy) * 2.0 + 0.5) * rcpFull;
+
+    float3 n = normalTex.Sample(uv).xyz;
     if (length(n) < 0.1) {
         return 1.0;
     }
@@ -60,8 +66,8 @@ float fragMain(FSInput input) : SV_Target {
     float3 t         = normalize(randomVec - n * dot(randomVec, n));
     float3 b         = cross(n, t);
 
-    float  depth    = depthTex.Sample(input.texCoords).r;
-    float3 position = viewPositionFromDepth(input.texCoords, depth);
+    float  depth    = depthTex.Sample(uv).r;
+    float3 position = viewPositionFromDepth(uv, depth);
 
     float occlusion = 0.0;
     for (int i = 0; i < 16; ++i) {

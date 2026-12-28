@@ -10,19 +10,24 @@ struct FSInput {
 [[vk::binding(1)]] Sampler2D<float> depthTex;
 
 uniform float2 texelSize;  // 1 / ssao target resolution
+uniform float2 rcpFull;    // 1 / depth resolution
 
 // clang-format off
 [shader("fragment")]
-float fragMain(FSInput input) : SV_Target {
+float fragMain(FSInput input, float4 fragCoord : SV_Position) : SV_Target {
     // clang-format on
-    float centerDepth = depthTex.Sample(input.texCoords).r;
+    // The target is half the depth resolution; texel q was computed at the
+    // depth of the full-resolution pixel 2q (see ssao.slang).
+    float2 texel       = floor(fragCoord.xy);
+    float  centerDepth = depthTex.Sample((texel * 2.0 + 0.5) * rcpFull).r;
 
     float total  = 0.0;
     float weight = 0.0;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
-            float2 uv    = input.texCoords + float2(x, y) * texelSize;
-            float  depth = depthTex.Sample(uv).r;
+            float2 tap   = texel + float2(x, y);
+            float2 uv    = (tap + 0.5) * texelSize;
+            float  depth = depthTex.Sample((tap * 2.0 + 0.5) * rcpFull).r;
             // Depth is nonlinear (raw buffer values), but the tap footprint
             // is only 3x3 texels, so the resulting depth-difference bias
             // stays negligible without linearizing.

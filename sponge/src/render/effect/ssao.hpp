@@ -17,7 +17,9 @@ namespace sponge::render {
 // Screen-space ambient occlusion: hemisphere-kernel sampling against the
 // depth prepass's depth + view-space normal targets, followed by a
 // depth-aware blur to remove the per-pixel noise the random kernel rotation
-// introduces. See ssao.slang for the technique.
+// introduces. The sampling and the blur run at half resolution, and a
+// depth-aware upsample brings the result to full size. See ssao.slang for the
+// technique.
 class Ssao {
 public:
     Ssao(uint32_t width, uint32_t height);
@@ -35,7 +37,7 @@ public:
                  float radius) const;
 
     gpu::TextureHandle getTexture() const {
-        return blurTarget.texture();
+        return outputTarget.texture();
     }
 
     void resize(uint32_t newWidth, uint32_t newHeight);
@@ -43,17 +45,28 @@ public:
 private:
     std::shared_ptr<gpu::Shader> ssaoShader;
     std::shared_ptr<gpu::Shader> blurShader;
+    std::shared_ptr<gpu::Shader> upsampleShader;
     ScreenQuad                   quad;
 
     // 4x4 tiling texture of random rotation vectors, breaking up the kernel's
     // sampling pattern so the blur removes noise instead of banding.
     std::optional<gpu::TilingTexture> noiseTexture;
 
+    // Half the size of the depth and normal targets.
     gpu::RenderTarget rawTarget;
     gpu::RenderTarget blurTarget;
+    // The size of the depth and normal targets.
+    gpu::RenderTarget outputTarget;
 
     uint32_t width  = 0;
     uint32_t height = 0;
+
+    uint32_t halfWidth() const {
+        return (width + 1) / 2;
+    }
+    uint32_t halfHeight() const {
+        return (height + 1) / 2;
+    }
 
     void createNoiseTexture();
     void createTargets();
