@@ -113,6 +113,9 @@ public:
     static constexpr uint32_t minRenderScalePercent = 25;
     static constexpr uint32_t maxRenderScalePercent = 100;
     void                      setRenderScalePercent(uint32_t percent);
+    uint32_t                  getRenderScalePercent() const {
+        return renderScalePercent.load();
+    }
 
     void setShadowCascades(const uint32_t count) {
         edit([count](auto& s) {

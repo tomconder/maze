@@ -117,6 +117,21 @@ static_assert(game::layer::menu::aaModeCount ==
 static_assert(game::layer::menu::shadowQualityCount ==
               static_cast<size_t>(game::layer::ShadowQuality::Count));
 
+// The step nearest to a saved percent, for a value the list does not hold.
+size_t renderScaleIndex(const uint32_t percent) {
+    const auto& steps = game::layer::menu::renderScaleSteps;
+    size_t      best  = 0;
+    for (size_t i = 1; i < steps.size(); i++) {
+        const auto distance = [percent](const uint32_t step) {
+            return step > percent ? step - percent : percent - step;
+        };
+        if (distance(steps[i]) < distance(steps[best])) {
+            best = i;
+        }
+    }
+    return best;
+}
+
 game::layer::menu::ScrollMenuStyle optionStyle() {
     return {
         .name     = "options",
@@ -146,6 +161,9 @@ std::optional<size_t>
         case OptionMenuItem::ShadowQuality:
             return static_cast<size_t>(
                 game::Maze::get().getMazeLayer()->getShadowQuality());
+        case OptionMenuItem::RenderScale:
+            return renderScaleIndex(
+                game::Maze::get().getMazeLayer()->getRenderScalePercent());
         default:
             return std::nullopt;
     }
@@ -211,6 +229,7 @@ void OptionMenu::onAttach() {
     resolutionList    = std::make_unique<ui::SelectList>(numericCreateInfo);
     displayModeList   = std::make_unique<ui::SelectList>(selectCreateInfo);
     shadowQualityList = std::make_unique<ui::SelectList>(selectCreateInfo);
+    renderScaleList   = std::make_unique<ui::SelectList>(selectCreateInfo);
     antiAliasingList  = std::make_unique<ui::SelectList>(selectCreateInfo);
 
     for (size_t row = 0; row < optionRows.size(); row++) {
@@ -224,6 +243,8 @@ void OptionMenu::onAttach() {
     displayModeList->setItems(
         { displayModeLabels.begin(), displayModeLabels.end() });
     shadowQualityList->setItems({ "Low", "Medium", "High" });
+    renderScaleList->setItems(
+        { renderScaleLabels.begin(), renderScaleLabels.end() });
     antiAliasingList->setItems({ "Off", "FXAA", "TAA" });
 
     const auto window        = Maze::get().getWindow();
@@ -407,6 +428,8 @@ ui::SelectList* OptionMenu::listFor(const OptionMenuItem item) const {
             return antiAliasingList.get();
         case OptionMenuItem::ShadowQuality:
             return shadowQualityList.get();
+        case OptionMenuItem::RenderScale:
+            return renderScaleList.get();
         default:
             return nullptr;
     }
@@ -453,6 +476,12 @@ void OptionMenu::cycleList(const OptionMenuItem item, const int delta) {
             const auto quality = static_cast<ShadowQuality>(index);
             Maze::get().getMazeLayer()->setShadowQuality(quality);
             saveSetting("video.shadowQuality", static_cast<uint32_t>(quality));
+            break;
+        }
+        case OptionMenuItem::RenderScale: {
+            const auto percent = renderScaleSteps[static_cast<size_t>(index)];
+            Maze::get().getMazeLayer()->setRenderScalePercent(percent);
+            saveSetting("video.renderScalePercent", percent);
             break;
         }
         case OptionMenuItem::AntiAliasing: {
@@ -613,6 +642,8 @@ void OptionMenu::syncPendingCheckboxState() {
         static_cast<size_t>(Maze::get().getAntiAliasing()));
     shadowQualityList->setSelectedIndex(
         static_cast<size_t>(Maze::get().getMazeLayer()->getShadowQuality()));
+    renderScaleList->setSelectedIndex(
+        renderScaleIndex(Maze::get().getMazeLayer()->getRenderScalePercent()));
 }
 
 void OptionMenu::updateChangeStatus() {

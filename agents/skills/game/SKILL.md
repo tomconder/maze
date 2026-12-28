@@ -184,6 +184,11 @@ the `engine-core` and `platform-backends` skills.
   together (`shadowPresets` in `mazelayer.cpp`); the options row and the debug
   combo both call `MazeLayer::setShadowQuality()`. The scene file has no
   shadow size. The debug UI keeps only Cascade Split as a free control.
+* Render scale is a percent of the window size (25 to 100), saved as
+  `video.renderScalePercent`. The scene passes run at the scaled size and the
+  resolve upscales to the window (`Postpass::setOutputSize()`). The options
+  row steps through 100, 75, 50 and 25 and calls
+  `MazeLayer::setRenderScalePercent()`. `--capture-scale=P` forces it.
 * Point lights are placed by the seeded spiral in `setNumLights()`, not
   authored one by one, so the debug slider can change the count at run
   time. The scene file carries the generator's inputs, not positions.
