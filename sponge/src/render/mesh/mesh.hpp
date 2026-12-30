@@ -227,6 +227,8 @@ private:
     bool                                       doubleSided;
     MeshUVTransforms                           uvTransforms;
     sponge::math::AABB                         bounds;
+    // The vertex bounds, before any instance moves them.
+    sponge::math::AABB localBounds;
 };
 
 }  // namespace sponge::render

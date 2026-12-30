@@ -82,6 +82,7 @@ Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
         boundsMax = glm::max(boundsMax, vertex.position);
     }
     bounds         = { boundsMin, boundsMax };
+    localBounds    = bounds;
     lod0IndexCount = static_cast<uint32_t>(numIndices);
 
     initShader();
@@ -92,10 +93,10 @@ void Mesh::setInstances(std::vector<glm::mat4>&& matrices) {
     instanceCount = static_cast<uint32_t>(instances.size());
     instanced     = true;
 
-    const auto local = bounds;
-    bounds           = { glm::vec3(std::numeric_limits<float>::max()),
-                         glm::vec3(std::numeric_limits<float>::lowest()) };
-    instanceScale    = 0.F;
+    const auto& local = localBounds;
+    bounds            = { glm::vec3(std::numeric_limits<float>::max()),
+                          glm::vec3(std::numeric_limits<float>::lowest()) };
+    instanceScale     = 0.F;
     for (const auto& matrix : instances) {
         const auto placed = sponge::math::transform(local, matrix);
         bounds.min        = glm::min(bounds.min, placed.min);
