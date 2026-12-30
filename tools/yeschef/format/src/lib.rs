@@ -33,7 +33,7 @@ pub const POINT_SPAWN: u32 = 0;
 pub const POINT_TRIGGER: u32 = 1;
 
 /// Model container version.
-pub const ASSET_VERSION: u32 = 10;
+pub const ASSET_VERSION: u32 = 11;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -159,6 +159,12 @@ pub struct MeshEntry {
     pub base_color_factor: [f32; 4],
     /// rgb is the color, w the factor.
     pub diffuse_transmission: [f32; 4],
+    /// Linear. Scales the emissive texture, or is the emission with none.
+    pub emissive_factor: [f32; 3],
+    /// Scales the xy of a tangent space normal.
+    pub normal_scale: f32,
+    /// How far the occlusion texture darkens, 0 to 1.
+    pub occlusion_strength: f32,
     pub uv_transforms: MeshUvTransforms,
 }
 
@@ -183,6 +189,6 @@ const _: () = {
     assert!(size_of::<MeshUvTransforms>() == 96);
     assert!(size_of::<AssetHeader>() == 44);
     assert!(size_of::<PointEntry>() == 100);
-    assert!(size_of::<MeshEntry>() == 204);
+    assert!(size_of::<MeshEntry>() == 224);
     assert!(size_of::<TextureEntry>() == 8);
 };

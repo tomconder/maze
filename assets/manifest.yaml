@@ -25,6 +25,17 @@ models:
   - source: models/gltf/worlddata/world.glb
     output: models/world.spnga
     debug: true
+  # glTF Sample Assets, for the checks in docs/gltf-plan.md. Each has a
+  # scene: gltfemissive, gltfnormal and gltfnegativescale.
+  - source: models/gltf/emissivestrengthtest/EmissiveStrengthTest.glb
+    output: models/emissivestrengthtest.spnga
+    debug: true
+  - source: models/gltf/comparenormal/CompareNormal.glb
+    output: models/comparenormal.spnga
+    debug: true
+  - source: models/gltf/negativescaletest/NegativeScaleTest.glb
+    output: models/negativescaletest.spnga
+    debug: true
 
 # The engine reads these as it reads the baked assets, so they go in the pack.
 audio:
@@ -38,6 +49,15 @@ scenes:
     debug: true
   - source: scenes/worlddata.yaml
     output: scenes/worlddata.yaml
+    debug: true
+  - source: scenes/gltfemissive.yaml
+    output: scenes/gltfemissive.yaml
+    debug: true
+  - source: scenes/gltfnormal.yaml
+    output: scenes/gltfnormal.yaml
+    debug: true
+  - source: scenes/gltfnegativescale.yaml
+    output: scenes/gltfnegativescale.yaml
     debug: true
 
 textures:
@@ -85,6 +105,12 @@ licenses:
     files: [models/gltf/helmet/LICENSE.md]
   - name: Sponza
     files: [models/gltf/sponza/LICENSE.md]
+  - name: Emissive Strength Test
+    files: [models/gltf/emissivestrengthtest/LICENSE.md]
+  - name: Compare Normal
+    files: [models/gltf/comparenormal/LICENSE.md]
+  - name: Negative Scale Test
+    files: [models/gltf/negativescaletest/LICENSE.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts

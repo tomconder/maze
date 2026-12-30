@@ -47,7 +47,9 @@ Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
            const glm::vec4&               diffuseTransmission,
            const glm::vec4&               baseColorFactor,
            const sponge::asset::AlphaMode alphaMode, const float alphaCutoff,
-           const bool doubleSided, const MeshUVTransforms& uvTransforms) :
+           const bool doubleSided, const MeshUVTransforms& uvTransforms,
+           const glm::vec3& emissiveFactor, const float normalScale,
+           const float occlusionStrength) :
     textures(std::move(textures)),
     normalTexture(std::move(normalTexture)),
     occlusionTexture(std::move(occlusionTexture)),
@@ -59,6 +61,9 @@ Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
     clearcoatFactor(clearcoatFactor),
     clearcoatRoughnessFactor(clearcoatRoughnessFactor),
     diffuseTransmission(diffuseTransmission),
+    emissiveFactor(emissiveFactor),
+    normalScale(normalScale),
+    occlusionStrength(occlusionStrength),
     baseColorFactor(baseColorFactor),
     alphaMode(alphaMode),
     alphaCutoff(alphaCutoff),
@@ -111,6 +116,9 @@ void Mesh::initShader() {
         .alphaCutoff     = defaultShader->findUniform("alphaCutoff"),
         .diffuseTransmission =
             defaultShader->findUniform("diffuseTransmission"),
+        .emissiveFactor    = defaultShader->findUniform("emissiveFactor"),
+        .normalScale       = defaultShader->findUniform("normalScale"),
+        .occlusionStrength = defaultShader->findUniform("occlusionStrength"),
         .hasDiffuseTransmissionMap =
             defaultShader->findUniform("hasDiffuseTransmissionMap"),
         .diffuseTransmissionUV =
@@ -176,6 +184,9 @@ size_t
         shader->setFloat4(u.baseColorFactor, baseColorFactor);
         shader->setFloat(u.alphaCutoff, alphaCutoff);
         shader->setFloat4(u.diffuseTransmission, diffuseTransmission);
+        shader->setFloat3(u.emissiveFactor, emissiveFactor);
+        shader->setFloat(u.normalScale, normalScale);
+        shader->setFloat(u.occlusionStrength, occlusionStrength);
         setMap(u.hasDiffuseTransmissionMap, diffuseTransmissionTexture,
                diffuseTransmissionTextureUnit);
         setUV(u.diffuseTransmissionUV, uvTransforms.diffuseTransmission);

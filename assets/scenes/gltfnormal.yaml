@@ -1,0 +1,27 @@
+# glTF normal map test: a plain sphere beside a sphere with a normal map.
+# Load it with --capture-scene=gltfnormal (debug builds).
+
+camera:
+  position: [0.0, 0.0, 3.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: 0.0
+
+lighting:
+  ambient:
+    strength: 0.5
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.3, -0.5, -1.0]
+
+  point:
+    count: 0
+
+objects:
+  - name: normal
+    path: /models/comparenormal.spnga
+    scale: [1.0, 1.0, 1.0]

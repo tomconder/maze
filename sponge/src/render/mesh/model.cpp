@@ -144,7 +144,8 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
         parsedMesh.clearcoatFactor, parsedMesh.clearcoatRoughnessFactor,
         parsedMesh.diffuseTransmission, parsedMesh.baseColorFactor,
         parsedMesh.alphaMode, parsedMesh.alphaCutoff, parsedMesh.doubleSided,
-        parsedMesh.uvTransforms);
+        parsedMesh.uvTransforms, parsedMesh.emissiveFactor,
+        parsedMesh.normalScale, parsedMesh.occlusionStrength);
     mesh->setClusters(std::move(clusters));
     return mesh;
 }

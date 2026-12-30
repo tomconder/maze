@@ -43,7 +43,9 @@ public:
          const glm::vec4&         baseColorFactor     = glm::vec4(1.F),
          sponge::asset::AlphaMode alphaMode = sponge::asset::AlphaMode::Opaque,
          float alphaCutoff = 0.F, bool doubleSided = false,
-         const MeshUVTransforms& uvTransforms = {});
+         const MeshUVTransforms& uvTransforms   = {},
+         const glm::vec3&        emissiveFactor = glm::vec3(0.F),
+         float normalScale = 1.F, float occlusionStrength = 1.F);
     // Sets the material and draws this mesh's range of the model's shared
     // vertex and index buffers. The caller binds the model's VAO first. The
     // PBR program always gets its full material. Any other program gets only
@@ -163,6 +165,9 @@ private:
         Handle baseColorFactor;
         Handle alphaCutoff;
         Handle diffuseTransmission;
+        Handle emissiveFactor;
+        Handle normalScale;
+        Handle occlusionStrength;
         Handle hasDiffuseTransmissionMap;
         Handle diffuseTransmissionUV;
         Handle hasMetallicRoughnessMap;
@@ -185,6 +190,9 @@ private:
     float                                      clearcoatFactor;
     float                                      clearcoatRoughnessFactor;
     glm::vec4                                  diffuseTransmission;
+    glm::vec3                                  emissiveFactor;
+    float                                      normalScale;
+    float                                      occlusionStrength;
     glm::vec4                                  baseColorFactor;
     sponge::asset::AlphaMode                   alphaMode;
     float                                      alphaCutoff;

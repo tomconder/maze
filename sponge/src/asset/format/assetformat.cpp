@@ -225,6 +225,9 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         mesh.alphaCutoff = entry.alphaCutoff;
         mesh.doubleSided = entry.doubleSided != 0;
         copyBytes(mesh.diffuseTransmission, entry.diffuseTransmission);
+        copyBytes(mesh.emissiveFactor, entry.emissiveFactor);
+        mesh.normalScale       = entry.normalScale;
+        mesh.occlusionStrength = entry.occlusionStrength;
         copyBytes(mesh.uvTransforms, entry.uvTransforms);
     }
 

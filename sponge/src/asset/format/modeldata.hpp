@@ -100,7 +100,14 @@ struct ParsedMesh {
     float clearcoatRoughnessFactor{ 0.F };
     // KHR_materials_diffuse_transmission: rgb = color, w = factor. A factor of
     // 0 means opaque. The color texture is not carried.
-    glm::vec4        diffuseTransmission{ 1.F, 1.F, 1.F, 0.F };
+    glm::vec4 diffuseTransmission{ 1.F, 1.F, 1.F, 0.F };
+    // glTF emissiveFactor times KHR_materials_emissive_strength, linear. It
+    // scales the emissive texture, or is the emission with none.
+    glm::vec3 emissiveFactor{ 0.F };
+    // glTF normalTexture.scale: scales the xy of a tangent space normal.
+    float normalScale{ 1.F };
+    // glTF occlusionTexture.strength: how far the occlusion texture darkens.
+    float            occlusionStrength{ 1.F };
     MeshUVTransforms uvTransforms;
 };
 

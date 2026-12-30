@@ -31,6 +31,7 @@ use yeschef_format::{MeshUvTransforms, UvTransform};
 const TEXTURE_TRANSFORM: &str = "KHR_texture_transform";
 const CLEARCOAT: &str = "KHR_materials_clearcoat";
 const DIFFUSE_TRANSMISSION: &str = "KHR_materials_diffuse_transmission";
+const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
 
 /// A mesh node whose name ends in this is collision, not scenery.
 const COLLISION_SUFFIX: &str = "_col";
@@ -117,6 +118,13 @@ pub struct Mesh {
     pub clearcoat_roughness_factor: f32,
     /// rgb is the color, w the factor.
     pub diffuse_transmission: [f32; 4],
+    /// Linear. `emissiveFactor` times `KHR_materials_emissive_strength`. It
+    /// scales the emissive texture, or is the emission with none.
+    pub emissive_factor: [f32; 3],
+    /// Scales the xy of a tangent space normal.
+    pub normal_scale: f32,
+    /// How far the occlusion texture darkens, 0 to 1.
+    pub occlusion_strength: f32,
     pub uv_transforms: MeshUvTransforms,
 }
 
@@ -136,6 +144,9 @@ impl Default for Mesh {
             clearcoat_factor: 0.0,
             clearcoat_roughness_factor: 0.0,
             diffuse_transmission: [1.0, 1.0, 1.0, 0.0],
+            emissive_factor: [0.0; 3],
+            normal_scale: 1.0,
+            occlusion_strength: 1.0,
             uv_transforms: MeshUvTransforms {
                 albedo: IDENTITY,
                 normal: IDENTITY,
@@ -214,10 +225,18 @@ pub fn dependencies(path: &Path) -> Vec<PathBuf> {
 }
 
 /// Required extensions that leave the data layout alone, or that the reader
-/// below handles: quantized attributes and texture transforms.
+/// below handles: quantized attributes, texture transforms and the material
+/// extensions that `apply_material` reads. A file that requires another one
+/// would load and look wrong.
 fn supported(extension: &str) -> bool {
-    matches!(extension, "KHR_mesh_quantization" | "KHR_texture_transform")
-        || extension.starts_with("KHR_materials_")
+    matches!(
+        extension,
+        "KHR_mesh_quantization"
+            | "KHR_texture_transform"
+            | CLEARCOAT
+            | DIFFUSE_TRANSMISSION
+            | EMISSIVE_STRENGTH
+    )
 }
 
 /// Parses and validates. The `gltf` crate rejects every required extension it
@@ -288,6 +307,16 @@ pub fn load(path: &Path) -> Result<Model> {
     let collision = merge_collision(&read_nodes(true)?);
     let points = named_points(&gltf, &world);
 
+    for material in gltf.materials() {
+        for dropped in dropped_material_features(&material) {
+            eprintln!(
+                "yeschef: {}: material {:?}: {dropped}",
+                path.display(),
+                material.name().unwrap_or_default()
+            );
+        }
+    }
+
     let images = decode_images(&gltf, &buffers, base, path, &mut meshes);
     Ok(Model {
         images,
@@ -295,6 +324,48 @@ pub fn load(path: &Path) -> Result<Model> {
         collision,
         points,
     })
+}
+
+/// What a material asks for that the importer does not draw, one message
+/// each.
+fn dropped_material_features(material: &gltf::Material) -> Vec<String> {
+    let pbr = material.pbr_metallic_roughness();
+    let infos = [
+        pbr.base_color_texture(),
+        pbr.metallic_roughness_texture(),
+        material.emissive_texture(),
+    ];
+    let tex_coords = infos
+        .iter()
+        .flatten()
+        .map(|info| info.tex_coord())
+        .chain(material.normal_texture().map(|t| t.tex_coord()))
+        .chain(material.occlusion_texture().map(|t| t.tex_coord()));
+    let textures = infos
+        .iter()
+        .flatten()
+        .map(|info| info.texture())
+        .chain(material.normal_texture().map(|t| t.texture()))
+        .chain(material.occlusion_texture().map(|t| t.texture()));
+
+    let mut dropped = Vec::new();
+    if material.alpha_mode() == gltf::material::AlphaMode::Blend {
+        dropped.push("alphaMode BLEND is drawn opaque".to_string());
+    }
+    let mut sets: Vec<u32> = tex_coords.filter(|&set| set != 0).collect();
+    sets.sort_unstable();
+    sets.dedup();
+    for set in sets {
+        dropped.push(format!("texCoord {set} is read as texCoord 0"));
+    }
+    let repeats = |wrap| wrap == gltf::texture::WrappingMode::Repeat;
+    if textures
+        .map(|texture| texture.sampler())
+        .any(|sampler| !repeats(sampler.wrap_s()) || !repeats(sampler.wrap_t()))
+    {
+        dropped.push("a sampler that does not repeat is drawn repeating".to_string());
+    }
+    dropped
 }
 
 fn is_collision(node: &gltf::Node) -> bool {
@@ -532,6 +603,10 @@ fn parse_primitive(
     path: &Path,
 ) -> Result<Option<Mesh>> {
     if primitive.mode() != gltf::mesh::Mode::Triangles {
+        eprintln!(
+            "yeschef: {}: a primitive that is not a triangle list is skipped",
+            path.display()
+        );
         return Ok(None);
     }
     use gltf::Semantic;
@@ -570,11 +645,12 @@ fn parse_primitive(
         bail!("{}: an index is past the last vertex", path.display());
     }
 
-    if world.determinant() < 0.0 {
-        eprintln!(
-            "yeschef: {}: a node mirrors its mesh; the triangle winding is not flipped",
-            path.display()
-        );
+    // A mirror turns the triangles inside out, and the bitangent with them.
+    let mirrored = world.determinant() < 0.0;
+    if mirrored {
+        for triangle in indices.as_chunks_mut::<3>().0 {
+            triangle.swap(1, 2);
+        }
     }
     let normal_matrix = Mat3::from_mat4(*world).inverse().transpose();
     let tangent_matrix = Mat3::from_mat4(*world);
@@ -595,6 +671,7 @@ fn parse_primitive(
             }
             if let (Some(tangents), Some(_)) = (&tangents, &normals) {
                 let [x, y, z, w] = tangents[i];
+                let w = if mirrored { -w } else { w };
                 let direction = (tangent_matrix * Vec3::new(x, y, z)).normalize_or_zero();
                 vertex.tangent = direction.extend(w).to_array();
             }
@@ -653,6 +730,14 @@ fn apply_material(mesh: &mut Mesh, material: &gltf::Material, document: &gltf::D
     mesh.metallic_factor = pbr.metallic_factor();
     mesh.roughness_factor = pbr.roughness_factor();
     mesh.double_sided = material.double_sided();
+    let strength = material
+        .extension_value(EMISSIVE_STRENGTH)
+        .and_then(|ext| ext.get("emissiveStrength"))
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0) as f32;
+    mesh.emissive_factor = material.emissive_factor().map(|channel| channel * strength);
+    mesh.normal_scale = material.normal_texture().map_or(1.0, |t| t.scale());
+    mesh.occlusion_strength = material.occlusion_texture().map_or(1.0, |t| t.strength());
     match material.alpha_mode() {
         gltf::material::AlphaMode::Mask => {
             mesh.alpha_mode = AlphaMode::Mask;
@@ -1118,6 +1203,135 @@ mod tests {
             [1.0, 2.0, 3.0]
         );
         assert_eq!(model.points[1].kind, PointKind::Trigger);
+    }
+
+    /// A triangle with a normal and a tangent on each corner, on a node that
+    /// has `node` as extra properties.
+    fn mirrored_json(node: &str) -> String {
+        let mut bytes = floats(&TRIANGLE);
+        bytes.extend(floats(&[0.0, 0.0, 1.0].repeat(3)));
+        bytes.extend(floats(&[1.0, 0.0, 0.0, 1.0].repeat(3)));
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":120,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":120}}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":0,"byteOffset":36,"componentType":5126,"count":3,"type":"VEC3"}},
+              {{"bufferView":0,"byteOffset":72,"componentType":5126,"count":3,"type":"VEC4"}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TANGENT":2}}}}]}}],
+            "nodes":[{{"mesh":0{node}}}]}}"#,
+            data_uri(&bytes)
+        )
+    }
+
+    #[test]
+    fn a_mirrored_node_flips_the_winding_and_the_tangent_sign() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = mirrored_json(r#","scale":[-1,1,1]"#);
+        let model = load(&write(dir.path(), "a.gltf", json.as_bytes())).unwrap();
+        let mesh = &model.meshes[0];
+        assert_eq!(mesh.indices, [0, 2, 1]);
+        assert_eq!(mesh.vertices[1].position, [-1.0, 0.0, 0.0]);
+        assert_eq!(mesh.vertices[0].tangent, [-1.0, 0.0, 0.0, -1.0]);
+    }
+
+    #[test]
+    fn a_node_that_does_not_mirror_keeps_the_winding() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = mirrored_json(r#","scale":[-1,-1,1]"#);
+        let model = load(&write(dir.path(), "a.gltf", json.as_bytes())).unwrap();
+        assert_eq!(model.meshes[0].indices, [0, 1, 2]);
+        assert_eq!(model.meshes[0].vertices[0].tangent[3], 1.0);
+    }
+
+    #[test]
+    fn a_required_material_extension_must_be_supported() {
+        let required = |name: &str| {
+            let json =
+                format!(r#"{{"asset":{{"version":"2.0"}},"extensionsRequired":["{name}"]}}"#);
+            parse(json.as_bytes()).is_ok()
+        };
+        assert!(required("KHR_materials_clearcoat"));
+        assert!(required("KHR_materials_diffuse_transmission"));
+        assert!(required("KHR_materials_emissive_strength"));
+        assert!(!required("KHR_materials_transmission"));
+        assert!(!required("KHR_materials_unlit"));
+    }
+
+    #[test]
+    fn dropped_material_features_are_listed() {
+        let json = r#"{"asset":{"version":"2.0"},
+            "images":[{"uri":"a.png"}],
+            "samplers":[{"wrapS":33071}],
+            "textures":[{"source":0,"sampler":0},{"source":0}],
+            "materials":[
+              {"alphaMode":"BLEND",
+               "pbrMetallicRoughness":{"baseColorTexture":{"index":1,"texCoord":1}},
+               "emissiveTexture":{"index":0}},
+              {"alphaMode":"MASK"}]}"#;
+        let gltf = parse(json.as_bytes()).unwrap();
+        let materials: Vec<_> = gltf.materials().collect();
+        assert_eq!(
+            dropped_material_features(&materials[0]),
+            [
+                "alphaMode BLEND is drawn opaque",
+                "texCoord 1 is read as texCoord 0",
+                "a sampler that does not repeat is drawn repeating",
+            ]
+        );
+        assert!(dropped_material_features(&materials[1]).is_empty());
+    }
+
+    #[test]
+    fn emissive_normal_and_occlusion_factors_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":36,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,0]}}],
+            "images":[{{"uri":"tex.png"}}],
+            "textures":[{{"source":0}}],
+            "materials":[
+              {{"emissiveFactor":[0.5,0.25,0],
+               "normalTexture":{{"index":0,"scale":0.5}},
+               "occlusionTexture":{{"index":0,"strength":0.25}},
+               "extensions":{{"KHR_materials_emissive_strength":{{"emissiveStrength":4}}}}}},
+              {{"emissiveFactor":[1,1,1]}},
+              {{"normalTexture":{{"index":0}},"occlusionTexture":{{"index":0}}}}],
+            "meshes":[{{"primitives":[
+              {{"attributes":{{"POSITION":0}},"material":0}},
+              {{"attributes":{{"POSITION":0}},"material":1}},
+              {{"attributes":{{"POSITION":0}},"material":2}},
+              {{"attributes":{{"POSITION":0}}}}]}}],
+            "nodes":[{{"mesh":0}}]}}"#,
+            data_uri(&floats(&TRIANGLE))
+        );
+        write(
+            dir.path(),
+            "tex.png",
+            &png_bytes(1, 1, &[255, 255, 255, 255]),
+        );
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        let [strong, plain, untouched, none] = &model.meshes[..] else {
+            panic!("four meshes")
+        };
+        // The strength multiplies the factor.
+        assert_eq!(strong.emissive_factor, [2.0, 1.0, 0.0]);
+        assert_eq!(strong.normal_scale, 0.5);
+        assert_eq!(strong.occlusion_strength, 0.25);
+        assert_eq!(plain.emissive_factor, [1.0; 3]);
+        // The glTF defaults.
+        assert_eq!(untouched.emissive_factor, [0.0; 3]);
+        assert_eq!(
+            (untouched.normal_scale, untouched.occlusion_strength),
+            (1.0, 1.0)
+        );
+        assert_eq!(none.emissive_factor, [0.0; 3]);
+        assert_eq!((none.normal_scale, none.occlusion_strength), (1.0, 1.0));
     }
 
     #[test]

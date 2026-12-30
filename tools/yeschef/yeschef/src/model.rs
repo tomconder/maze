@@ -354,6 +354,9 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
                 double_sided: u32::from(mesh.double_sided),
                 base_color_factor: mesh.base_color_factor,
                 diffuse_transmission: mesh.diffuse_transmission,
+                emissive_factor: mesh.emissive_factor,
+                normal_scale: mesh.normal_scale,
+                occlusion_strength: mesh.occlusion_strength,
                 uv_transforms: mesh.uv_transforms,
                 ..MeshEntry::default()
             },
@@ -495,6 +498,22 @@ mod tests {
         assert_eq!(point.kind, POINT_TRIGGER);
         assert_eq!(&point.name[..5], b"door\0");
         assert_eq!(point.world[12..15], [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn material_factors_reach_the_file() {
+        let mut mesh = grid(2);
+        mesh.emissive_factor = [2.0, 1.0, 0.0];
+        mesh.normal_scale = 0.5;
+        mesh.occlusion_strength = 0.25;
+        let model = Model {
+            meshes: vec![mesh],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        let entry = entry(&bytes, 0);
+        assert_eq!(entry.emissive_factor, [2.0, 1.0, 0.0]);
+        assert_eq!((entry.normal_scale, entry.occlusion_strength), (0.5, 0.25));
     }
 
     #[test]
