@@ -31,6 +31,7 @@ use yeschef_format::{MeshUvTransforms, UvTransform};
 const TEXTURE_TRANSFORM: &str = "KHR_texture_transform";
 const CLEARCOAT: &str = "KHR_materials_clearcoat";
 const DIFFUSE_TRANSMISSION: &str = "KHR_materials_diffuse_transmission";
+const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
 
 /// A mesh node whose name ends in this is collision, not scenery.
 const COLLISION_SUFFIX: &str = "_col";
@@ -117,6 +118,13 @@ pub struct Mesh {
     pub clearcoat_roughness_factor: f32,
     /// rgb is the color, w the factor.
     pub diffuse_transmission: [f32; 4],
+    /// Linear. `emissiveFactor` times `KHR_materials_emissive_strength`. It
+    /// scales the emissive texture, or is the emission with none.
+    pub emissive_factor: [f32; 3],
+    /// Scales the xy of a tangent space normal.
+    pub normal_scale: f32,
+    /// How far the occlusion texture darkens, 0 to 1.
+    pub occlusion_strength: f32,
     pub uv_transforms: MeshUvTransforms,
 }
 
@@ -136,6 +144,9 @@ impl Default for Mesh {
             clearcoat_factor: 0.0,
             clearcoat_roughness_factor: 0.0,
             diffuse_transmission: [1.0, 1.0, 1.0, 0.0],
+            emissive_factor: [0.0; 3],
+            normal_scale: 1.0,
+            occlusion_strength: 1.0,
             uv_transforms: MeshUvTransforms {
                 albedo: IDENTITY,
                 normal: IDENTITY,
@@ -220,7 +231,11 @@ pub fn dependencies(path: &Path) -> Vec<PathBuf> {
 fn supported(extension: &str) -> bool {
     matches!(
         extension,
-        "KHR_mesh_quantization" | "KHR_texture_transform" | CLEARCOAT | DIFFUSE_TRANSMISSION
+        "KHR_mesh_quantization"
+            | "KHR_texture_transform"
+            | CLEARCOAT
+            | DIFFUSE_TRANSMISSION
+            | EMISSIVE_STRENGTH
     )
 }
 
@@ -715,6 +730,14 @@ fn apply_material(mesh: &mut Mesh, material: &gltf::Material, document: &gltf::D
     mesh.metallic_factor = pbr.metallic_factor();
     mesh.roughness_factor = pbr.roughness_factor();
     mesh.double_sided = material.double_sided();
+    let strength = material
+        .extension_value(EMISSIVE_STRENGTH)
+        .and_then(|ext| ext.get("emissiveStrength"))
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0) as f32;
+    mesh.emissive_factor = material.emissive_factor().map(|channel| channel * strength);
+    mesh.normal_scale = material.normal_texture().map_or(1.0, |t| t.scale());
+    mesh.occlusion_strength = material.occlusion_texture().map_or(1.0, |t| t.strength());
     match material.alpha_mode() {
         gltf::material::AlphaMode::Mask => {
             mesh.alpha_mode = AlphaMode::Mask;
@@ -1231,6 +1254,7 @@ mod tests {
         };
         assert!(required("KHR_materials_clearcoat"));
         assert!(required("KHR_materials_diffuse_transmission"));
+        assert!(required("KHR_materials_emissive_strength"));
         assert!(!required("KHR_materials_transmission"));
         assert!(!required("KHR_materials_unlit"));
     }
@@ -1257,6 +1281,57 @@ mod tests {
             ]
         );
         assert!(dropped_material_features(&materials[1]).is_empty());
+    }
+
+    #[test]
+    fn emissive_normal_and_occlusion_factors_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":36,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,0]}}],
+            "images":[{{"uri":"tex.png"}}],
+            "textures":[{{"source":0}}],
+            "materials":[
+              {{"emissiveFactor":[0.5,0.25,0],
+               "normalTexture":{{"index":0,"scale":0.5}},
+               "occlusionTexture":{{"index":0,"strength":0.25}},
+               "extensions":{{"KHR_materials_emissive_strength":{{"emissiveStrength":4}}}}}},
+              {{"emissiveFactor":[1,1,1]}},
+              {{"normalTexture":{{"index":0}},"occlusionTexture":{{"index":0}}}}],
+            "meshes":[{{"primitives":[
+              {{"attributes":{{"POSITION":0}},"material":0}},
+              {{"attributes":{{"POSITION":0}},"material":1}},
+              {{"attributes":{{"POSITION":0}},"material":2}},
+              {{"attributes":{{"POSITION":0}}}}]}}],
+            "nodes":[{{"mesh":0}}]}}"#,
+            data_uri(&floats(&TRIANGLE))
+        );
+        write(
+            dir.path(),
+            "tex.png",
+            &png_bytes(1, 1, &[255, 255, 255, 255]),
+        );
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        let [strong, plain, untouched, none] = &model.meshes[..] else {
+            panic!("four meshes")
+        };
+        // The strength multiplies the factor.
+        assert_eq!(strong.emissive_factor, [2.0, 1.0, 0.0]);
+        assert_eq!(strong.normal_scale, 0.5);
+        assert_eq!(strong.occlusion_strength, 0.25);
+        assert_eq!(plain.emissive_factor, [1.0; 3]);
+        // The glTF defaults.
+        assert_eq!(untouched.emissive_factor, [0.0; 3]);
+        assert_eq!(
+            (untouched.normal_scale, untouched.occlusion_strength),
+            (1.0, 1.0)
+        );
+        assert_eq!(none.emissive_factor, [0.0; 3]);
+        assert_eq!((none.normal_scale, none.occlusion_strength), (1.0, 1.0));
     }
 
     #[test]

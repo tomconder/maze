@@ -23,7 +23,7 @@ constexpr static const uint32_t POINT_SPAWN = 0;
 constexpr static const uint32_t POINT_TRIGGER = 1;
 
 /// Model container version.
-constexpr static const uint32_t ASSET_VERSION = 10;
+constexpr static const uint32_t ASSET_VERSION = 11;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -153,6 +153,12 @@ struct MeshEntry {
   float baseColorFactor[4];
   /// rgb is the color, w the factor.
   float diffuseTransmission[4];
+  /// Linear. Scales the emissive texture, or is the emission with none.
+  float emissiveFactor[3];
+  /// Scales the xy of a tangent space normal.
+  float normalScale;
+  /// How far the occlusion texture darkens, 0 to 1.
+  float occlusionStrength;
   MeshUvTransforms uvTransforms;
 };
 
