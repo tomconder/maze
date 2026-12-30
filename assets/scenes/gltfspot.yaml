@@ -1,0 +1,31 @@
+# Spot and ranged point light test, from tools/scripts/make_light_test.py.
+# Load it with --capture-scene=gltfspot (debug builds).
+
+camera:
+  position: [0.0, 5.0, 11.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: -22.0
+
+lighting:
+  ambient:
+    strength: 0.02
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [0.0, 0.0, 0.0]
+    direction: [-0.3, -0.5, -1.0]
+
+  point:
+    count: 0
+    debugCubeScale: 0.05
+
+objects:
+  - name: floor
+    path: /models/floor.spnga
+    scale: [1.6, 1.0, 0.9]
+
+  - name: lights
+    path: /models/lighttest.spnga
