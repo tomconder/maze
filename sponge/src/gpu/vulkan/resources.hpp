@@ -25,6 +25,9 @@ struct VertexBinding {
 };
 
 // Returns an id above 0. Any thread may call these.
+// Vertex and index data given here is static: it goes to device memory and the
+// call returns when the copy is done. Such a buffer is not mapped and
+// writeBuffer refuses it. Make a buffer that changes with no data.
 uint32_t createBuffer(VkBufferUsageFlags usage, const void* data,
                       std::size_t size);
 // The data of a buffer that is written after it was made, such as a batch of

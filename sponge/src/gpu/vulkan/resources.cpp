@@ -1,5 +1,7 @@
 #include "gpu/vulkan/resources.hpp"
 
+#include "debug/profiler.hpp"
+#include "gpu/vulkan/images.hpp"
 #include "logging/log.hpp"
 
 #include <array>
@@ -51,19 +53,99 @@ Tables& tables() {
 
 std::array<DynamicRing, framesInFlight> dynamicRings;
 
+constexpr VkBufferUsageFlags geometryUsage =
+    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+
+uint32_t addBuffer(const Buffer& buffer) {
+    const std::scoped_lock lock(tables().mutex);
+    tables().buffers.emplace(tables().nextBuffer, buffer);
+    return tables().nextBuffer++;
+}
+
+// The GPU reads geometry on every draw. In host memory that read crosses the
+// PCIe bus, so the buffer is in device memory and a staging buffer carries the
+// data in. The call returns when the copy is done, so the staging buffer can go
+// at once. The destination has no mapping: writeBuffer refuses it.
+uint32_t createDeviceBuffer(const VkBufferUsageFlags usage, const void* data,
+                            const std::size_t size) {
+    SPONGE_PROFILE_SECTION("createDeviceBuffer");
+
+    const uint32_t staging =
+        createBuffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, data, size);
+    Buffer source;
+    if (!findBuffer(staging, source)) {
+        return 0;
+    }
+
+    VkBufferCreateInfo info{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+    info.size  = size;
+    info.usage = usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+
+    VmaAllocationCreateInfo allocation{};
+    allocation.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+
+    Buffer buffer;
+    if (vmaCreateBuffer(state().allocator, &info, &allocation, &buffer.handle,
+                        &buffer.allocation, nullptr) != VK_SUCCESS) {
+        SPONGE_GPU_ERROR("Device buffer of {} bytes failed", size);
+        destroyBuffer(staging);
+        return 0;
+    }
+    buffer.size = size;
+
+    VkMemoryPropertyFlags memoryFlags = 0;
+    vmaGetAllocationMemoryProperties(state().allocator, buffer.allocation,
+                                     &memoryFlags);
+    if ((memoryFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == 0) {
+        SPONGE_GPU_WARN("Vertex or index buffer of {} bytes is in host memory",
+                        size);
+    }
+
+    submitOnce([&](const VkCommandBuffer commands) {
+        const VkBufferCopy region{ 0, 0, size };
+        vkCmdCopyBuffer(commands, source.handle, buffer.handle, 1, &region);
+
+        VkBufferMemoryBarrier2 barrier{
+            VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2
+        };
+        barrier.srcStageMask  = VK_PIPELINE_STAGE_2_COPY_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        barrier.dstStageMask  = VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT |
+                                VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT;
+        barrier.dstAccessMask =
+            VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT;
+        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.buffer              = buffer.handle;
+        barrier.size                = VK_WHOLE_SIZE;
+
+        VkDependencyInfo dependency{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+        dependency.bufferMemoryBarrierCount = 1;
+        dependency.pBufferMemoryBarriers    = &barrier;
+        state().dispatch.cmdPipelineBarrier2KHR(commands, &dependency);
+    });
+    destroyBuffer(staging);
+
+    return addBuffer(buffer);
+}
+
 void release(const Buffer& buffer) {
     vmaDestroyBuffer(state().allocator, buffer.handle, buffer.allocation);
 }
 
 }  // namespace
 
-// Stopgap: every buffer is host visible and mapped, and a write goes straight
-// to it. A write to a buffer the GPU still reads is a race. The ceiling: static
-// data should live in device memory, behind a staging copy, and a buffer that
-// changes each frame needs one copy per frame in flight. The command layer
-// that records the copies is the real fix.
+// Geometry that is made with data is static: it lives in device memory and
+// the data reaches it through a staging copy. Every other buffer is host
+// visible and mapped, and a write goes straight to it. A write to a buffer the
+// GPU still reads is a race, so a buffer that changes goes through
+// writeBuffer, which keeps one copy per frame in flight.
 uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
                       const std::size_t size) {
+    if (data != nullptr && (usage & geometryUsage) != 0) {
+        return createDeviceBuffer(usage, data, size);
+    }
+
     VkBufferCreateInfo info{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
     info.size  = size;
     info.usage = usage;
@@ -83,33 +165,19 @@ uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
     buffer.mapped = result.pMappedData;
     buffer.size   = size;
 
-    // The GPU reads geometry on every draw. In host memory that read crosses
-    // the PCIe bus. AUTO picks the memory by what the GPU offers, so a small
-    // BAR window, or none, puts the buffer there without an error.
-    constexpr VkBufferUsageFlags geometryUsage =
-        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    if ((usage & geometryUsage) != 0) {
-        VkMemoryPropertyFlags memoryFlags = 0;
-        vmaGetAllocationMemoryProperties(state().allocator, buffer.allocation,
-                                         &memoryFlags);
-        if ((memoryFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == 0) {
-            SPONGE_GPU_WARN(
-                "Vertex or index buffer of {} bytes is in host memory", size);
-        }
-    }
     if (data != nullptr) {
         std::memcpy(buffer.mapped, data, size);
+        vmaFlushAllocation(state().allocator, buffer.allocation, 0, size);
     }
 
-    const std::scoped_lock lock(tables().mutex);
-    tables().buffers.emplace(tables().nextBuffer, buffer);
-    return tables().nextBuffer++;
+    return addBuffer(buffer);
 }
 
 void writeBuffer(const uint32_t id, const void* data, const std::size_t size) {
     const std::scoped_lock lock(tables().mutex);
     const auto             found = tables().buffers.find(id);
-    if (found == tables().buffers.end() || size > found->second.size) {
+    if (found == tables().buffers.end() || size > found->second.size ||
+        found->second.mapped == nullptr) {
         SPONGE_GPU_ERROR("Write of {} bytes to buffer {} failed", size, id);
         return;
     }
