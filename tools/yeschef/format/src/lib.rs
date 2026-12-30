@@ -37,7 +37,7 @@ pub const LIGHT_POINT: u32 = 0;
 pub const LIGHT_SPOT: u32 = 1;
 
 /// Model container version.
-pub const ASSET_VERSION: u32 = 12;
+pub const ASSET_VERSION: u32 = 13;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -167,6 +167,11 @@ pub struct MeshEntry {
     pub cluster_offset: u32,
     /// At least 1.
     pub cluster_count: u32,
+    /// `[f32; 16][instance_count]`, column major model matrices. With
+    /// none, the vertices are in world space and the mesh is drawn once.
+    pub instance_offset: u32,
+    /// 0 when the vertices are in world space, else the number of draws.
+    pub instance_count: u32,
     /// Index into the texture table, or -1 when the slot is empty.
     pub texture_index: [i32; TEXTURE_SLOTS],
     pub metallic_factor: f32,
@@ -214,6 +219,6 @@ const _: () = {
     assert!(size_of::<AssetHeader>() == 48);
     assert!(size_of::<PointEntry>() == 100);
     assert!(size_of::<LightEntry>() == 96);
-    assert!(size_of::<MeshEntry>() == 224);
+    assert!(size_of::<MeshEntry>() == 232);
     assert!(size_of::<TextureEntry>() == 8);
 };

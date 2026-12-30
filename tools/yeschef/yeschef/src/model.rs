@@ -334,17 +334,29 @@ fn encode_textures(model: &Model) -> Result<EncodedTextures> {
 /// The bytes of the baked model.
 fn bake(model: &Model) -> Result<Vec<u8>> {
     let baked: Vec<Baked> = model.meshes.par_iter().map(prepare).collect();
+    let instances: Vec<Vec<[f32; 16]>> = model
+        .meshes
+        .iter()
+        .map(|mesh| {
+            mesh.instances
+                .iter()
+                .map(glam::Mat4::to_cols_array)
+                .collect()
+        })
+        .collect();
     let textures = encode_textures(model)?;
 
     let meshes: Vec<FileMesh> = model
         .meshes
         .iter()
         .zip(&baked)
+        .zip(&instances)
         .zip(&textures.mesh_slots)
-        .map(|((mesh, baked), &texture_index)| FileMesh {
+        .map(|(((mesh, baked), instances), &texture_index)| FileMesh {
             vertices: &baked.vertices,
             indices: &baked.indices,
             clusters: &baked.clusters,
+            instances,
             entry: MeshEntry {
                 texture_index,
                 metallic_factor: mesh.metallic_factor,

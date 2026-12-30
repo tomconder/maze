@@ -2,8 +2,10 @@
 //! decoded images. Tangents, packing and the cluster LOD are in `model.rs`.
 //!
 //! The rules:
-//! - Every node that has a mesh bakes its world transform into the vertices.
+//! - A node that has a mesh bakes its world transform into the vertices.
 //!   Nodes are visited in index order, whether or not a scene lists them.
+//!   A mesh that several nodes use, or that `EXT_mesh_gpu_instancing` repeats,
+//!   stays in model space with a matrix per placement.
 //! - Only triangle lists are read, and only `TEXCOORD_0`.
 //! - Authored tangents are kept when the primitive has normals. Otherwise
 //!   `needs_tangents` is set and the tangent stage makes them.
@@ -20,7 +22,7 @@ use crate::bake::read_file;
 use crate::image::{self, Rgba};
 use anyhow::{Context, Result, bail};
 use base64::Engine as _;
-use glam::{Mat3, Mat4, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 use gltf::json::Value;
 use indexmap::IndexMap;
 use rayon::prelude::*;
@@ -33,6 +35,7 @@ const CLEARCOAT: &str = "KHR_materials_clearcoat";
 const DIFFUSE_TRANSMISSION: &str = "KHR_materials_diffuse_transmission";
 const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
 const LIGHTS_PUNCTUAL: &str = "KHR_lights_punctual";
+const MESH_GPU_INSTANCING: &str = "EXT_mesh_gpu_instancing";
 
 /// A mesh node whose name ends in this is collision, not scenery.
 const COLLISION_SUFFIX: &str = "_col";
@@ -127,6 +130,10 @@ pub struct Mesh {
     /// How far the occlusion texture darkens, 0 to 1.
     pub occlusion_strength: f32,
     pub uv_transforms: MeshUvTransforms,
+    /// Empty: the vertices are in world space, and the mesh is drawn once.
+    /// Otherwise they are in model space, and the mesh is drawn once per
+    /// matrix. Every matrix keeps the winding of the vertices.
+    pub instances: Vec<Mat4>,
 }
 
 impl Default for Mesh {
@@ -156,6 +163,7 @@ impl Default for Mesh {
                 metallic_roughness: IDENTITY,
                 diffuse_transmission: IDENTITY,
             },
+            instances: Vec::new(),
         }
     }
 }
@@ -258,6 +266,7 @@ fn supported(extension: &str) -> bool {
             | DIFFUSE_TRANSMISSION
             | EMISSIVE_STRENGTH
             | LIGHTS_PUNCTUAL
+            | MESH_GPU_INSTANCING
     )
 }
 
@@ -312,10 +321,10 @@ pub fn load(path: &Path) -> Result<Model> {
     // authored Z-up (or otherwise offset) render as their node hierarchy
     // intends.
     let world = world_matrices(&gltf)?;
-    let read_nodes = |collision: bool| -> Result<Vec<Mesh>> {
+    let read_collision = || -> Result<Vec<Mesh>> {
         let primitives: Vec<_> = gltf
             .nodes()
-            .filter(|node| is_collision(node) == collision)
+            .filter(is_collision)
             .filter_map(|node| node.mesh().map(|mesh| (world[node.index()], mesh)))
             .flat_map(|(world, mesh)| mesh.primitives().map(move |primitive| (world, primitive)))
             .collect();
@@ -325,8 +334,8 @@ pub fn load(path: &Path) -> Result<Model> {
             .collect::<Result<Vec<_>>>()?;
         Ok(parsed.into_iter().flatten().collect())
     };
-    let mut meshes = read_nodes(false)?;
-    let collision = merge_collision(&read_nodes(true)?);
+    let mut meshes = read_drawn(&gltf, &world, &buffers, path)?;
+    let collision = merge_collision(&read_collision()?);
     let points = named_points(&gltf, &world);
     let lights = punctual_lights(&gltf, &world, path);
 
@@ -472,6 +481,148 @@ fn punctual_lights(gltf: &gltf::Document, world: &[Mat4], path: &Path) -> Vec<Li
             })
         })
         .collect()
+}
+
+/// The matrices a node places its mesh at: its world matrix, or with
+/// `EXT_mesh_gpu_instancing` one per instance, applied inside it.
+fn placements(
+    node: &gltf::Node,
+    world: &Mat4,
+    document: &gltf::Document,
+    buffers: &[Vec<u8>],
+) -> Result<Vec<Mat4>> {
+    let Some(extension) = node.extension_value(MESH_GPU_INSTANCING) else {
+        return Ok(vec![*world]);
+    };
+    let attributes = extension
+        .get("attributes")
+        .and_then(Value::as_object)
+        .with_context(|| {
+            format!(
+                "node {}: {MESH_GPU_INSTANCING} has no attributes",
+                node.index()
+            )
+        })?;
+    let accessor = |name: &str| {
+        attributes
+            .get(name)
+            .and_then(Value::as_u64)
+            .and_then(|index| document.accessors().nth(index as usize))
+    };
+    let translations = accessor("TRANSLATION")
+        .map(|accessor| read_floats::<3>(&accessor, buffers))
+        .transpose()?;
+    let rotations = accessor("ROTATION")
+        .map(|accessor| read_floats::<4>(&accessor, buffers))
+        .transpose()?;
+    let scales = accessor("SCALE")
+        .map(|accessor| read_floats::<3>(&accessor, buffers))
+        .transpose()?;
+    let count = [
+        translations.as_ref().map(Vec::len),
+        rotations.as_ref().map(Vec::len),
+        scales.as_ref().map(Vec::len),
+    ]
+    .into_iter()
+    .flatten()
+    .max()
+    .unwrap_or(0);
+    let at = |values: &Option<Vec<[f32; 3]>>, i: usize, default: Vec3| {
+        values
+            .as_ref()
+            .map_or(default, |values| Vec3::from(values[i]))
+    };
+    let lengths_match = [
+        translations.as_ref().map(Vec::len),
+        rotations.as_ref().map(Vec::len),
+        scales.as_ref().map(Vec::len),
+    ]
+    .into_iter()
+    .flatten()
+    .all(|len| len == count);
+    if !lengths_match {
+        bail!(
+            "node {}: the instance attributes differ in length",
+            node.index()
+        );
+    }
+    Ok((0..count)
+        .map(|i| {
+            let rotation = rotations.as_ref().map_or(Quat::IDENTITY, |values| {
+                Quat::from_array(values[i]).normalize()
+            });
+            *world
+                * Mat4::from_scale_rotation_translation(
+                    at(&scales, i, Vec3::ONE),
+                    rotation,
+                    at(&translations, i, Vec3::ZERO),
+                )
+        })
+        .collect())
+}
+
+/// Every drawn mesh. A glTF mesh that several nodes use, or that a node
+/// instances, is read once in model space with one matrix per placement. The
+/// matrices that mirror get their own copy with the winding flipped, so every
+/// instance of a mesh agrees on the winding. A mesh with one placement has its
+/// world matrix baked into the vertices.
+fn read_drawn(
+    document: &gltf::Document,
+    world: &[Mat4],
+    buffers: &[Vec<u8>],
+    path: &Path,
+) -> Result<Vec<Mesh>> {
+    let mut by_mesh: IndexMap<usize, Vec<Mat4>> = IndexMap::new();
+    for node in document.nodes().filter(|node| !is_collision(node)) {
+        let Some(mesh) = node.mesh() else {
+            continue;
+        };
+        let matrices = placements(&node, &world[node.index()], document, buffers)?;
+        by_mesh.entry(mesh.index()).or_default().extend(matrices);
+    }
+
+    let mut jobs: Vec<(gltf::Primitive, Mat4, Vec<Mat4>)> = Vec::new();
+    for (index, matrices) in by_mesh {
+        let mesh = document.meshes().nth(index).expect("a node names a mesh");
+        if let [only] = matrices[..] {
+            jobs.extend(
+                mesh.primitives()
+                    .map(|primitive| (primitive, only, Vec::new())),
+            );
+            continue;
+        }
+        let (mirrored, upright): (Vec<Mat4>, Vec<Mat4>) = matrices
+            .into_iter()
+            .partition(|matrix| matrix.determinant() < 0.0);
+        let flip = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+        let groups = [
+            (Mat4::IDENTITY, upright),
+            (
+                flip,
+                mirrored.into_iter().map(|matrix| matrix * flip).collect(),
+            ),
+        ];
+        for (bake, instances) in groups {
+            if instances.is_empty() {
+                continue;
+            }
+            jobs.extend(
+                mesh.primitives()
+                    .map(|primitive| (primitive, bake, instances.clone())),
+            );
+        }
+    }
+    let parsed = jobs
+        .par_iter()
+        .map(|(primitive, bake, instances)| {
+            let mesh = parse_primitive(primitive, bake, document, buffers, path)?;
+            Ok(mesh.map(|mesh| Mesh {
+                instances: instances.clone(),
+                ..mesh
+            }))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(parsed.into_iter().flatten().collect())
 }
 
 /// World matrix of every node, by node index.
@@ -1322,6 +1473,83 @@ mod tests {
         assert_eq!(mesh.indices, [0, 2, 1]);
         assert_eq!(mesh.vertices[1].position, [-1.0, 0.0, 0.0]);
         assert_eq!(mesh.vertices[0].tangent, [-1.0, 0.0, 0.0, -1.0]);
+    }
+
+    /// One triangle and two instance translations, (10,0,0) and (0,20,0).
+    fn instancing_json(nodes: &str) -> String {
+        let mut bytes = floats(&TRIANGLE);
+        bytes.extend(floats(&[10.0, 0.0, 0.0, 0.0, 20.0, 0.0]));
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "extensionsUsed":["EXT_mesh_gpu_instancing"],
+            "extensionsRequired":["EXT_mesh_gpu_instancing"],
+            "buffers":[{{"byteLength":60,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":60}}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":0,"byteOffset":36,"componentType":5126,"count":2,"type":"VEC3"}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
+            "nodes":[{nodes}]}}"#,
+            data_uri(&bytes)
+        )
+    }
+
+    fn load_json(json: &str) -> Model {
+        let dir = tempfile::tempdir().unwrap();
+        load(&write(dir.path(), "a.gltf", json.as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn nodes_that_share_a_mesh_store_it_once() {
+        let model = load_json(&instancing_json(
+            r#"{"mesh":0,"translation":[1,0,0]},{"mesh":0,"translation":[0,5,0]}"#,
+        ));
+        assert_eq!(model.meshes.len(), 1);
+        let mesh = &model.meshes[0];
+        assert_eq!(mesh.vertices[1].position, [1.0, 0.0, 0.0]);
+        let places: Vec<_> = mesh.instances.iter().map(|m| m.w_axis.truncate()).collect();
+        assert_eq!(places, [Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 5.0, 0.0)]);
+    }
+
+    #[test]
+    fn a_node_with_one_mesh_use_stays_baked() {
+        let model = load_json(&instancing_json(r#"{"mesh":0,"translation":[1,0,0]}"#));
+        assert!(model.meshes[0].instances.is_empty());
+        assert_eq!(model.meshes[0].vertices[0].position, [1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn gpu_instancing_makes_one_matrix_per_instance() {
+        let model = load_json(&instancing_json(
+            r#"{"mesh":0,"translation":[0,0,1],
+                "extensions":{"EXT_mesh_gpu_instancing":{"attributes":{"TRANSLATION":1}}}}"#,
+        ));
+        assert_eq!(model.meshes.len(), 1);
+        let mesh = &model.meshes[0];
+        assert_eq!(mesh.vertices[1].position, [1.0, 0.0, 0.0]);
+        let places: Vec<_> = mesh.instances.iter().map(|m| m.w_axis.truncate()).collect();
+        assert_eq!(
+            places,
+            [Vec3::new(10.0, 0.0, 1.0), Vec3::new(0.0, 20.0, 1.0)]
+        );
+    }
+
+    #[test]
+    fn mirrored_instances_get_their_own_flipped_copy() {
+        let model = load_json(&instancing_json(
+            r#"{"mesh":0},{"mesh":0,"scale":[-1,1,1],"translation":[4,0,0]}"#,
+        ));
+        assert_eq!(model.meshes.len(), 2);
+        let (upright, mirrored) = (&model.meshes[0], &model.meshes[1]);
+        // With no normals the corners are unwelded in drawing order, so the
+        // swapped winding shows as the second and third corners trading.
+        assert_eq!(upright.vertices[1].position, [1.0, 0.0, 0.0]);
+        assert_eq!(mirrored.vertices[1].position[1], 1.0);
+        // The instance matrix puts the flipped vertices back where the node
+        // places them.
+        let at = mirrored.instances[0].transform_point3(Vec3::from(mirrored.vertices[1].position));
+        assert_eq!(at, Vec3::new(4.0, 1.0, 0.0));
+        assert!(mirrored.instances[0].determinant() > 0.0);
     }
 
     #[test]

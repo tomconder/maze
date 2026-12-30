@@ -72,11 +72,14 @@ struct ParsedMesh {
     // so indices starts with all of LOD0. Empty means one LOD0 range over all
     // of indices.
     std::vector<MeshCluster> clusters;
-    std::optional<uint32_t>  albedo;
-    std::optional<uint32_t>  normal;
-    std::optional<uint32_t>  occlusion;
-    std::optional<uint32_t>  emissive;
-    std::optional<uint32_t>  metallicRoughness;
+    // Empty: the vertices are in world space and the mesh is drawn once.
+    // Otherwise they are in model space, drawn once per matrix.
+    std::vector<glm::mat4>  instances;
+    std::optional<uint32_t> albedo;
+    std::optional<uint32_t> normal;
+    std::optional<uint32_t> occlusion;
+    std::optional<uint32_t> emissive;
+    std::optional<uint32_t> metallicRoughness;
     // KHR_materials_diffuse_transmission strength map; its alpha scales the
     // factor below.
     std::optional<uint32_t> diffuseTransmissionMap;
