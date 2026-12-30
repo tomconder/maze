@@ -1,0 +1,121 @@
+# glTF support plan
+
+The goal is to load a complete game world from glTF: static scenery, collision, lights, spawn points, repeated props and, last, animated characters.
+
+glTF is a source format here. yeschef reads it at build time, and the engine reads only the baked `.spnga`. So each feature belongs to one or more of these layers:
+
+* `tools/yeschef/yeschef/src/import.rs`: read the feature.
+* `tools/yeschef/format`: store it. A layout change needs an `ASSET_VERSION` bump and a new generated header.
+* `sponge/src/render`, `assets/shaders/slang` and `game/src`: use it.
+
+## Supported now
+
+* [x] GLB, and glTF with external files or base64 data URIs
+* [x] Node hierarchy, TRS and matrix. World transforms are baked into the vertices.
+* [x] Triangle lists, with 8, 16 or 32 bit indices or none
+* [x] Interleaved, normalized and sparse accessors, and `KHR_mesh_quantization`
+* [x] `POSITION`, `NORMAL`, `TANGENT` and `TEXCOORD_0`. Missing normals and tangents are generated.
+* [x] Metallic-roughness materials with all five core textures
+* [x] `OPAQUE` and `MASK` alpha modes, and `doubleSided`
+* [x] PNG and JPEG images, baked to BC7 or BC5 with mipmaps
+* [x] `KHR_materials_clearcoat` (factors only) and `KHR_materials_diffuse_transmission`
+* [x] `KHR_texture_transform` offset and scale
+* [x] An error for a required extension that is not supported, except in the `KHR_materials_` family (see phase 1)
+
+## Phase 1: Fix what imports wrong
+
+These load today but give a wrong result, most of them with no message. The golden capture must not change. The helmet has an `emissiveFactor` of 1, so Phase 1 leaves it as it is. Sponza, the floor and the LOD test meshes use none of the other features.
+
+* [ ] Read `emissiveFactor` and multiply the emissive texture by it. A material with a factor and no texture does not glow today.
+* [ ] Read `KHR_materials_emissive_strength` into the same factor. Bloom already works on linear radiance.
+* [ ] Read `normalTexture.scale` and `occlusionTexture.strength`.
+* [ ] Flip the triangle winding when a node mirrors its mesh. The importer only warns.
+* [ ] List the supported `KHR_materials_` extensions by name in `supported()`. It accepts the whole family, so a file that requires `KHR_materials_transmission` loads and looks wrong.
+* [ ] Warn for each feature that is dropped: `BLEND`, a `texCoord` other than 0, a sampler that does not repeat, and primitives that are not triangle lists.
+
+Put the three material factors in one `ASSET_VERSION` bump.
+
+Done when: `EmissiveStrengthTest`, `CompareNormal`, `CompareAmbientOcclusion` and `NegativeScaleTest` look right, and `render_check.py` passes.
+
+## Phase 2: World data
+
+glTF has no collision, spawn points or triggers, so these need a convention. The importer draws every node that has a mesh, so a collision mesh would be visible today.
+
+| Data        | Convention                                        |
+|-------------|---------------------------------------------------|
+| Collision   | A mesh node with a name that ends in `_col`       |
+| Spawn point | An empty node with `extras: { "type": "spawn" }`   |
+| Trigger     | An empty node with `extras: { "type": "trigger" }` |
+
+* [ ] Turn on the `names` and `extras` features of the `gltf` crate.
+* [ ] Bake `_col` meshes as positions and indices only, apart from the drawn meshes.
+* [ ] Bake a table of named points: type, name and world transform.
+* [ ] Use the spawn point for the camera start. The scene YAML wins when it sets a position.
+* [ ] Collide the camera with the baked mesh. The game has no collision code now. Compare Jolt, which has a vcpkg port but is not a dependency now, with a small capsule sweep before writing any.
+
+LODs need no convention, because yeschef builds the cluster LOD hierarchy itself.
+
+Done when: the camera starts at the spawn point and cannot walk through a wall.
+
+## Phase 3: Lights
+
+* [ ] Read `KHR_lights_punctual` point lights: color, intensity, range and position.
+* [ ] Give each light its own range. All point lights share one attenuation index now, and `PointLightGPU` has only color and position. The two padding floats can hold a range without a bigger struct.
+* [ ] Add the lights to the clustered light list, in place of the seeded ellipse when a model has lights.
+* [ ] Add spot lights. The engine has only point and directional lights.
+
+A directional light stays in the scene YAML, since a scene has one sun.
+
+Decide first how glTF units (candela and lux) map to the engine's unitless light colors.
+
+Done when: `LightsPunctualLamp` and `PlaysetLightTest` look right.
+
+## Phase 4: Instancing
+
+Nodes that share a mesh each bake their own copy of its vertices. Scene objects with the same path share a model, but each one is drawn on its own. Foliage and props need better.
+
+* [ ] Store a mesh once, with a list of transforms, when several nodes use it.
+* [ ] Read `EXT_mesh_gpu_instancing` into the same list.
+* [ ] Draw the instances with instanced draws in the main, depth and shadow passes.
+* [ ] Choose the cluster LOD and cull per instance or per group of instances. Measure both.
+
+Done when: `SimpleInstancing` looks right, and a scene with 10,000 props has a before and after table from `capture_timing.txt`.
+
+## Phase 5: Materials
+
+* [ ] `COLOR_0`, which low-poly art often uses in place of textures. It adds 4 bytes to the 28 byte `PackedVertex`, so measure that against a separate stream for the meshes that have it.
+* [ ] `BLEND`: a sorted pass after the opaque one. Blended surfaces stay out of the depth prepass, so check SSAO, SSR and TAA.
+* [ ] `KHR_materials_unlit`, for signs and stylized art.
+* [ ] `KHR_texture_transform` rotation.
+* [ ] Sampler wrap modes. Every model texture repeats now.
+
+Done when: `VertexColorTest`, `AlphaBlendModeTest`, `UnlitTest`, `TextureTransformTest` and `TextureSettingsTest` look right.
+
+## Phase 6: Animation
+
+This is the largest phase. The renderer assumes that nothing moves: the previous model matrices are the current ones, the world bounds are computed once, and the shadow cascades are cached.
+
+* [ ] Node animation first, for doors and platforms: step, linear (slerp for rotations) and cubic spline. This needs nodes that keep their transform instead of baking it.
+* [ ] Write per-frame model matrices, bounds and shadow invalidation. The depth prepass already draws an object with its own velocity when its matrix differs from the previous one, so TAA needs no new pass. The shadow cache compares only the light matrices, cuts and positions, so it ignores a moving object.
+* [ ] Skinning: `JOINTS_0`, `WEIGHTS_0` and inverse bind matrices. Skinned meshes keep LOD0 only at first, because the cluster bounds are static.
+* [ ] Morph targets, only when a character needs them.
+
+Done when: `InterpolationTest`, `SimpleSkin` and `Fox` play correctly, with no TAA ghosting and no stale shadows.
+
+## Not planned
+
+* `KHR_texture_basisu`: textures are already baked to BC7 and BC5 in KTX2. Basis Universal would only make the source files smaller, and it would compress each texture twice.
+* `EXT_meshopt_compression` and `KHR_draco_mesh_compression`: these also only make the source files smaller. If a downloaded asset needs one, take meshopt first, because the `meshopt` crate that yeschef uses has the decoders.
+* Transmission, volume, sheen, iridescence and anisotropy: add one when an asset needs it.
+* Points, lines, strips and fans: exporters write triangle lists.
+
+## Testing
+
+* The models named above are from [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets). Check the license of each one before adding it, and mark it `debug: true` in the manifest.
+* Add a unit test in `import.rs` for each importer change. Its tests already build small glTF files in memory.
+* Run the [glTF Validator](https://github.com/KhronosGroup/glTF-Validator) on each new asset.
+* Run `render_check.py` after each render change.
+
+## Order
+
+Phase 1 is first because the other phases need correct materials. Phases 2 to 5 do not depend on each other. Phase 6 is last because it changes the most.
