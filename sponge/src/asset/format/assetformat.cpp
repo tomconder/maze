@@ -245,6 +245,9 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
                 AlphaMode::Opaque;
         mesh.alphaCutoff = entry.alphaCutoff;
         mesh.doubleSided = entry.doubleSided != 0;
+        mesh.shading = entry.shading == static_cast<uint32_t>(Shading::Unlit) ?
+                           Shading::Unlit :
+                           Shading::Lit;
         copyBytes(mesh.diffuseTransmission, entry.diffuseTransmission);
         copyBytes(mesh.emissiveFactor, entry.emissiveFactor);
         mesh.normalScale       = entry.normalScale;

@@ -37,7 +37,15 @@ pub const LIGHT_POINT: u32 = 0;
 pub const LIGHT_SPOT: u32 = 1;
 
 /// Model container version.
-pub const ASSET_VERSION: u32 = 13;
+/// A vertex color that leaves the albedo as it is.
+pub const COLOR_WHITE: u32 = 0xFFFF_FFFF;
+
+/// Sampler wrap modes. 0 is the default, so a zeroed transform repeats.
+pub const WRAP_REPEAT: u8 = 0;
+pub const WRAP_MIRRORED_REPEAT: u8 = 1;
+pub const WRAP_CLAMP_TO_EDGE: u8 = 2;
+
+pub const ASSET_VERSION: u32 = 17;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -80,14 +88,23 @@ pub struct PackedVertex {
     pub normal: u32,
     /// xyz; w is the bitangent sign, -1 or 1.
     pub tangent: u32,
+    /// glTF `COLOR_0`, linear RGBA as four unsigned normalized bytes, red in the
+    /// lowest. `COLOR_WHITE` when the mesh has none.
+    pub color: u32,
 }
 
-/// KHR_texture_transform offset and scale. Rotation is not supported.
+/// How a mesh samples one of its textures. KHR_texture_transform: the matrix is
+/// `translate(offset) * rotate(rotation) * scale(scale)`; `rotation` is in
+/// radians. `wrap_s` and `wrap_t` are the sampler's `WRAP_*` modes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UvTransform {
     pub offset: [f32; 2],
     pub scale: [f32; 2],
+    pub rotation: f32,
+    pub wrap_s: u8,
+    pub wrap_t: u8,
+    pub padding: [u8; 2],
 }
 
 #[repr(C)]
@@ -184,6 +201,8 @@ pub struct MeshEntry {
     pub alpha_cutoff: f32,
     /// 0 or 1.
     pub double_sided: u32,
+    /// 0 lit, 1 unlit (`KHR_materials_unlit`).
+    pub shading: u32,
     /// Linear RGBA.
     pub base_color_factor: [f32; 4],
     /// rgb is the color, w the factor.
@@ -210,15 +229,16 @@ pub struct TextureEntry {
 // edit.
 const _: () = {
     assert!(ASSET_MAGIC == u64::from_le_bytes(*b"SPNGA\0\0\0"));
-    assert!(size_of::<PackedVertex>() == 28);
+    assert!(size_of::<PackedVertex>() == 32);
     assert!(offset_of!(PackedVertex, tangent) == 24);
+    assert!(offset_of!(PackedVertex, color) == 28);
     assert!(size_of::<ClusterBounds>() == 20);
     assert!(size_of::<MeshCluster>() == 52);
-    assert!(size_of::<UvTransform>() == 16);
-    assert!(size_of::<MeshUvTransforms>() == 96);
+    assert!(size_of::<UvTransform>() == 24);
+    assert!(size_of::<MeshUvTransforms>() == 144);
     assert!(size_of::<AssetHeader>() == 48);
     assert!(size_of::<PointEntry>() == 100);
     assert!(size_of::<LightEntry>() == 96);
-    assert!(size_of::<MeshEntry>() == 232);
+    assert!(size_of::<MeshEntry>() == 284);
     assert!(size_of::<TextureEntry>() == 8);
 };

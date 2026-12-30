@@ -45,7 +45,8 @@ public:
          float alphaCutoff = 0.F, bool doubleSided = false,
          const MeshUVTransforms& uvTransforms   = {},
          const glm::vec3&        emissiveFactor = glm::vec3(0.F),
-         float normalScale = 1.F, float occlusionStrength = 1.F);
+         float normalScale = 1.F, float occlusionStrength = 1.F,
+         sponge::asset::Shading shading = sponge::asset::Shading::Lit);
     // Sets the material and draws this mesh's range of the model's shared
     // vertex and index buffers. The caller binds the model's VAO first. The
     // PBR program always gets its full material. Any other program gets only
@@ -178,29 +179,36 @@ private:
     // The material uniforms draw() sets on every draw, found once.
     struct MaterialUniforms {
         using Handle = gpu::Shader::UniformHandle;
-        Handle hasNoTexture;
-        Handle albedoUV;
-        Handle hasNormalMap;
-        Handle normalUV;
-        Handle hasAOMap;
-        Handle occlusionUV;
-        Handle hasEmissiveMap;
-        Handle emissiveUV;
-        Handle metallicFactor;
-        Handle roughnessFactor;
-        Handle clearcoatFactor;
-        Handle clearcoatRoughnessFactor;
-        Handle baseColorFactor;
-        Handle alphaCutoff;
-        Handle diffuseTransmission;
-        Handle emissiveFactor;
-        Handle normalScale;
-        Handle occlusionStrength;
-        Handle hasDiffuseTransmissionMap;
-        Handle diffuseTransmissionUV;
-        Handle hasMetallicRoughnessMap;
-        Handle metallicRoughnessUV;
-        Handle lodLevel;
+        // A texture transform is two uniforms: offset and scale, and the
+        // (cos, sin) of the rotation.
+        struct UVHandles {
+            Handle transform;
+            Handle rotation;
+        };
+        Handle    hasNoTexture;
+        UVHandles albedoUV;
+        Handle    hasNormalMap;
+        UVHandles normalUV;
+        Handle    hasAOMap;
+        UVHandles occlusionUV;
+        Handle    hasEmissiveMap;
+        UVHandles emissiveUV;
+        Handle    metallicFactor;
+        Handle    roughnessFactor;
+        Handle    clearcoatFactor;
+        Handle    clearcoatRoughnessFactor;
+        Handle    baseColorFactor;
+        Handle    alphaCutoff;
+        Handle    diffuseTransmission;
+        Handle    emissiveFactor;
+        Handle    normalScale;
+        Handle    occlusionStrength;
+        Handle    unlit;
+        Handle    hasDiffuseTransmissionMap;
+        UVHandles diffuseTransmissionUV;
+        Handle    hasMetallicRoughnessMap;
+        UVHandles metallicRoughnessUV;
+        Handle    lodLevel;
     };
     static MaterialUniforms materialUniforms;
 
@@ -225,6 +233,7 @@ private:
     sponge::asset::AlphaMode                   alphaMode;
     float                                      alphaCutoff;
     bool                                       doubleSided;
+    sponge::asset::Shading                     shading;
     MeshUVTransforms                           uvTransforms;
     sponge::math::AABB                         bounds;
     // The vertex bounds, before any instance moves them.

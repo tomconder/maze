@@ -286,6 +286,14 @@ void Shader::setFloat(const UniformHandle handle, const float value) const {
     }
 }
 
+void Shader::setFloat2(const UniformHandle handle,
+                       const glm::vec2&    value) const {
+    if (handle.valid()) {
+        writeUBO(uboBlocks[static_cast<size_t>(handle.block)], handle.offset,
+                 glm::value_ptr(value), sizeof(value));
+    }
+}
+
 void Shader::setFloat3(const UniformHandle handle,
                        const glm::vec3&    value) const {
     if (handle.valid()) {

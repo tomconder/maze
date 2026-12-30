@@ -44,6 +44,12 @@ const NORMAL_WEIGHTS: [f32; 3] = [0.5; 3];
 /// are.
 const PROTECTED_ATTRIBUTES: u32 = 0b11111;
 
+/// A mesh with vertex colors also steers the simplifier by the color, so a
+/// simplified cluster keeps its gradients, and protects its seams. The UVs
+/// have no weight; they are here so the protection reaches them.
+const COLOR_WEIGHTS: [f32; 8] = [0.5, 0.5, 0.5, 0.0, 0.0, 0.5, 0.5, 0.5];
+const COLOR_PROTECTED_ATTRIBUTES: u32 = 0b1111_1111;
+
 /// Overdraw may cost this much vertex cache efficiency.
 const OVERDRAW_THRESHOLD: f32 = 1.05;
 
@@ -148,23 +154,34 @@ fn lock_open_borders(vertices: &[Vertex], indices: &[u32]) -> Vec<SimplifyVertex
 
 /// The cluster hierarchy over `indices`, which it rewrites in cluster order.
 fn build_clusters(vertices: &mut Vec<Vertex>, indices: &mut Vec<u32>) -> Vec<MeshCluster> {
-    // normal xyz, then uv
+    // normal xyz, then uv, then the color rgb of a mesh that has one
+    let colored = vertices.iter().any(|v| v.color != Vertex::default().color);
     let attributes: Vec<f32> = vertices
         .iter()
         .flat_map(|v| {
             let [x, y, z] = v.normal;
-            [x, y, z, v.tex_coords[0], v.tex_coords[1]]
+            let [r, g, b, _] = v.color;
+            let mut attributes = vec![x, y, z, v.tex_coords[0], v.tex_coords[1]];
+            if colored {
+                attributes.extend([r, g, b]);
+            }
+            attributes
         })
         .collect();
+    let (floats, weights, protected) = if colored {
+        (8, &COLOR_WEIGHTS[..], COLOR_PROTECTED_ATTRIBUTES)
+    } else {
+        (5, &NORMAL_WEIGHTS[..], PROTECTED_ATTRIBUTES)
+    };
     let locks = lock_open_borders(vertices, indices);
     let adapter = VertexDataAdapter::new(typed_to_bytes(vertices), size_of::<Vertex>(), 0)
         .expect("a vertex is a whole number of floats");
     let mesh = ClodMesh {
         vertex_attributes: &attributes,
-        vertex_attributes_stride: 5 * size_of::<f32>(),
+        vertex_attributes_stride: floats * size_of::<f32>(),
         vertex_lock: Some(&locks),
-        attribute_weights: &NORMAL_WEIGHTS,
-        attribute_protect_mask: PROTECTED_ATTRIBUTES,
+        attribute_weights: weights,
+        attribute_protect_mask: protected,
         ..ClodMesh::new(indices, &adapter)
     };
 
@@ -212,6 +229,12 @@ fn quantize_snorm(v: f32, n: u32) -> i32 {
     (v.clamp(-1.0, 1.0) * scale + round) as i32
 }
 
+/// Four unsigned normalized bytes, red in the lowest.
+fn pack_unorm8x4(v: [f32; 4]) -> u32 {
+    let byte = |f: f32| (f.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
+    byte(v[0]) | byte(v[1]) << 8 | byte(v[2]) << 16 | byte(v[3]) << 24
+}
+
 /// x, y, z in 10 bits each and w in 2, in packed 2_10_10_10 bit order.
 fn pack_snorm_1010102(v: [f32; 4]) -> u32 {
     let bits = |f: f32, n: u32| (quantize_snorm(f, n) as u32) & ((1 << n) - 1);
@@ -241,6 +264,7 @@ fn prepare(mesh: &Mesh) -> Baked {
             tex_coords: v.tex_coords,
             normal: pack_snorm_1010102([v.normal[0], v.normal[1], v.normal[2], 0.0]),
             tangent: pack_snorm_1010102(v.tangent),
+            color: pack_unorm8x4(v.color),
         })
         .collect();
     Baked {
@@ -366,6 +390,7 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
                 alpha_mode: mesh.alpha_mode as u32,
                 alpha_cutoff: mesh.alpha_cutoff,
                 double_sided: u32::from(mesh.double_sided),
+                shading: mesh.shading as u32,
                 base_color_factor: mesh.base_color_factor,
                 diffuse_transmission: mesh.diffuse_transmission,
                 emissive_factor: mesh.emissive_factor,
@@ -456,6 +481,7 @@ mod tests {
                     normal: [0.0, 0.0, 1.0],
                     tangent: [0.0; 4],
                     tex_coords: [x / size as f32, y / size as f32],
+                    ..Vertex::default()
                 }
             })
             .collect();
@@ -495,6 +521,13 @@ mod tests {
             signed as f32 / 511.0
         };
         [field(0), field(10), field(20)]
+    }
+
+    #[test]
+    fn a_vertex_color_packs_to_four_bytes() {
+        assert_eq!(pack_unorm8x4([1.0; 4]), yeschef_format::COLOR_WHITE);
+        assert_eq!(pack_unorm8x4([1.0, 0.0, 0.5, 2.0]), 0xFF80_00FF);
+        assert_eq!(pack_unorm8x4([-1.0, 0.0, 0.0, 0.0]), 0);
     }
 
     #[test]

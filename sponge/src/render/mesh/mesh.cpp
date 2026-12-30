@@ -6,10 +6,12 @@
 
 #include <glm/glm.hpp>
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -22,6 +24,11 @@ constexpr uint8_t emissiveTextureUnit          = 8;
 constexpr uint8_t metallicRoughnessTextureUnit = 9;
 // 10 to 13 are the SSAO, scene copy, probe and depth units mazelayer binds.
 constexpr uint8_t diffuseTransmissionTextureUnit = 14;
+
+// The shader takes (cos, sin) of the rotation, so it needs no trigonometry.
+glm::vec2 rotationVector(const sponge::asset::UVTransform& uv) {
+    return { std::cos(uv.rotation), std::sin(uv.rotation) };
+}
 }  // namespace
 
 namespace sponge::render {
@@ -50,7 +57,8 @@ Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
            const sponge::asset::AlphaMode alphaMode, const float alphaCutoff,
            const bool doubleSided, const MeshUVTransforms& uvTransforms,
            const glm::vec3& emissiveFactor, const float normalScale,
-           const float occlusionStrength) :
+           const float                  occlusionStrength,
+           const sponge::asset::Shading shading) :
     textures(std::move(textures)),
     normalTexture(std::move(normalTexture)),
     occlusionTexture(std::move(occlusionTexture)),
@@ -69,6 +77,7 @@ Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
     alphaMode(alphaMode),
     alphaCutoff(alphaCutoff),
     doubleSided(doubleSided),
+    shading(shading),
     uvTransforms(uvTransforms) {
     this->indices     = std::move(indices);
     this->numIndices  = numIndices;
@@ -118,17 +127,25 @@ void Mesh::initShader() {
         .vertexShader   = "pbr.vert",
         .fragmentShader = "pbr.frag",
     };
-    defaultShader    = AssetManager::createShader(shaderCreateInfo);
-    meshProgramId    = defaultShader->getId();
+    defaultShader = AssetManager::createShader(shaderCreateInfo);
+    meshProgramId = defaultShader->getId();
+    const auto uv = [](const std::string_view texture) {
+        return MaterialUniforms::UVHandles{
+            .transform = defaultShader->findUniform(std::string(texture) +
+                                                    "UVTransform"),
+            .rotation =
+                defaultShader->findUniform(std::string(texture) + "UVRotation"),
+        };
+    };
     materialUniforms = {
         .hasNoTexture    = defaultShader->findUniform("hasNoTexture"),
-        .albedoUV        = defaultShader->findUniform("albedoUVTransform"),
+        .albedoUV        = uv("albedo"),
         .hasNormalMap    = defaultShader->findUniform("hasNormalMap"),
-        .normalUV        = defaultShader->findUniform("normalUVTransform"),
+        .normalUV        = uv("normal"),
         .hasAOMap        = defaultShader->findUniform("hasAOMap"),
-        .occlusionUV     = defaultShader->findUniform("occlusionUVTransform"),
+        .occlusionUV     = uv("occlusion"),
         .hasEmissiveMap  = defaultShader->findUniform("hasEmissiveMap"),
-        .emissiveUV      = defaultShader->findUniform("emissiveUVTransform"),
+        .emissiveUV      = uv("emissive"),
         .metallicFactor  = defaultShader->findUniform("metallicFactor"),
         .roughnessFactor = defaultShader->findUniform("roughnessFactor"),
         .clearcoatFactor = defaultShader->findUniform("clearcoatFactor"),
@@ -141,15 +158,14 @@ void Mesh::initShader() {
         .emissiveFactor    = defaultShader->findUniform("emissiveFactor"),
         .normalScale       = defaultShader->findUniform("normalScale"),
         .occlusionStrength = defaultShader->findUniform("occlusionStrength"),
+        .unlit             = defaultShader->findUniform("unlit"),
         .hasDiffuseTransmissionMap =
             defaultShader->findUniform("hasDiffuseTransmissionMap"),
-        .diffuseTransmissionUV =
-            defaultShader->findUniform("diffuseTransmissionUVTransform"),
+        .diffuseTransmissionUV = uv("diffuseTransmission"),
         .hasMetallicRoughnessMap =
             defaultShader->findUniform("hasMetallicRoughnessMap"),
-        .metallicRoughnessUV =
-            defaultShader->findUniform("metallicRoughnessUVTransform"),
-        .lodLevel = defaultShader->findUniform("lodLevel"),
+        .metallicRoughnessUV = uv("metallicRoughness"),
+        .lodLevel            = defaultShader->findUniform("lodLevel"),
     };
 }
 
@@ -168,10 +184,12 @@ size_t
 
     if (shader->getId() == meshProgramId) {
         shader->beginBatch();
-        const auto& u     = materialUniforms;
-        const auto  setUV = [&shader](const Shader::UniformHandle handle,
-                                      const UVTransform&          uv) {
-            shader->setFloat4(handle, glm::vec4(uv.offset, uv.scale));
+        const auto& u    = materialUniforms;
+        const auto setUV = [&shader](const MaterialUniforms::UVHandles& handles,
+                                     const UVTransform&                 uv) {
+            shader->setFloat4(handles.transform,
+                              glm::vec4(uv.offset, uv.scale));
+            shader->setFloat2(handles.rotation, rotationVector(uv));
         };
 
         const auto setMap =
@@ -209,6 +227,7 @@ size_t
         shader->setFloat3(u.emissiveFactor, emissiveFactor);
         shader->setFloat(u.normalScale, normalScale);
         shader->setFloat(u.occlusionStrength, occlusionStrength);
+        shader->setBoolean(u.unlit, shading == sponge::asset::Shading::Unlit);
         setMap(u.hasDiffuseTransmissionMap, diffuseTransmissionTexture,
                diffuseTransmissionTextureUnit);
         setUV(u.diffuseTransmissionUV, uvTransforms.diffuseTransmission);
@@ -225,6 +244,7 @@ size_t
         shader->setBoolean("hasNoTexture", textures.empty());
         const auto& uv = uvTransforms.albedo;
         shader->setFloat4("albedoUVTransform", glm::vec4(uv.offset, uv.scale));
+        shader->setFloat2("albedoUVRotation", rotationVector(uv));
         if (!textures.empty()) {
             textures.at(0)->bind(0);
         }

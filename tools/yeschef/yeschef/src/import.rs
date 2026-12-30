@@ -28,12 +28,15 @@ use indexmap::IndexMap;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use yeschef_format::{MeshUvTransforms, UvTransform};
+use yeschef_format::{
+    MeshUvTransforms, UvTransform, WRAP_CLAMP_TO_EDGE, WRAP_MIRRORED_REPEAT, WRAP_REPEAT,
+};
 
 const TEXTURE_TRANSFORM: &str = "KHR_texture_transform";
 const CLEARCOAT: &str = "KHR_materials_clearcoat";
 const DIFFUSE_TRANSMISSION: &str = "KHR_materials_diffuse_transmission";
 const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
+const UNLIT: &str = "KHR_materials_unlit";
 const LIGHTS_PUNCTUAL: &str = "KHR_lights_punctual";
 const MESH_GPU_INSTANCING: &str = "EXT_mesh_gpu_instancing";
 
@@ -47,7 +50,7 @@ const TRIGGER_TYPE: &str = "trigger";
 /// Plain floats with no padding, so the mesh optimizer can compare vertices
 /// byte by byte.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
@@ -55,6 +58,20 @@ pub struct Vertex {
     /// the mesh has `needs_tangents`.
     pub tangent: [f32; 4],
     pub tex_coords: [f32; 2],
+    /// Linear RGBA, `COLOR_0`. White when the primitive has none.
+    pub color: [f32; 4],
+}
+
+impl Default for Vertex {
+    fn default() -> Self {
+        Self {
+            position: [0.0; 3],
+            normal: [0.0; 3],
+            tangent: [0.0; 4],
+            tex_coords: [0.0; 2],
+            color: [1.0; 4],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -62,6 +79,13 @@ pub enum AlphaMode {
     #[default]
     Opaque = 0,
     Mask = 1,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shading {
+    #[default]
+    Lit = 0,
+    Unlit = 1,
 }
 
 /// Places in `Model::images`. A slot is `None` when the material has no such
@@ -118,6 +142,7 @@ pub struct Mesh {
     /// For `Mask` only, else 0.
     pub alpha_cutoff: f32,
     pub double_sided: bool,
+    pub shading: Shading,
     pub clearcoat_factor: f32,
     pub clearcoat_roughness_factor: f32,
     /// rgb is the color, w the factor.
@@ -149,6 +174,7 @@ impl Default for Mesh {
             alpha_mode: AlphaMode::Opaque,
             alpha_cutoff: 0.0,
             double_sided: false,
+            shading: Shading::Lit,
             clearcoat_factor: 0.0,
             clearcoat_roughness_factor: 0.0,
             diffuse_transmission: [1.0, 1.0, 1.0, 0.0],
@@ -226,6 +252,10 @@ pub struct Model {
 const IDENTITY: UvTransform = UvTransform {
     offset: [0.0, 0.0],
     scale: [1.0, 1.0],
+    rotation: 0.0,
+    wrap_s: WRAP_REPEAT,
+    wrap_t: WRAP_REPEAT,
+    padding: [0; 2],
 };
 
 /// The files `path` reads besides itself: external buffers and images. Empty
@@ -265,6 +295,7 @@ fn supported(extension: &str) -> bool {
             | CLEARCOAT
             | DIFFUSE_TRANSMISSION
             | EMISSIVE_STRENGTH
+            | UNLIT
             | LIGHTS_PUNCTUAL
             | MESH_GPU_INSTANCING
     )
@@ -374,12 +405,6 @@ fn dropped_material_features(material: &gltf::Material) -> Vec<String> {
         .map(|info| info.tex_coord())
         .chain(material.normal_texture().map(|t| t.tex_coord()))
         .chain(material.occlusion_texture().map(|t| t.tex_coord()));
-    let textures = infos
-        .iter()
-        .flatten()
-        .map(|info| info.texture())
-        .chain(material.normal_texture().map(|t| t.texture()))
-        .chain(material.occlusion_texture().map(|t| t.texture()));
 
     let mut dropped = Vec::new();
     if material.alpha_mode() == gltf::material::AlphaMode::Blend {
@@ -390,13 +415,6 @@ fn dropped_material_features(material: &gltf::Material) -> Vec<String> {
     sets.dedup();
     for set in sets {
         dropped.push(format!("texCoord {set} is read as texCoord 0"));
-    }
-    let repeats = |wrap| wrap == gltf::texture::WrappingMode::Repeat;
-    if textures
-        .map(|texture| texture.sampler())
-        .any(|sampler| !repeats(sampler.wrap_s()) || !repeats(sampler.wrap_t()))
-    {
-        dropped.push("a sampler that does not repeat is drawn repeating".to_string());
     }
     dropped
 }
@@ -698,9 +716,22 @@ struct View {
 }
 
 fn view(texture: gltf::Texture, transform: Option<&Value>) -> View {
+    let sampler = texture.sampler();
     View {
         image: texture.source().index() as u32,
-        uv: uv_transform(transform),
+        uv: UvTransform {
+            wrap_s: wrap_mode(sampler.wrap_s()),
+            wrap_t: wrap_mode(sampler.wrap_t()),
+            ..uv_transform(transform)
+        },
+    }
+}
+
+fn wrap_mode(wrap: gltf::texture::WrappingMode) -> u8 {
+    match wrap {
+        gltf::texture::WrappingMode::Repeat => WRAP_REPEAT,
+        gltf::texture::WrappingMode::MirroredRepeat => WRAP_MIRRORED_REPEAT,
+        gltf::texture::WrappingMode::ClampToEdge => WRAP_CLAMP_TO_EDGE,
     }
 }
 
@@ -712,21 +743,19 @@ fn pair(value: Option<&Value>, default: [f32; 2]) -> [f32; 2] {
     ]
 }
 
-/// KHR_texture_transform offset and scale. Rotation is not supported.
+/// KHR_texture_transform offset, rotation and scale.
 fn uv_transform(transform: Option<&Value>) -> UvTransform {
     let Some(transform) = transform else {
         return IDENTITY;
     };
-    if transform
-        .get("rotation")
-        .and_then(Value::as_f64)
-        .is_some_and(|rotation| rotation != 0.0)
-    {
-        eprintln!("yeschef: KHR_texture_transform rotation is not supported; ignoring");
-    }
     UvTransform {
         offset: pair(transform.get("offset"), IDENTITY.offset),
         scale: pair(transform.get("scale"), IDENTITY.scale),
+        rotation: transform
+            .get("rotation")
+            .and_then(Value::as_f64)
+            .map_or(IDENTITY.rotation, |rotation| rotation as f32),
+        ..IDENTITY
     }
 }
 
@@ -795,6 +824,18 @@ where
     }
 }
 
+/// `COLOR_0` as RGBA. A vec3 color has an alpha of 1.
+fn read_colors(accessor: &gltf::Accessor, buffers: &[Vec<u8>]) -> Result<Vec<[f32; 4]>> {
+    match accessor.dimensions() {
+        gltf::accessor::Dimensions::Vec3 => Ok(read_floats::<3>(accessor, buffers)?
+            .into_iter()
+            .map(|[r, g, b]| [r, g, b, 1.0])
+            .collect()),
+        gltf::accessor::Dimensions::Vec4 => read_floats::<4>(accessor, buffers),
+        other => bail!("COLOR_0 is {other:?}, not a vec3 or vec4"),
+    }
+}
+
 /// Checks an attribute against the position count.
 fn attribute<T>(values: Option<Vec<T>>, count: usize, what: &str) -> Result<Option<Vec<T>>> {
     match values {
@@ -842,7 +883,12 @@ fn parse_primitive(
         .get(&Semantic::TexCoords(0))
         .map(|accessor| read_floats::<2>(&accessor, buffers))
         .transpose()?;
+    let colors = primitive
+        .get(&Semantic::Colors(0))
+        .map(|accessor| read_colors(&accessor, buffers))
+        .transpose()?;
     let normals = attribute(normals, count, "NORMAL")?;
+    let colors = attribute(colors, count, "COLOR_0")?;
     let tangents = attribute(tangents, count, "TANGENT")?;
     let tex_coords = attribute(tex_coords, count, "TEXCOORD_0")?;
 
@@ -873,6 +919,9 @@ fn parse_primitive(
             };
             if let Some(coords) = &tex_coords {
                 vertex.tex_coords = coords[i];
+            }
+            if let Some(colors) = &colors {
+                vertex.color = colors[i];
             }
             if let Some(normals) = &normals {
                 vertex.normal = (normal_matrix * Vec3::from(normals[i]))
@@ -940,6 +989,9 @@ fn apply_material(mesh: &mut Mesh, material: &gltf::Material, document: &gltf::D
     mesh.metallic_factor = pbr.metallic_factor();
     mesh.roughness_factor = pbr.roughness_factor();
     mesh.double_sided = material.double_sided();
+    if material.extension_value(UNLIT).is_some() {
+        mesh.shading = Shading::Unlit;
+    }
     let strength = material
         .extension_value(EMISSIVE_STRENGTH)
         .and_then(|ext| ext.get("emissiveStrength"))
@@ -1206,10 +1258,11 @@ mod tests {
             "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
                 "min":[0,0,0],"max":[1,1,0]}}],
             "images":[{{"uri":"tex.png"}},{{"uri":"tex.png"}},{{"uri":"bad.png"}}],
-            "textures":[{{"source":0}},{{"source":1}},{{"source":2}}],
+            "samplers":[{{"wrapS":33071,"wrapT":33648}}],
+            "textures":[{{"source":0,"sampler":0}},{{"source":1}},{{"source":2}}],
             "materials":[
               {{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0,
-                  "extensions":{{"KHR_texture_transform":{{"offset":[0.5,0.25],"scale":[2,3]}}}}}},
+                  "extensions":{{"KHR_texture_transform":{{"offset":[0.5,0.25],"scale":[2,3],"rotation":0.5}}}}}},
                  "metallicFactor":0.25}},
                "alphaMode":"MASK","doubleSided":true,
                "emissiveTexture":{{"index":2}}}},
@@ -1242,6 +1295,10 @@ mod tests {
         assert_eq!(second.textures.normal, Some(0));
         assert_eq!(first.uv_transforms.albedo.offset, [0.5, 0.25]);
         assert_eq!(first.uv_transforms.albedo.scale, [2.0, 3.0]);
+        assert_eq!(first.uv_transforms.albedo.rotation, 0.5);
+        assert_eq!(first.uv_transforms.albedo.wrap_s, WRAP_CLAMP_TO_EDGE);
+        assert_eq!(first.uv_transforms.albedo.wrap_t, WRAP_MIRRORED_REPEAT);
+        assert_eq!(second.uv_transforms.normal.wrap_s, WRAP_REPEAT);
         assert_eq!(first.uv_transforms.normal, IDENTITY);
         assert_eq!(first.metallic_factor, 0.25);
         assert_eq!(first.alpha_mode, AlphaMode::Mask);
@@ -1572,15 +1629,14 @@ mod tests {
         assert!(required("KHR_materials_diffuse_transmission"));
         assert!(required("KHR_materials_emissive_strength"));
         assert!(!required("KHR_materials_transmission"));
-        assert!(!required("KHR_materials_unlit"));
+        assert!(required("KHR_materials_unlit"));
     }
 
     #[test]
     fn dropped_material_features_are_listed() {
         let json = r#"{"asset":{"version":"2.0"},
             "images":[{"uri":"a.png"}],
-            "samplers":[{"wrapS":33071}],
-            "textures":[{"source":0,"sampler":0},{"source":0}],
+            "textures":[{"source":0},{"source":0}],
             "materials":[
               {"alphaMode":"BLEND",
                "pbrMetallicRoughness":{"baseColorTexture":{"index":1,"texCoord":1}},
@@ -1593,7 +1649,6 @@ mod tests {
             [
                 "alphaMode BLEND is drawn opaque",
                 "texCoord 1 is read as texCoord 0",
-                "a sampler that does not repeat is drawn repeating",
             ]
         );
         assert!(dropped_material_features(&materials[1]).is_empty());
@@ -1648,6 +1703,73 @@ mod tests {
         );
         assert_eq!(none.emissive_factor, [0.0; 3]);
         assert_eq!((none.normal_scale, none.occlusion_strength), (1.0, 1.0));
+    }
+
+    #[test]
+    fn vertex_colors_are_read_as_rgba() {
+        let dir = tempfile::tempdir().unwrap();
+        // Positions, then three vec4 unsigned byte colors, normalized.
+        let mut buffer = floats(&TRIANGLE);
+        buffer.extend([255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0]);
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":48,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}},
+                           {{"buffer":0,"byteOffset":36,"byteLength":12}}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":1,"componentType":5121,"normalized":true,"count":3,"type":"VEC4"}}],
+            "meshes":[{{"primitives":[
+              {{"attributes":{{"POSITION":0,"COLOR_0":1}}}},
+              {{"attributes":{{"POSITION":0}}}}]}}],
+            "nodes":[{{"mesh":0}}]}}"#,
+            data_uri(&buffer)
+        );
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        let [colored, plain] = &model.meshes[..] else {
+            panic!("two meshes")
+        };
+        let colors: Vec<_> = colored.vertices.iter().map(|v| v.color).collect();
+        assert_eq!(
+            colors,
+            [
+                [1.0, 0.0, 0.0, 1.0],
+                [0.0, 1.0, 0.0, 128.0 / 255.0],
+                [0.0, 0.0, 1.0, 0.0]
+            ]
+        );
+        // No COLOR_0 leaves the albedo as it is.
+        assert!(plain.vertices.iter().all(|v| v.color == [1.0; 4]));
+    }
+
+    #[test]
+    fn an_unlit_material_is_marked_unlit() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "extensionsRequired":["KHR_materials_unlit"],
+            "buffers":[{{"byteLength":36,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,0]}}],
+            "materials":[
+              {{"extensions":{{"KHR_materials_unlit":{{}}}}}},
+              {{}}],
+            "meshes":[{{"primitives":[
+              {{"attributes":{{"POSITION":0}},"material":0}},
+              {{"attributes":{{"POSITION":0}},"material":1}}]}}],
+            "nodes":[{{"mesh":0}}]}}"#,
+            data_uri(&floats(&TRIANGLE))
+        );
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        let [unlit, lit] = &model.meshes[..] else {
+            panic!("two meshes")
+        };
+        assert_eq!(unlit.shading, Shading::Unlit);
+        assert_eq!(lit.shading, Shading::Lit);
     }
 
     #[test]

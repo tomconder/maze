@@ -17,6 +17,9 @@ enum LoadFlag : uint8_t {
     Pixelated = BIT(0),
 };
 
+// How a sample outside 0 to 1 reads. A pixelated texture always clamps.
+enum class TextureWrap : uint8_t { Repeat, MirroredRepeat, ClampToEdge };
+
 struct TextureCreateInfo {
     std::string name;
     // An asset name, relative to the asset root.
@@ -24,6 +27,8 @@ struct TextureCreateInfo {
     // A whole KTX2 file. Takes precedence over path.
     std::span<const uint8_t> ktx2{};
     const LoadFlag           loadFlag = None;
+    const TextureWrap        wrapS    = TextureWrap::Repeat;
+    const TextureWrap        wrapT    = TextureWrap::Repeat;
 };
 
 class Texture final {
@@ -54,7 +59,8 @@ private:
     uint32_t height = 0;
 
     void loadFromFile(const std::string& assetName, uint8_t flag);
-    void loadFromKtx2(std::span<const uint8_t> bytes, uint8_t flag);
+    void loadFromKtx2(std::span<const uint8_t> bytes, uint8_t flag,
+                      TextureWrap wrapS, TextureWrap wrapT);
 };
 
 }  // namespace sponge::gpu

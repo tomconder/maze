@@ -68,6 +68,7 @@ public:
     void          setBoolean(UniformHandle handle, bool value) const;
     void          setInteger(UniformHandle handle, int value) const;
     void          setFloat(UniformHandle handle, float value) const;
+    void          setFloat2(UniformHandle handle, const glm::vec2& value) const;
     void          setFloat3(UniformHandle handle, const glm::vec3& value) const;
     void          setFloat4(UniformHandle handle, const glm::vec4& value) const;
     void          setMat4(UniformHandle handle, const glm::mat4& value) const;

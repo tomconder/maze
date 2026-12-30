@@ -50,7 +50,8 @@ void release(const Image& image) {
     vmaDestroyImage(s.allocator, image.handle, image.allocation);
 }
 
-VkSampler createSampler(const Filtering filtering, const uint32_t levels) {
+VkSampler createSampler(const Filtering filtering, const uint32_t levels,
+                        const AddressModes& address = {}) {
     VkSamplerCreateInfo info{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     const bool          exact   = filtering == Filtering::Exact;
     const bool          nearest = filtering != Filtering::Smooth;
@@ -58,11 +59,10 @@ VkSampler createSampler(const Filtering filtering, const uint32_t levels) {
     info.minFilter    = info.magFilter;
     info.mipmapMode   = nearest ? VK_SAMPLER_MIPMAP_MODE_NEAREST :
                                   VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    const auto mode   = exact ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE :
-                                VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    info.addressModeU = mode;
-    info.addressModeV = mode;
-    info.addressModeW = mode;
+    const auto clamp  = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    info.addressModeU = exact ? clamp : address.u;
+    info.addressModeV = exact ? clamp : address.v;
+    info.addressModeW = exact ? clamp : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     info.maxLod       = nearest ? 0.F : static_cast<float>(levels);
 
     VkSampler sampler = VK_NULL_HANDLE;
@@ -140,7 +140,8 @@ void submitOnce(const std::function<void(VkCommandBuffer)>& record) {
 
 uint32_t createTexture2D(const VkFormat                   format,
                          const std::span<const LevelData> levels,
-                         const Filtering                  filtering) {
+                         const Filtering                  filtering,
+                         const AddressModes&              address) {
     if (levels.empty()) {
         return 0;
     }
@@ -179,7 +180,7 @@ uint32_t createTexture2D(const VkFormat                   format,
     viewInfo.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, image.levels, 0,
                                   1 };
     vkCreateImageView(s.device.device, &viewInfo, nullptr, &image.view);
-    image.sampler = createSampler(filtering, image.levels);
+    image.sampler = createSampler(filtering, image.levels, address);
 
     // One staging buffer holds every level.
     std::vector<VkBufferImageCopy> copies;

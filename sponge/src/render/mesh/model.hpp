@@ -55,8 +55,9 @@ public:
     static std::shared_ptr<Mesh> buildMesh(ParsedMesh&& parsedMesh,
                                            std::span<const ParsedImage> images);
     static std::shared_ptr<gpu::Texture>
-        buildTexture(std::optional<uint32_t>      image,
-                     std::span<const ParsedImage> images);
+        buildTexture(std::optional<uint32_t>           image,
+                     std::span<const ParsedImage>      images,
+                     const sponge::asset::UVTransform& sampling);
 
     size_t render(const std::shared_ptr<gpu::Shader>& shader,
                   AlphaPass pass = AlphaPass::All) const;

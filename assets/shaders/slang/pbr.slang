@@ -3,6 +3,7 @@
 #include "include/shadows.slang"
 #include "include/clustered.slang"
 #include "include/meshinstance.slang"
+#include "include/uvtransform.slang"
 
 [[vk::binding(3)]] StructuredBuffer<PointLightGPU> lightBuffer;
 [[vk::binding(4)]] StructuredBuffer<uint2>         lightGrid;
@@ -13,6 +14,7 @@ struct VSInput {
     float2 texCoord : TEXCOORD0;
     float3 normal : NORMAL;
     float4 tangent : TANGENT;
+    float4 color : COLOR0;
     uint   instance : SV_InstanceID;
     uint   firstInstance : SV_StartInstanceLocation;
 };
@@ -23,6 +25,7 @@ struct VSOutput {
     float3 worldNormal : TEXCOORD1;
     float2 texCoords : TEXCOORD2;
     float4 worldTangent : TEXCOORD4;
+    float4 color : TEXCOORD5;
 };
 
 // clang-format off
@@ -37,6 +40,7 @@ VSOutput vertMain(VSInput input) {
     output.worldPosition = worldPos4.xyz;
     output.worldNormal   = mul((float3x3)params.normalMatrix, instanceNormal(instance, input.normal));
     output.texCoords     = input.texCoord;
+    output.color         = input.color;
     float3 tangent       = mul((float3x3)instance, input.tangent.xyz);
     output.worldTangent  = float4(mul((float3x3)params.model, tangent), input.tangent.w);
     return output;
@@ -54,11 +58,6 @@ VSOutput vertMain(VSInput input) {
 [[vk::binding(14)]] Sampler2D<float4>        diffuseTransmissionMap;
 [[vk::binding(15)]] SamplerCube<float4>      irradianceMap;
 
-// KHR_texture_transform: t.xy = offset, t.zw = scale (no rotation support)
-float2 applyUVTransform(float2 uv, float4 t) {
-    return uv * t.zw + t.xy;
-}
-
 // Specular anti-aliasing (Tokuyoshi and Kaplanyan 2019): widen the lobe by
 // the variance of the normal across the pixel. Without it a point light's
 // GGX peak at low roughness is far above 1 and lands on a single pixel, a
@@ -74,14 +73,23 @@ float widenRoughness(float roughness, float3 n) {
     return sqrt(sqrt(min(a2, 1.0)));
 }
 
+// Debug tint by cluster depth: white is LOD0, depth 7 and deeper share cyan.
+float3 lodTint(int lodLevel) {
+    static const float3 lodColors[8] = {
+        float3(1.0, 1.0, 1.0), float3(0.3, 1.0, 0.3), float3(1.0, 1.0, 0.3), float3(1.0, 0.6, 0.2),
+        float3(1.0, 0.3, 0.3), float3(1.0, 0.3, 1.0), float3(0.3, 0.3, 1.0), float3(0.3, 1.0, 1.0)
+    };
+    return lodLevel >= 0 ? lodColors[min(lodLevel, 7)] : float3(1.0);
+}
+
 // clang-format off
 [shader("fragment")]
 float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing : SV_IsFrontFace) : SV_Target {
     // clang-format on
-    float2 albedoUV  = applyUVTransform(input.texCoords, params.albedoUVTransform);
+    float2 albedoUV  = applyUVTransform(input.texCoords, params.albedoUVTransform, params.albedoUVRotation);
     float4 texSample = texture_diffuse1.SampleBias(albedoUV, params.mipBias);
     float3 texColor  = pow(texSample.rgb, float3(2.2));
-    float3 albedo    = lerp(texColor, float3(1.0), float(params.hasNoTexture)) * params.baseColorFactor.rgb;
+    float3 albedo    = lerp(texColor, float3(1.0), float(params.hasNoTexture)) * params.baseColorFactor.rgb * input.color.rgb;
     // glTF MASK. The depth prepass and the shadow pass run the same test, on an
     // unbiased alpha, so the mask samples it unbiased here too: a sharper alpha
     // would pass fragments the prepass depth rejected.
@@ -89,6 +97,12 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float alpha    = (params.hasNoTexture ? 1.0 : texAlpha) * params.baseColorFactor.a;
     if (params.alphaCutoff > 0.0 && alpha < params.alphaCutoff) {
         discard;
+    }
+
+    // KHR_materials_unlit: no light, shadow or occlusion, and no emission.
+    // The debug tint still applies.
+    if (params.unlit) {
+        return float4(albedo * lodTint(params.lodLevel), 1.0);
     }
 
     float3 N = normalize(input.worldNormal);
@@ -105,7 +119,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     // then spreads into a dark blob. Keep the geometric normal there.
     float3 tangentOrtho = input.worldTangent.xyz - N * dot(N, input.worldTangent.xyz);
     if (params.hasNormalMap && dot(tangentOrtho, tangentOrtho) > 1e-12) {
-        float2 normalUV = applyUVTransform(input.texCoords, params.normalUVTransform);
+        float2 normalUV = applyUVTransform(input.texCoords, params.normalUVTransform, params.normalUVRotation);
         float3 T        = normalize(tangentOrtho);
         float3 B        = cross(N, T) * input.worldTangent.w;
         // Z is reconstructed rather than sampled: baked normal maps are BC5,
@@ -124,7 +138,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     // not the scene's flat ambient darkening.
     float aoTex = 1.0;
     if (params.hasAOMap) {
-        float2 occlusionUV = applyUVTransform(input.texCoords, params.occlusionUVTransform);
+        float2 occlusionUV = applyUVTransform(input.texCoords, params.occlusionUVTransform, params.occlusionUVRotation);
         aoTex *= lerp(1.0, occlusionMap.SampleBias(occlusionUV, params.mipBias).r, params.occlusionStrength);
     }
     if (params.ssaoEnabled) {
@@ -134,7 +148,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
 
     float3 emissiveTexColor = float3(1.0);
     if (params.hasEmissiveMap) {
-        float2 emissiveUV = applyUVTransform(input.texCoords, params.emissiveUVTransform);
+        float2 emissiveUV = applyUVTransform(input.texCoords, params.emissiveUVTransform, params.emissiveUVRotation);
         emissiveTexColor  = pow(emissiveMap.SampleBias(emissiveUV, params.mipBias).rgb, float3(2.2));
     }
 
@@ -142,7 +156,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float metallic  = params.metallicFactor;
     float roughness = params.roughnessFactor;
     if (params.hasMetallicRoughnessMap) {
-        float2 metallicRoughnessUV = applyUVTransform(input.texCoords, params.metallicRoughnessUVTransform);
+        float2 metallicRoughnessUV = applyUVTransform(input.texCoords, params.metallicRoughnessUVTransform, params.metallicRoughnessUVRotation);
         float3 mr                  = metallicRoughnessMap.SampleBias(metallicRoughnessUV, params.mipBias).rgb;
         metallic *= mr.b;
         roughness *= mr.g;
@@ -158,7 +172,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float  transmission     = params.translucencyEnabled ? params.diffuseTransmission.w : 0.0;
     if (params.hasDiffuseTransmissionMap) {
         // KHR_materials_diffuse_transmission: the strength is in alpha.
-        float2 transmissionUV = applyUVTransform(input.texCoords, params.diffuseTransmissionUVTransform);
+        float2 transmissionUV = applyUVTransform(input.texCoords, params.diffuseTransmissionUVTransform, params.diffuseTransmissionUVRotation);
         transmission *= diffuseTransmissionMap.SampleBias(transmissionUV, params.mipBias).a;
     }
 
@@ -262,12 +276,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     }
     float3 emission = params.emissive + params.emissiveFactor * emissiveTexColor;
 
-    // Debug tint by cluster depth: white is LOD0, depth 7 and deeper share cyan.
-    static const float3 lodColors[8] = {
-        float3(1.0, 1.0, 1.0), float3(0.3, 1.0, 0.3), float3(1.0, 1.0, 0.3), float3(1.0, 0.6, 0.2),
-        float3(1.0, 0.3, 0.3), float3(1.0, 0.3, 1.0), float3(0.3, 0.3, 1.0), float3(0.3, 1.0, 1.0)
-    };
-    float3 tint = params.lodLevel >= 0 ? lodColors[min(params.lodLevel, 7)] : float3(1.0);
+    float3 tint = lodTint(params.lodLevel);
 
     // Linear HDR out. Tone mapping, gamma and dither happen once in
     // tonemap.slang, after bloom has extracted from this unbounded radiance.

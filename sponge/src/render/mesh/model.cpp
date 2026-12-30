@@ -36,6 +36,7 @@ constexpr uint32_t positionLoc = 0;
 constexpr uint32_t texCoordLoc = 1;
 constexpr uint32_t normalLoc   = 2;
 constexpr uint32_t tangentLoc  = 3;
+constexpr uint32_t colorLoc    = 4;
 
 // Binding of the instance matrices in the mesh vertex shaders.
 constexpr uint32_t instanceBinding = 11;
@@ -79,6 +80,19 @@ std::vector<std::vector<glm::mat4>>
     splitTiles({ instances.begin(), instances.end() }, tiles);
     return tiles;
 }
+
+sponge::gpu::TextureWrap textureWrap(const sponge::asset::Wrap wrap) {
+    switch (wrap) {
+        case sponge::asset::Wrap::MirroredRepeat:
+            return sponge::gpu::TextureWrap::MirroredRepeat;
+        case sponge::asset::Wrap::ClampToEdge:
+            return sponge::gpu::TextureWrap::ClampToEdge;
+        case sponge::asset::Wrap::Repeat:
+            break;
+    }
+    return sponge::gpu::TextureWrap::Repeat;
+}
+
 }  // namespace
 
 namespace sponge::render {
@@ -162,6 +176,8 @@ void Model::packMeshes() {
                             offsetof(sponge::asset::PackedVertex, normal));
     vao->addPackedAttribute(tangentLoc,
                             offsetof(sponge::asset::PackedVertex, tangent));
+    vao->addColorAttribute(colorLoc,
+                           offsetof(sponge::asset::PackedVertex, color));
 }
 
 ModelData Model::parse(const ModelCreateInfo& createInfo) {
@@ -221,24 +237,30 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
     auto       clusters    = std::move(parsedMesh.clusters);
 
     std::vector<std::shared_ptr<gpu::Texture>> textures;
-    if (auto albedo = buildTexture(parsedMesh.albedo, images)) {
+    if (auto albedo = buildTexture(parsedMesh.albedo, images,
+                                   parsedMesh.uvTransforms.albedo)) {
         textures.emplace_back(std::move(albedo));
     }
 
     auto mesh = std::make_shared<Mesh>(
         std::move(parsedMesh.packedVertices), vertexCount,
         std::move(parsedMesh.indices), indexCount, std::move(textures),
-        buildTexture(parsedMesh.normal, images),
-        buildTexture(parsedMesh.occlusion, images),
-        buildTexture(parsedMesh.emissive, images),
-        buildTexture(parsedMesh.metallicRoughness, images),
-        buildTexture(parsedMesh.diffuseTransmissionMap, images),
+        buildTexture(parsedMesh.normal, images, parsedMesh.uvTransforms.normal),
+        buildTexture(parsedMesh.occlusion, images,
+                     parsedMesh.uvTransforms.occlusion),
+        buildTexture(parsedMesh.emissive, images,
+                     parsedMesh.uvTransforms.emissive),
+        buildTexture(parsedMesh.metallicRoughness, images,
+                     parsedMesh.uvTransforms.metallicRoughness),
+        buildTexture(parsedMesh.diffuseTransmissionMap, images,
+                     parsedMesh.uvTransforms.diffuseTransmission),
         parsedMesh.metallicFactor, parsedMesh.roughnessFactor,
         parsedMesh.clearcoatFactor, parsedMesh.clearcoatRoughnessFactor,
         parsedMesh.diffuseTransmission, parsedMesh.baseColorFactor,
         parsedMesh.alphaMode, parsedMesh.alphaCutoff, parsedMesh.doubleSided,
         parsedMesh.uvTransforms, parsedMesh.emissiveFactor,
-        parsedMesh.normalScale, parsedMesh.occlusionStrength);
+        parsedMesh.normalScale, parsedMesh.occlusionStrength,
+        parsedMesh.shading);
     mesh->setClusters(std::move(clusters));
     if (!parsedMesh.instances.empty()) {
         mesh->setInstances(std::move(parsedMesh.instances));
@@ -248,18 +270,32 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
 
 std::shared_ptr<gpu::Texture>
     Model::buildTexture(const std::optional<uint32_t>      image,
-                        const std::span<const ParsedImage> images) {
+                        const std::span<const ParsedImage> images,
+                        const sponge::asset::UVTransform&  sampling) {
     if (!image) {
         return nullptr;
     }
     assert(*image < images.size());
     const auto& parsed = images[*image];
 
-    // Every image in a baked model is a whole KTX2 file.
+    // Every image in a baked model is a whole KTX2 file. The texture cache
+    // keys on the name, and the wrap modes are part of the texture, so a
+    // non-default pair makes its own entry. The image is then uploaded once
+    // for each pair it is used with.
+    const auto wrapS = textureWrap(sampling.wrapS);
+    const auto wrapT = textureWrap(sampling.wrapT);
+    auto       name  = parsed.name;
+    if (wrapS != gpu::TextureWrap::Repeat ||
+        wrapT != gpu::TextureWrap::Repeat) {
+        name += "#wrap" + std::to_string(static_cast<int>(wrapS)) +
+                std::to_string(static_cast<int>(wrapT));
+    }
     const gpu::TextureCreateInfo textureCreateInfo{
-        .name = parsed.name,
-        .path = "",
-        .ktx2 = parsed.ktx2,
+        .name  = name,
+        .path  = "",
+        .ktx2  = parsed.ktx2,
+        .wrapS = wrapS,
+        .wrapT = wrapT,
     };
     return AssetManager::createTexture(textureCreateInfo);
 }

@@ -53,10 +53,17 @@ struct LevelData {
     uint32_t                 height = 0;
 };
 
+// What a sample outside 0 to 1 reads, per axis. Only Filtering::Smooth uses it:
+// the other two fix their own.
+struct AddressModes {
+    VkSamplerAddressMode u = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    VkSamplerAddressMode v = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+};
+
 // Makes a sampled 2D image and fills every level. Returns an id above 0, or 0.
 // The call waits for the GPU: a stopgap. Any thread may call it.
 uint32_t createTexture2D(VkFormat format, std::span<const LevelData> levels,
-                         Filtering filtering);
+                         Filtering filtering, const AddressModes& address = {});
 
 // The images of one render target.
 struct Framebuffer {
