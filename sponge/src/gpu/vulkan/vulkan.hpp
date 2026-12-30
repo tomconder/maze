@@ -113,9 +113,41 @@ struct State {
         std::chrono::nanoseconds acquire{};
         std::chrono::nanoseconds present{};
     } waits;
+    // The draws since Context::takeDrawTimes(), and the time the render thread
+    // spent preparing them and, inside that, pushing their descriptors.
+    // Render thread only. The times stay 0 in a build without ENABLE_CAPTURE.
+    struct {
+        uint32_t                 count = 0;
+        std::chrono::nanoseconds prepare{};
+        std::chrono::nanoseconds push{};
+    } draws;
 };
 
 State& state();
+
+#ifdef ENABLE_CAPTURE
+// Adds the time of its scope to a total.
+class WaitTimer {
+public:
+    explicit WaitTimer(std::chrono::nanoseconds& total) : total(total) {}
+    ~WaitTimer() {
+        total += std::chrono::steady_clock::now() - start;
+    }
+    WaitTimer(const WaitTimer&)            = delete;
+    WaitTimer& operator=(const WaitTimer&) = delete;
+
+private:
+    std::chrono::nanoseconds&             total;
+    std::chrono::steady_clock::time_point start =
+        std::chrono::steady_clock::now();
+};
+#else
+// Only the capture report reads the wait times, so other builds take none.
+class WaitTimer {
+public:
+    explicit WaitTimer(std::chrono::nanoseconds&) {}
+};
+#endif
 
 // The command buffer of the frame. The first call of a frame waits for the
 // slot and opens it. Render thread only.

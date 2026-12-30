@@ -84,9 +84,13 @@ maze.exe --capture-frames=600 --dump-nan-stats
   present, which is part of the swap), `gpuFrame` (GPU clock, first command of
   a frame to its last, with everything the frame drew and any stall on the
   swapchain image), `gpuIdle` (GPU clock, from the end of the frame before to
-  the start of this one) and the time the main thread waits for the render
-  task. The two GPU values are for a frame about two frames old. A layer that
-  draws in `onUpdate()` has that work counted as update.
+  the start of this one), the time the main thread waits for the render
+  task, `drawPrepare` (the CPU time of all draw calls of the frame: pipeline
+  lookup, uniform upload and descriptor push), `drawPush` (the descriptor push
+  part of `drawPrepare`) and `draws` (the number of draw calls, not a time).
+  The two GPU values are for a frame about two frames old. A layer that
+  draws in `onUpdate()` has that work counted as update. Time the CPU numbers
+  in a release build, because a debug build is several times slower.
 * Stages: `scene` and `bloom` (RGB16F, linear radiance), `tonemap` and `taa`
   or `fxaa` input (0 to 1), `backbuffer` (8-bit). Files go to the working
   directory, so run from the build directory as above.

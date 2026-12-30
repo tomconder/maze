@@ -402,6 +402,10 @@ bool Application::renderFrame() {
     loopTimes.fenceWaitUs.store(waits.fenceUs, std::memory_order_relaxed);
     loopTimes.acquireWaitUs.store(waits.acquireUs, std::memory_order_relaxed);
     loopTimes.presentUs.store(waits.presentUs, std::memory_order_relaxed);
+    const auto draws = graphics->takeDrawTimes();
+    loopTimes.drawPrepareUs.store(draws.prepareUs, std::memory_order_relaxed);
+    loopTimes.drawPushUs.store(draws.pushUs, std::memory_order_relaxed);
+    loopTimes.drawCalls.store(draws.draws, std::memory_order_relaxed);
 
     constexpr double usPerMs = 1000.;
     const auto       gpu     = graphics->gpuFrameTimes();

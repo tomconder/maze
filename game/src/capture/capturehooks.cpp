@@ -247,7 +247,10 @@ void CaptureHooks::record(layer::MazeLayer& layer, const bool fxaaActive,
           loop.presentUs.load(std::memory_order_relaxed),
           loop.gpuFrameUs.load(std::memory_order_relaxed),
           loop.gpuIdleUs.load(std::memory_order_relaxed),
-          loop.waitRenderUs.load(std::memory_order_relaxed) });
+          loop.waitRenderUs.load(std::memory_order_relaxed),
+          loop.drawPrepareUs.load(std::memory_order_relaxed),
+          loop.drawPushUs.load(std::memory_order_relaxed),
+          loop.drawCalls.load(std::memory_order_relaxed) });
     frameCapture->beginFrame();
 
     // Reading a stage costs a GPU stall, so without stats only the last frame

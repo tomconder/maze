@@ -36,6 +36,17 @@ public:
     };
     WaitTimes takeWaitTimes() const;
 
+    // The draws the render thread recorded since the last call, and the time in
+    // microseconds it spent preparing them: the pipeline lookup, the uniform
+    // upload and the descriptor push. pushUs is the part of prepareUs spent
+    // pushing descriptors. Both times are 0 in a build without ENABLE_CAPTURE.
+    struct DrawTimes {
+        uint32_t draws     = 0;
+        uint32_t prepareUs = 0;
+        uint32_t pushUs    = 0;
+    };
+    DrawTimes takeDrawTimes() const;
+
     // GPU clock times of the newest finished frame, in ms, which is about two
     // frames old. span runs from the first command of the frame to the last,
     // so it holds everything the frame drew, including a stall on the

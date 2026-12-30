@@ -261,6 +261,9 @@ bool pushResources(const VkCommandBuffer     commands,
 
 bool prepareDraw(const Topology topology) {
     auto& draw = vk::drawState();
+    auto& stat = vk::state().draws;
+    stat.count++;
+    const vk::WaitTimer prepareTimer(stat.prepare);
     if (draw.program == 0) {
         SPONGE_GPU_ERROR("A draw has no shader bound");
         return false;
@@ -279,8 +282,12 @@ bool prepareDraw(const Topology topology) {
         vkCmdSetDepthBias(commands, draw.offsetUnits, 0.F, draw.offsetFactor);
     }
 
-    if (!pushResources(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline)) {
-        return false;
+    {
+        const vk::WaitTimer pushTimer(stat.push);
+        if (!pushResources(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                           pipeline)) {
+            return false;
+        }
     }
 
     // The buffers of the vertex array.
