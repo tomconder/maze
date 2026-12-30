@@ -5,6 +5,7 @@
 
 #include <fkYAML/node.hpp>
 #include <glm/common.hpp>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vector_relational.hpp>
 
@@ -213,10 +214,34 @@ void readObjects(const node&                            root,
             objects.push_back(std::move(object));
             continue;
         }
-        constexpr int maxGridSide = 64;
+        // instanced: true makes the copies one object that is drawn as a
+        // group, instead of one object each.
+        const bool    instanced   = readBool(*grid, "instanced", false);
+        constexpr int maxGridSide = 100;
         const int   countX = std::clamp(readInt(*grid, "x", 1), 1, maxGridSide);
         const int   countZ = std::clamp(readInt(*grid, "z", 1), 1, maxGridSide);
         const float spacing = readFloat(*grid, "spacing", 1.F);
+        if (instanced) {
+            const auto place = [&object](const glm::vec3& translation) {
+                return glm::scale(
+                    glm::rotate(glm::translate(glm::mat4(1.F), translation),
+                                object.rotation.angle, object.rotation.axis),
+                    object.scale);
+            };
+            for (int x = 0; x < countX; x++) {
+                for (int z = 0; z < countZ; z++) {
+                    object.instances.push_back(
+                        place(object.translation +
+                              glm::vec3(static_cast<float>(x) * spacing, 0.F,
+                                        static_cast<float>(z) * spacing)));
+                }
+            }
+            object.scale       = glm::vec3(1.F);
+            object.rotation    = {};
+            object.translation = glm::vec3(0.F);
+            objects.push_back(std::move(object));
+            continue;
+        }
         for (int x = 0; x < countX; x++) {
             for (int z = 0; z < countZ; z++) {
                 auto copy = object;

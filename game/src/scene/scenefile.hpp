@@ -28,6 +28,10 @@ struct SceneObject {
     // Reflect with a mirrored scene render instead of SSR. The plane is the
     // object's top face (local y = 1). Needs reflective > 0.
     bool planar{ false };
+    // Not empty: the object is drawn once per matrix as one instanced group.
+    // Each matrix holds the whole placement of its copy, so the scale,
+    // rotation and translation above stay at their defaults.
+    std::vector<glm::mat4> instances;
 };
 
 inline constexpr glm::vec3 defaultCameraPosition{ -16.F, 4.F, 0.F };

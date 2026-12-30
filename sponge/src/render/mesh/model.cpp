@@ -34,6 +34,9 @@ constexpr uint32_t positionLoc = 0;
 constexpr uint32_t texCoordLoc = 1;
 constexpr uint32_t normalLoc   = 2;
 constexpr uint32_t tangentLoc  = 3;
+
+// Binding of the instance matrices in the mesh vertex shaders.
+constexpr uint32_t instanceBinding = 11;
 }  // namespace
 
 namespace sponge::render {
@@ -75,6 +78,22 @@ void Model::packMeshes() {
         vertices.data(), vertices.size() * sizeof(sponge::asset::PackedVertex));
     ebo = std::make_unique<gpu::IndexBuffer>(indices.data(),
                                              indices.size() * sizeof(uint32_t));
+    std::vector<glm::mat4> matrices{ glm::mat4(1.F) };
+    for (const auto& mesh : meshes) {
+        if (!mesh->isInstanced()) {
+            continue;
+        }
+        const auto instances = mesh->getInstances();
+        mesh->setInstanceRange(static_cast<uint32_t>(matrices.size()),
+                               static_cast<uint32_t>(instances.size()));
+        matrices.insert(matrices.end(), instances.begin(), instances.end());
+        mesh->freeInstances();
+    }
+    instanceBuffer =
+        std::make_unique<gpu::SSBO>(matrices.size() * sizeof(glm::mat4));
+    instanceBuffer->update(matrices.data(),
+                           matrices.size() * sizeof(glm::mat4));
+
     vao = std::make_unique<gpu::VertexArray>();
     vao->setVertexBuffer(*vbo, sizeof(sponge::asset::PackedVertex));
     vao->setIndexBuffer(*ebo);
@@ -101,6 +120,23 @@ ModelData Model::parse(const ModelCreateInfo& createInfo) {
     }
     if (!error.empty()) {
         SPONGE_GPU_ERROR("{}", error);
+    }
+    if (createInfo.instances.empty()) {
+        return data;
+    }
+    for (auto& mesh : data.meshes) {
+        if (mesh.instances.empty()) {
+            mesh.instances = createInfo.instances;
+            continue;
+        }
+        std::vector<glm::mat4> placed;
+        placed.reserve(createInfo.instances.size() * mesh.instances.size());
+        for (const auto& outer : createInfo.instances) {
+            for (const auto& inner : mesh.instances) {
+                placed.push_back(outer * inner);
+            }
+        }
+        mesh.instances = std::move(placed);
     }
     return data;
 }
@@ -147,6 +183,9 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
         parsedMesh.uvTransforms, parsedMesh.emissiveFactor,
         parsedMesh.normalScale, parsedMesh.occlusionStrength);
     mesh->setClusters(std::move(clusters));
+    if (!parsedMesh.instances.empty()) {
+        mesh->setInstances(std::move(parsedMesh.instances));
+    }
     return mesh;
 }
 
@@ -185,6 +224,7 @@ size_t Model::render(
         return 0;
     }
     vao->bind();
+    instanceBuffer->bindBase(instanceBinding);
     // Face culling is on by default (RendererAPI). A double-sided mesh turns it
     // off for its own draw; the run ends with it back on.
     bool   culling = true;

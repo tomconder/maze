@@ -2,6 +2,7 @@
 // cube face at a time. The value is divided by the light's range, so 1 is the
 // edge of its reach and the clear value reads as lit.
 #include "include/alphamask.slang"
+#include "include/meshinstance.slang"
 
 uniform float4x4 viewProj;
 uniform float4x4 model;
@@ -12,6 +13,8 @@ uniform float    lightRange;
 struct VSInput {
     float3 position : POSITION;
     float2 texCoord : TEXCOORD0;
+    uint   instance : SV_InstanceID;
+    uint   firstInstance : SV_StartInstanceLocation;
 };
 
 struct VSOutput {
@@ -25,7 +28,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    float4   world  = mul(model, float4(input.position, 1.0));
+    float4   world  = mul(model, mul(meshInstances[input.firstInstance + input.instance], float4(input.position, 1.0)));
     output.pos      = mul(viewProj, world);
     output.texCoord = input.texCoord;
     output.worldPos = world.xyz;

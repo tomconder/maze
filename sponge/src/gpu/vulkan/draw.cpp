@@ -427,8 +427,9 @@ void drawArraysInstanced(const Topology topology, const uint32_t vertexCount,
 
 void drawIndexed(const IndexRange& range) {
     if (prepareDraw(Topology::Triangles)) {
-        vkCmdDrawIndexed(vulkan::state().pass.commands, range.indexCount, 1,
-                         range.firstIndex, range.baseVertex, 0);
+        vkCmdDrawIndexed(vulkan::state().pass.commands, range.indexCount,
+                         range.instanceCount, range.firstIndex,
+                         range.baseVertex, range.firstInstance);
     }
 }
 
@@ -437,8 +438,9 @@ void multiDrawIndexed(const std::span<const IndexRange> ranges) {
         return;
     }
     for (const auto& range : ranges) {
-        vkCmdDrawIndexed(vulkan::state().pass.commands, range.indexCount, 1,
-                         range.firstIndex, range.baseVertex, 0);
+        vkCmdDrawIndexed(vulkan::state().pass.commands, range.indexCount,
+                         range.instanceCount, range.firstIndex,
+                         range.baseVertex, range.firstInstance);
     }
 }
 

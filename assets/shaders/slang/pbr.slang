@@ -2,6 +2,7 @@
 #include "include/uniforms.slang"
 #include "include/shadows.slang"
 #include "include/clustered.slang"
+#include "include/meshinstance.slang"
 
 [[vk::binding(3)]] StructuredBuffer<PointLightGPU> lightBuffer;
 [[vk::binding(4)]] StructuredBuffer<uint2>         lightGrid;
@@ -12,6 +13,8 @@ struct VSInput {
     float2 texCoord : TEXCOORD0;
     float3 normal : NORMAL;
     float4 tangent : TANGENT;
+    uint   instance : SV_InstanceID;
+    uint   firstInstance : SV_StartInstanceLocation;
 };
 
 struct VSOutput {
@@ -27,12 +30,15 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    float4   worldPos4   = mul(params.model, float4(input.position, 1.0));
-    output.pos           = mul(params.mvp, float4(input.position, 1.0));
+    float4x4 instance    = meshInstances[input.firstInstance + input.instance];
+    float4   local       = mul(instance, float4(input.position, 1.0));
+    float4   worldPos4   = mul(params.model, local);
+    output.pos           = mul(params.mvp, local);
     output.worldPosition = worldPos4.xyz;
-    output.worldNormal   = mul((float3x3)params.normalMatrix, input.normal);
+    output.worldNormal   = mul((float3x3)params.normalMatrix, instanceNormal(instance, input.normal));
     output.texCoords     = input.texCoord;
-    output.worldTangent  = float4(mul((float3x3)params.model, input.tangent.xyz), input.tangent.w);
+    float3 tangent       = mul((float3x3)instance, input.tangent.xyz);
+    output.worldTangent  = float4(mul((float3x3)params.model, tangent), input.tangent.w);
     return output;
 };
 

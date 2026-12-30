@@ -1,6 +1,7 @@
 // shadowmap.slang: shadow depth vertex + fragment entry points
 #include "include/alphamask.slang"
 #include "include/shadows.slang"
+#include "include/meshinstance.slang"
 
 uniform float4x4 lightSpaceMatrix;
 uniform float4x4 model;
@@ -9,6 +10,8 @@ uniform float4x4 model;
 struct VSInput {
     float3 position : POSITION;
     float2 texCoord : TEXCOORD0;
+    uint   instance : SV_InstanceID;
+    uint   firstInstance : SV_StartInstanceLocation;
 };
 
 struct VSOutput {
@@ -21,7 +24,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    output.pos      = mul(lightSpaceMatrix, mul(model, float4(input.position, 1.0)));
+    output.pos      = mul(lightSpaceMatrix, mul(model, mul(meshInstances[input.firstInstance + input.instance], float4(input.position, 1.0))));
     output.texCoord = input.texCoord;
     return output;
 };

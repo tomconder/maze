@@ -24,6 +24,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <span>
@@ -49,6 +50,35 @@ sponge::asset::ClusterBounds toWorld(const sponge::asset::ClusterBounds& bounds,
                                      const float scale) {
     return { glm::vec3(model * glm::vec4(bounds.center, 1.F)),
              bounds.radius * scale, bounds.error * scale };
+}
+
+// The sphere around all the instances of an instanced mesh, and the largest
+// scale of an instance.
+struct GroupSphere {
+    glm::vec3 center;
+    float     radius;
+    float     scale;
+};
+
+std::optional<GroupSphere> groupSphere(const sponge::render::Model& model,
+                                       const size_t                 mesh) {
+    if (!model.meshInstanced(mesh)) {
+        return std::nullopt;
+    }
+    const auto& box = model.getMeshBounds(mesh);
+    return GroupSphere{ (box.min + box.max) * 0.5F,
+                        glm::length(box.max - box.min) * 0.5F,
+                        model.meshInstanceScale(mesh) };
+}
+
+// One cluster sphere for the whole group: the group's center, grown by the
+// largest instance of the cluster, so the cut errs toward LOD0 for the
+// instance nearest the camera. A parent still holds its children, so the
+// cut stays monotonic.
+sponge::asset::ClusterBounds inGroup(const sponge::asset::ClusterBounds& bounds,
+                                     const GroupSphere& group) {
+    return { group.center, group.radius + (bounds.radius * group.scale),
+             bounds.error * group.scale };
 }
 
 // The clusters of every mesh whose world error is at most texelSize while
@@ -142,9 +172,14 @@ std::vector<ModelCreateInfo> MazeLayer::getModelLoadRequests() const {
     for (const auto& object : sceneDesc.objects) {
         // name = path, not object.name: AssetManager dedupes models on this
         // field, so two objects sharing a path must share a key too.
+        // An instanced object is its own model: the name carries the object.
+        const auto name = object.instances.empty() ?
+                              object.path :
+                              object.path + "#" + object.name;
         requests.push_back({
-            .name = object.path,
-            .path = object.path,
+            .name      = name,
+            .path      = object.path,
+            .instances = object.instances,
         });
     }
     return requests;
@@ -233,7 +268,12 @@ void MazeLayer::computeWorldBounds() {
             meshClusters.push_back(
                 { static_cast<uint32_t>(worldClusters.size()),
                   static_cast<uint32_t>(clusters.size()) });
+            const auto group = groupSphere(*model, m);
             for (auto cluster : clusters) {
+                if (group) {
+                    cluster.self   = inGroup(cluster.self, *group);
+                    cluster.parent = inGroup(cluster.parent, *group);
+                }
                 cluster.self   = toWorld(cluster.self, modelMatrix, scale);
                 cluster.parent = toWorld(cluster.parent, modelMatrix, scale);
                 worldClusters.push_back(cluster);
