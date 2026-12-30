@@ -94,6 +94,9 @@ VkFormat attributeFormat(const VertexAttribute& attribute) {
     if (attribute.type == AttributeType::PackedSnorm) {
         return VK_FORMAT_A2B10G10R10_SNORM_PACK32;
     }
+    if (attribute.type == AttributeType::Unorm8x4) {
+        return VK_FORMAT_R8G8B8A8_UNORM;
+    }
     switch (attribute.count) {
         case 1:
             return VK_FORMAT_R32_SFLOAT;

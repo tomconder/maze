@@ -227,7 +227,15 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   albedo so the share of texels passing the cutoff matches level 0; the
   cutoff is part of the baked pixels, so changing a material's cutoff needs a
   rebake.
-* glTF `alphaMode` BLEND is baked as opaque: there is no blended pass.
+* glTF `alphaMode` BLEND draws in a sorted pass (farthest first) after the opaque pass and planar composite, before SSR. Blended meshes keep LOD0, stay out of the prepass, shadows, probes and mirrors, and skip SSAO. Output is straight alpha, so specular dims too.
+* Each texture slot of a mesh carries its sampling: the `KHR_texture_transform`
+  offset, scale and rotation, and the sampler wrap modes. The shader gets the
+  rotation as (cos, sin) in `*UVRotation`. A wrap mode belongs to the
+  `gpu::Texture`, so `Model::buildTexture` makes a separate texture, and a
+  separate upload, for each wrap pair an image is used with.
+* `KHR_materials_unlit` is baked as `Shading::Unlit`. `pbr.slang` returns the
+  albedo as it is for it: no light, shadow, occlusion or emission. It still
+  draws in the depth prepass like any opaque mesh.
 * glTF `doubleSided` is baked per mesh. Face culling is on by default; `Model`
   turns it off for a double-sided mesh and back on after, and the PBR and
   depth prepass fragment programs flip the normal when `SV_IsFrontFace` is
@@ -279,8 +287,10 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   while the camera moves, so the history is refiltered every frame; bilinear
   compounded over a ~10-frame tail is a low-pass filter and the image goes
   soft in motion. Do not "simplify" it back to a single `Sample()`.
-* Model vertices are `PackedVertex`: float position and UV, normal and
-  tangent as packed 2_10_10_10 normalized. Shaders read them as float
+* Model vertices are `PackedVertex` (32 bytes): float position and UV, normal and
+  tangent as packed 2_10_10_10 normalized, and `COLOR_0` as four unsigned
+  normalized bytes (white when the mesh has none). `pbr.slang` multiplies the
+  albedo by the color rgb. The color alpha is stored but no pass reads it. Shaders read them as float
   vectors and must normalize the normal and tangent before use.
 * A mesh carries a cluster LOD hierarchy over one vertex range.
   `Model::render` draws the slice of a `ClusterCut` that the caller passes,

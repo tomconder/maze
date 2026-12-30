@@ -51,6 +51,8 @@ static_assert(offsetof(PackedVertex, normal) ==
               offsetof(layout::PackedVertex, normal));
 static_assert(offsetof(PackedVertex, tangent) ==
               offsetof(layout::PackedVertex, tangent));
+static_assert(offsetof(PackedVertex, color) ==
+              offsetof(layout::PackedVertex, color));
 
 static_assert(sizeof(ClusterBounds) == sizeof(layout::ClusterBounds));
 static_assert(offsetof(ClusterBounds, center) ==
@@ -77,6 +79,17 @@ static_assert(offsetof(UVTransform, offset) ==
               offsetof(layout::UvTransform, offset));
 static_assert(offsetof(UVTransform, scale) ==
               offsetof(layout::UvTransform, scale));
+static_assert(offsetof(UVTransform, rotation) ==
+              offsetof(layout::UvTransform, rotation));
+static_assert(offsetof(UVTransform, wrapS) ==
+              offsetof(layout::UvTransform, wrapS));
+static_assert(offsetof(UVTransform, wrapT) ==
+              offsetof(layout::UvTransform, wrapT));
+static_assert(static_cast<uint8_t>(Wrap::Repeat) == layout::WRAP_REPEAT);
+static_assert(static_cast<uint8_t>(Wrap::MirroredRepeat) ==
+              layout::WRAP_MIRRORED_REPEAT);
+static_assert(static_cast<uint8_t>(Wrap::ClampToEdge) ==
+              layout::WRAP_CLAMP_TO_EDGE);
 
 static_assert(sizeof(MeshUVTransforms) == sizeof(layout::MeshUvTransforms));
 static_assert(offsetof(MeshUVTransforms, albedo) ==

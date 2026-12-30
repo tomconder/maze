@@ -55,8 +55,9 @@ public:
     static std::shared_ptr<Mesh> buildMesh(ParsedMesh&& parsedMesh,
                                            std::span<const ParsedImage> images);
     static std::shared_ptr<gpu::Texture>
-        buildTexture(std::optional<uint32_t>      image,
-                     std::span<const ParsedImage> images);
+        buildTexture(std::optional<uint32_t>           image,
+                     std::span<const ParsedImage>      images,
+                     const sponge::asset::UVTransform& sampling);
 
     size_t render(const std::shared_ptr<gpu::Shader>& shader,
                   AlphaPass pass = AlphaPass::All) const;
@@ -76,8 +77,21 @@ public:
                   std::span<const sponge::math::MeshCut> meshCuts  = {},
                   std::span<const sponge::math::IndexRange> ranges = {}) const;
 
+    // Draws one mesh with the PBR program, whatever its alpha mode, and
+    // draws LOD0 unless `ranges` has the clusters of `cut`. The blended pass
+    // uses it: it draws meshes of several models in one back-to-front order.
+    size_t renderMesh(const std::shared_ptr<gpu::Shader>& shader, size_t index,
+                      sponge::math::MeshCut                     cut,
+                      std::span<const sponge::math::IndexRange> ranges) const;
+
     bool hasMaskedMeshes() const {
         return maskedMeshes;
+    }
+    bool hasBlendedMeshes() const {
+        return blendedMeshes;
+    }
+    bool meshBlended(const size_t index) const {
+        return meshes[index]->alphaPass() == AlphaPass::Blended;
     }
     size_t getNumIndices() const {
         return numIndices;
@@ -136,9 +150,10 @@ private:
 
     sponge::asset::ModelWorld world;
 
-    size_t numIndices   = 0;
-    size_t numVertices  = 0;
-    bool   maskedMeshes = false;
+    size_t numIndices    = 0;
+    size_t numVertices   = 0;
+    bool   maskedMeshes  = false;
+    bool   blendedMeshes = false;
 };
 
 }  // namespace sponge::render

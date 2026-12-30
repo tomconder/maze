@@ -21,6 +21,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -30,6 +31,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 constexpr std::string_view cameraName = "maze";
@@ -917,6 +919,10 @@ void MazeLayer::onRender() {
         reflections->compositePlanar(frame, screenWidth.load(),
                                      screenHeight.load());
     }
+
+    // After everything opaque, since a blended surface reads what is behind
+    // it. It is not in the prepass, so SSR and TAA see the surface behind it.
+    renderBlendedObjects(frame);
     gpuEnd();
     // Same for the opaque pass, while the CPU records bloom and the resolve.
     sponge::gpu::flush();
@@ -1143,6 +1149,19 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
     }
 }
 
+void MazeLayer::setObjectUniforms(const std::shared_ptr<Shader>& shader,
+                                  const thread::MazeRenderFrame& frame,
+                                  const size_t                   object) const {
+    const auto& modelMatrix = frame.objectModelMatrices[object];
+
+    shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
+    shader->setMat4("model", modelMatrix);
+    const auto normalMatrix =
+        glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix))));
+    shader->setMat4("normalMatrix", normalMatrix);
+    shader->setFloat3("emissive", frame.objectEmissives[object]);
+}
+
 size_t
     MazeLayer::renderGameObjects(const thread::MazeRenderFrame& frame) const {
     SPONGE_PROFILE_SECTION("renderGameObjects");
@@ -1158,14 +1177,7 @@ size_t
         }
         occlusionVisible++;
 
-        const auto& modelMatrix = frame.objectModelMatrices[i];
-
-        shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-        shader->setMat4("model", modelMatrix);
-        const auto normalMatrix =
-            glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix))));
-        shader->setMat4("normalMatrix", normalMatrix);
-        shader->setFloat3("emissive", frame.objectEmissives[i]);
+        setObjectUniforms(shader, frame, i);
 
         drawn += frame.objectModels[i]->render(
             shader, frame.objectMeshVisible[i], AlphaPass::All,
@@ -1175,6 +1187,54 @@ size_t
     occlusionTotalCount.store(static_cast<uint32_t>(frame.objectModels.size()),
                               std::memory_order_relaxed);
 
+    shader->unbind();
+    return drawn;
+}
+
+size_t MazeLayer::renderBlendedObjects(
+    const thread::MazeRenderFrame& frame) const {
+    SPONGE_PROFILE_SECTION("renderBlendedObjects");
+    if (!frame.objectMeshWorldBounds) {
+        return 0;
+    }
+
+    struct BlendedDraw {
+        float  distanceSquared;
+        size_t object;
+        size_t mesh;
+    };
+    // Only the render thread draws, so the scratch array is reused.
+    static thread_local std::vector<BlendedDraw> draws;
+    draws.clear();
+    for (size_t i = 0; i < frame.objectModels.size(); i++) {
+        const auto& model = frame.objectModels[i];
+        if (!model->hasBlendedMeshes() || !prepass->visible(i)) {
+            continue;
+        }
+        for (size_t m = 0; m < model->getMeshCount(); m++) {
+            if (!model->meshBlended(m) || frame.objectMeshVisible[i][m] == 0) {
+                continue;
+            }
+            const auto& box  = (*frame.objectMeshWorldBounds)[i][m];
+            const auto  away = (box.min + box.max) * 0.5F - frame.cameraPos;
+            draws.push_back({ glm::dot(away, away), i, m });
+        }
+    }
+    if (draws.empty()) {
+        return 0;
+    }
+    std::ranges::sort(draws, std::greater{}, &BlendedDraw::distanceSquared);
+
+    const auto shader = Mesh::getShader();
+    shader->bind();
+    bindLitShader(shader, frame);
+    size_t drawn = 0;
+    for (const auto& draw : draws) {
+        setObjectUniforms(shader, frame, draw.object);
+        drawn += frame.objectModels[draw.object]->renderMesh(
+            shader, draw.mesh, frame.cameraCut.meshes[draw.object][draw.mesh],
+            frame.cameraCut.ranges);
+    }
     shader->unbind();
     return drawn;
 }

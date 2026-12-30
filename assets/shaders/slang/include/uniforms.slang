@@ -35,6 +35,8 @@ struct PbrParams {
     float3   emissiveFactor;       // linear; multiplies the emissive texture, or is the emission with none
     float    normalScale;          // scales the xy of the tangent space normal
     float    occlusionStrength;    // 0 ignores the occlusion texture, 1 uses it whole
+    bool     unlit;                // KHR_materials_unlit: the albedo is the radiance
+    bool     alphaBlend;           // glTF BLEND: write the alpha, and skip the SSAO of the surface behind
     float    ao;
     bool     ssaoEnabled;
     int      lodLevel;             // debug: cluster depth of this draw, or -1 for no tint
@@ -47,13 +49,19 @@ struct PbrParams {
     bool     hasEmissiveMap;
     bool     hasMetallicRoughnessMap;
     bool     hasDiffuseTransmissionMap;
-    // xy = offset, zw = scale (KHR_texture_transform; no rotation support)
+    // KHR_texture_transform: xy = offset, zw = scale; the matching rotation is (cos, sin)
     float4           albedoUVTransform;
     float4           normalUVTransform;
     float4           occlusionUVTransform;
     float4           emissiveUVTransform;
     float4           metallicRoughnessUVTransform;
     float4           diffuseTransmissionUVTransform;
+    float2           albedoUVRotation;
+    float2           normalUVRotation;
+    float2           occlusionUVRotation;
+    float2           emissiveUVRotation;
+    float2           metallicRoughnessUVRotation;
+    float2           diffuseTransmissionUVRotation;
     float3           viewPos;
     float3           emissive;
     DirectionalLight directionalLight;

@@ -19,7 +19,7 @@ glTF is a source format here. yeschef reads it at build time, and the engine rea
 * [x] `OPAQUE` and `MASK` alpha modes, and `doubleSided`
 * [x] PNG and JPEG images, baked to BC7 or BC5 with mipmaps
 * [x] `KHR_materials_clearcoat` (factors only) and `KHR_materials_diffuse_transmission`
-* [x] `KHR_texture_transform` offset and scale
+* [x] `KHR_texture_transform` offset, rotation and scale
 * [x] An error for a required extension that is not supported, except in the `KHR_materials_` family (see phase 1)
 
 ## Phase 1: Fix what imports wrong
@@ -95,11 +95,11 @@ An instanced scene object does not place its model collision, lights or points p
 
 ## Phase 5: Materials
 
-* [ ] `COLOR_0`, which low-poly art often uses in place of textures. It adds 4 bytes to the 28 byte `PackedVertex`, so measure that against a separate stream for the meshes that have it.
-* [ ] `BLEND`: a sorted pass after the opaque one. Blended surfaces stay out of the depth prepass, so check SSAO, SSR and TAA.
-* [ ] `KHR_materials_unlit`, for signs and stylized art.
-* [ ] `KHR_texture_transform` rotation.
-* [ ] Sampler wrap modes. Every model texture repeats now.
+* [x] `COLOR_0`, which low-poly art often uses in place of textures. It adds 4 bytes to `PackedVertex`, which is now 32 bytes. A separate stream for the meshes that have it would save 0.77 MB on Sponza (192,493 vertices, 14% of its vertex buffer). The maze scene shows no GPU time difference between 28 and 32 bytes (3 runs each, within the noise), so the stream is not worth a second vertex binding. The color alpha is stored but not used.
+* [x] `BLEND`: a sorted pass after the opaque one. Blended surfaces stay out of the depth prepass, cast no shadows and are not in probe or mirror renders. SSAO skips them. SSR and TAA see the surface behind them.
+* [x] `KHR_materials_unlit`, for signs and stylized art.
+* [x] `KHR_texture_transform` rotation.
+* [x] Sampler wrap modes. An image used with two different wrap pairs is uploaded twice.
 
 Done when: `VertexColorTest`, `AlphaBlendModeTest`, `UnlitTest`, `TextureTransformTest` and `TextureSettingsTest` look right.
 

@@ -28,7 +28,17 @@ constexpr static const uint32_t LIGHT_POINT = 0;
 constexpr static const uint32_t LIGHT_SPOT = 1;
 
 /// Model container version.
-constexpr static const uint32_t ASSET_VERSION = 13;
+/// A vertex color that leaves the albedo as it is.
+constexpr static const uint32_t COLOR_WHITE = 4294967295;
+
+/// Sampler wrap modes. 0 is the default, so a zeroed transform repeats.
+constexpr static const uint8_t WRAP_REPEAT = 0;
+
+constexpr static const uint8_t WRAP_MIRRORED_REPEAT = 1;
+
+constexpr static const uint8_t WRAP_CLAMP_TO_EDGE = 2;
+
+constexpr static const uint32_t ASSET_VERSION = 18;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -94,12 +104,21 @@ struct PackedVertex {
   uint32_t normal;
   /// xyz; w is the bitangent sign, -1 or 1.
   uint32_t tangent;
+  /// glTF `COLOR_0`, linear RGBA as four unsigned normalized bytes, red in the
+  /// lowest. `COLOR_WHITE` when the mesh has none.
+  uint32_t color;
 };
 
-/// KHR_texture_transform offset and scale. Rotation is not supported.
+/// How a mesh samples one of its textures. KHR_texture_transform: the matrix is
+/// `translate(offset) * rotate(rotation) * scale(scale)`; `rotation` is in
+/// radians. `wrap_s` and `wrap_t` are the sampler's `WRAP_*` modes.
 struct UvTransform {
   float offset[2];
   float scale[2];
+  float rotation;
+  uint8_t wrapS;
+  uint8_t wrapT;
+  uint8_t padding[2];
 };
 
 struct MeshUvTransforms {
@@ -155,12 +174,14 @@ struct MeshEntry {
   float roughnessFactor;
   float clearcoatFactor;
   float clearcoatRoughnessFactor;
-  /// 0 opaque, 1 mask.
+  /// 0 opaque, 1 mask, 2 blend.
   uint32_t alphaMode;
   /// glTF MASK cutoff, else 0.
   float alphaCutoff;
   /// 0 or 1.
   uint32_t doubleSided;
+  /// 0 lit, 1 unlit (`KHR_materials_unlit`).
+  uint32_t shading;
   /// Linear RGBA.
   float baseColorFactor[4];
   /// rgb is the color, w the factor.

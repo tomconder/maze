@@ -50,6 +50,18 @@ VkFormat vkFormatOf(const sponge::asset::ktx2::Format format) {
     }
 }
 
+VkSamplerAddressMode addressModeOf(const sponge::gpu::TextureWrap wrap) {
+    switch (wrap) {
+        case sponge::gpu::TextureWrap::MirroredRepeat:
+            return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+        case sponge::gpu::TextureWrap::ClampToEdge:
+            return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        case sponge::gpu::TextureWrap::Repeat:
+            break;
+    }
+    return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+}
+
 }  // namespace
 
 namespace sponge::gpu {
@@ -57,7 +69,8 @@ namespace sponge::gpu {
 Texture::Texture(const TextureCreateInfo& createInfo) {
     if (!createInfo.ktx2.empty()) {
         SPONGE_GPU_INFO("Loading baked texture: [{}]", createInfo.name);
-        loadFromKtx2(createInfo.ktx2, createInfo.loadFlag);
+        loadFromKtx2(createInfo.ktx2, createInfo.loadFlag, createInfo.wrapS,
+                     createInfo.wrapT);
     } else if (!createInfo.path.empty()) {
         SPONGE_GPU_INFO("Loading texture file: [{}, {}]", createInfo.name,
                         createInfo.path);
@@ -81,11 +94,12 @@ void Texture::loadFromFile(const std::string& assetName, const uint8_t flag) {
         return;
     }
 
-    loadFromKtx2(bytes, flag);
+    loadFromKtx2(bytes, flag, TextureWrap::Repeat, TextureWrap::Repeat);
 }
 
 void Texture::loadFromKtx2(const std::span<const uint8_t> bytes,
-                           const uint8_t                  flag) {
+                           const uint8_t flag, const TextureWrap wrapS,
+                           const TextureWrap wrapT) {
     std::string error;
     const auto  image = sponge::asset::ktx2::read(bytes, error);
     if (image.levels.empty()) {
@@ -115,9 +129,10 @@ void Texture::loadFromKtx2(const std::span<const uint8_t> bytes,
 
     // The file decides the mip chain. A pixelated texture uses level 0 only.
     const auto pixelated = (flag & Pixelated) == Pixelated;
-    id = vulkan::createTexture2D(format, levels,
-                                 pixelated ? vulkan::Filtering::Exact :
-                                             vulkan::Filtering::Smooth);
+    id                   = vulkan::createTexture2D(
+        format, levels,
+        pixelated ? vulkan::Filtering::Exact : vulkan::Filtering::Smooth,
+        { addressModeOf(wrapS), addressModeOf(wrapT) });
     if (id != 0) {
         width  = image.width;
         height = image.height;

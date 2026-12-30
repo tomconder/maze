@@ -48,6 +48,11 @@ void VertexArray::addPackedAttribute(const uint32_t location,
     record(vertexLayout, { location, AttributeType::PackedSnorm, 4, offset });
 }
 
+void VertexArray::addColorAttribute(const uint32_t location,
+                                    const uint32_t offset) const {
+    record(vertexLayout, { location, AttributeType::Unorm8x4, 4, offset });
+}
+
 // A draw reads the binding.
 void VertexArray::bind() const {
     auto& draw       = vulkan::drawState();

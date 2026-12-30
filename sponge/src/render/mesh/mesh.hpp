@@ -21,10 +21,11 @@ namespace sponge::render {
 using sponge::asset::MeshUVTransforms;
 using sponge::asset::UVTransform;
 
-// Which meshes a pass draws. A mesh is Opaque or Masked; All selects both. The
+// Which meshes a pass draws. A mesh is Opaque, Masked or Blended; All selects
+// Opaque and Masked, since only the blended pass draws a Blended mesh. The
 // depth-only passes draw Opaque and Masked with different programs, so a
 // discard does not turn off early-Z for the opaque meshes.
-enum class AlphaPass : uint8_t { All, Opaque, Masked };
+enum class AlphaPass : uint8_t { All, Opaque, Masked, Blended };
 
 class Mesh {
 public:
@@ -45,7 +46,8 @@ public:
          float alphaCutoff = 0.F, bool doubleSided = false,
          const MeshUVTransforms& uvTransforms   = {},
          const glm::vec3&        emissiveFactor = glm::vec3(0.F),
-         float normalScale = 1.F, float occlusionStrength = 1.F);
+         float normalScale = 1.F, float occlusionStrength = 1.F,
+         sponge::asset::Shading shading = sponge::asset::Shading::Lit);
     // Sets the material and draws this mesh's range of the model's shared
     // vertex and index buffers. The caller binds the model's VAO first. The
     // PBR program always gets its full material. Any other program gets only
@@ -70,8 +72,11 @@ public:
         return doubleSided;
     }
 
-    // Opaque, or Masked (glTF MASK with a cutoff).
+    // Opaque, Masked (glTF MASK with a cutoff) or Blended (glTF BLEND).
     AlphaPass alphaPass() const {
+        if (alphaMode == sponge::asset::AlphaMode::Blend) {
+            return AlphaPass::Blended;
+        }
         return alphaMode == sponge::asset::AlphaMode::Mask &&
                        alphaCutoff > 0.F ?
                    AlphaPass::Masked :
@@ -80,7 +85,10 @@ public:
 
     // True if a pass that selects `selected` draws this mesh.
     bool drawnIn(const AlphaPass selected) const {
-        return selected == AlphaPass::All || alphaPass() == selected;
+        if (selected == AlphaPass::All) {
+            return alphaPass() != AlphaPass::Blended;
+        }
+        return alphaPass() == selected;
     }
 
     size_t getNumIndices() const {
@@ -178,29 +186,37 @@ private:
     // The material uniforms draw() sets on every draw, found once.
     struct MaterialUniforms {
         using Handle = gpu::Shader::UniformHandle;
-        Handle hasNoTexture;
-        Handle albedoUV;
-        Handle hasNormalMap;
-        Handle normalUV;
-        Handle hasAOMap;
-        Handle occlusionUV;
-        Handle hasEmissiveMap;
-        Handle emissiveUV;
-        Handle metallicFactor;
-        Handle roughnessFactor;
-        Handle clearcoatFactor;
-        Handle clearcoatRoughnessFactor;
-        Handle baseColorFactor;
-        Handle alphaCutoff;
-        Handle diffuseTransmission;
-        Handle emissiveFactor;
-        Handle normalScale;
-        Handle occlusionStrength;
-        Handle hasDiffuseTransmissionMap;
-        Handle diffuseTransmissionUV;
-        Handle hasMetallicRoughnessMap;
-        Handle metallicRoughnessUV;
-        Handle lodLevel;
+        // A texture transform is two uniforms: offset and scale, and the
+        // (cos, sin) of the rotation.
+        struct UVHandles {
+            Handle transform;
+            Handle rotation;
+        };
+        Handle    hasNoTexture;
+        UVHandles albedoUV;
+        Handle    hasNormalMap;
+        UVHandles normalUV;
+        Handle    hasAOMap;
+        UVHandles occlusionUV;
+        Handle    hasEmissiveMap;
+        UVHandles emissiveUV;
+        Handle    metallicFactor;
+        Handle    roughnessFactor;
+        Handle    clearcoatFactor;
+        Handle    clearcoatRoughnessFactor;
+        Handle    baseColorFactor;
+        Handle    alphaCutoff;
+        Handle    diffuseTransmission;
+        Handle    emissiveFactor;
+        Handle    normalScale;
+        Handle    occlusionStrength;
+        Handle    unlit;
+        Handle    alphaBlend;
+        Handle    hasDiffuseTransmissionMap;
+        UVHandles diffuseTransmissionUV;
+        Handle    hasMetallicRoughnessMap;
+        UVHandles metallicRoughnessUV;
+        Handle    lodLevel;
     };
     static MaterialUniforms materialUniforms;
 
@@ -225,6 +241,7 @@ private:
     sponge::asset::AlphaMode                   alphaMode;
     float                                      alphaCutoff;
     bool                                       doubleSided;
+    sponge::asset::Shading                     shading;
     MeshUVTransforms                           uvTransforms;
     sponge::math::AABB                         bounds;
     // The vertex bounds, before any instance moves them.

@@ -1,0 +1,26 @@
+# KHR_texture_transform offset, rotation and scale (glTF Sample Assets). Load it with --capture-scene=gltftexturetransform (debug builds).
+
+camera:
+  position: [0.0, 0.0, 3.2]
+  fov: 60.0
+  yaw: -90.0
+  pitch: 0.0
+
+lighting:
+  ambient:
+    strength: 0.5
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.3, -0.5, -1.0]
+
+  point:
+    count: 0
+
+objects:
+  - name: gltftexturetransform
+    path: /models/texturetransformtest.spnga
+    scale: [1.0, 1.0, 1.0]

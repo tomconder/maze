@@ -11,11 +11,17 @@
 
 namespace sponge::asset {
 
-// KHR_texture_transform offset/scale (no rotation support; unused by our
-// current gltf assets/gltfpack output).
+// glTF sampler wrap mode. The values are the format's WRAP_* constants.
+enum class Wrap : uint8_t { Repeat, MirroredRepeat, ClampToEdge };
+
+// How a mesh samples one texture. KHR_texture_transform:
+// translate(offset) * rotate(rotation) * scale(scale), rotation in radians.
 struct UVTransform {
     glm::vec2 offset{ 0.F, 0.F };
     glm::vec2 scale{ 1.F, 1.F };
+    float     rotation{ 0.F };
+    Wrap      wrapS{ Wrap::Repeat };
+    Wrap      wrapT{ Wrap::Repeat };
 };
 
 struct MeshUVTransforms {
@@ -36,7 +42,11 @@ struct ParsedImage {
 
 // glTF alphaMode. Mask discards below ParsedMesh::alphaCutoff. glTF BLEND
 // is baked as Opaque.
-enum class AlphaMode : uint32_t { Opaque, Mask };
+enum class AlphaMode : uint32_t { Opaque, Mask, Blend };
+
+// Lit is the PBR model. Unlit (KHR_materials_unlit) draws the base color
+// as it is.
+enum class Shading : uint32_t { Lit, Unlit };
 
 // A sphere and the simplification error inside it, in model units. The
 // error is how far the simplified surface can be from LOD0.
@@ -96,7 +106,8 @@ struct ParsedMesh {
     float     alphaCutoff{ 0.F };
     // glTF doubleSided: both faces are drawn, and the normal of a back face is
     // flipped.
-    bool doubleSided{ false };
+    bool    doubleSided{ false };
+    Shading shading{ Shading::Lit };
     // KHR_materials_clearcoat factors; both default to 0 (no coat). The coat
     // textures are not carried.
     float clearcoatFactor{ 0.F };
