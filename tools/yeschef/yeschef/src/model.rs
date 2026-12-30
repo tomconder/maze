@@ -11,7 +11,7 @@
 //! 4. Pack the normal and tangent into 10:10:10:2 integers.
 
 use crate::bake::write_file;
-use crate::import::{self, AlphaMode, Mesh, Model, Vertex};
+use crate::import::{self, AlphaMode, Mesh, Model, NamedPoint, PointKind, Vertex};
 use crate::texture::{self, TextureKind};
 use anyhow::{Context, Result, bail};
 use meshopt::{
@@ -23,8 +23,11 @@ use meshopt::{
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::Path;
-use yeschef_format::model::{self as container, Mesh as FileMesh};
-use yeschef_format::{ClusterBounds, MeshCluster, MeshEntry, PackedVertex};
+use yeschef_format::model::{self as container, Mesh as FileMesh, World};
+use yeschef_format::{
+    ClusterBounds, MeshCluster, MeshEntry, POINT_NAME_BYTES, POINT_SPAWN, POINT_TRIGGER,
+    PackedVertex, PointEntry,
+};
 
 /// Triangles per cluster, the `clusterlod` default for rasterization.
 const CLUSTER_TRIANGLES: usize = 128;
@@ -357,8 +360,38 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
         })
         .collect();
     let files: Vec<&[u8]> = textures.files.iter().map(Vec::as_slice).collect();
-    let bytes = container::write(&meshes, &files).map_err(anyhow::Error::msg)?;
+    let points = model
+        .points
+        .iter()
+        .map(point_entry)
+        .collect::<Result<Vec<_>>>()?;
+    let world = World {
+        collision_positions: &model.collision.positions,
+        collision_indices: &model.collision.indices,
+        points: &points,
+    };
+    let bytes = container::write(&meshes, &files, &world).map_err(anyhow::Error::msg)?;
     Ok(bytes)
+}
+
+fn point_entry(point: &NamedPoint) -> Result<PointEntry> {
+    let name = point.name.as_bytes();
+    if name.len() > POINT_NAME_BYTES {
+        bail!(
+            "the point name {:?} is longer than {POINT_NAME_BYTES} bytes",
+            point.name
+        );
+    }
+    let mut padded = [0u8; POINT_NAME_BYTES];
+    padded[..name.len()].copy_from_slice(name);
+    Ok(PointEntry {
+        kind: match point.kind {
+            PointKind::Spawn => POINT_SPAWN,
+            PointKind::Trigger => POINT_TRIGGER,
+        },
+        name: padded,
+        world: point.world.to_cols_array(),
+    })
 }
 
 pub fn convert(from: &Path, to: &Path) -> Result<()> {
@@ -440,6 +473,45 @@ mod tests {
     }
 
     #[test]
+    fn collision_and_points_reach_the_file() {
+        let model = Model {
+            meshes: vec![grid(2)],
+            collision: import::CollisionMesh {
+                positions: vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+                indices: vec![0, 1, 2],
+            },
+            points: vec![NamedPoint {
+                kind: PointKind::Trigger,
+                name: "door".to_string(),
+                world: glam::Mat4::from_translation(glam::Vec3::new(1.0, 2.0, 3.0)),
+            }],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        let header: AssetHeader = read(&bytes[..size_of::<AssetHeader>()]);
+        assert_eq!((header.point_count, header.collision_index_count), (1, 3));
+        let at = size_of::<AssetHeader>() + size_of::<MeshEntry>();
+        let point: PointEntry = read(&bytes[at..at + size_of::<PointEntry>()]);
+        assert_eq!(point.kind, POINT_TRIGGER);
+        assert_eq!(&point.name[..5], b"door\0");
+        assert_eq!(point.world[12..15], [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_long_point_name_is_an_error() {
+        let model = Model {
+            meshes: vec![grid(2)],
+            points: vec![NamedPoint {
+                kind: PointKind::Spawn,
+                name: "n".repeat(POINT_NAME_BYTES + 1),
+                world: glam::Mat4::IDENTITY,
+            }],
+            ..Model::default()
+        };
+        assert!(bake(&model).is_err());
+    }
+
+    #[test]
     fn a_grid_gets_tangents_and_a_cluster_hierarchy() {
         let model = Model {
             meshes: vec![grid(40)],
@@ -502,6 +574,7 @@ mod tests {
         let model = Model {
             images: vec![image("albedo"), image("normal")],
             meshes: vec![first, second],
+            ..Model::default()
         };
         let bytes = bake(&model).unwrap();
 

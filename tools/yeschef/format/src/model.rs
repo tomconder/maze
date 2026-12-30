@@ -8,7 +8,7 @@
 
 use crate::{
     ASSET_MAGIC, ASSET_VERSION, AssetHeader, ClusterBounds, MeshCluster, MeshEntry, PackedVertex,
-    TextureEntry,
+    PointEntry, TextureEntry,
 };
 
 const BLOB_ALIGNMENT: usize = 16;
@@ -21,6 +21,15 @@ pub struct Mesh<'a> {
     /// Empty means one LOD0 cluster over all of `indices`.
     pub clusters: &'a [MeshCluster],
     pub entry: MeshEntry,
+}
+
+/// What a model has besides meshes: a triangle list for collision, in world
+/// space, and its named points.
+#[derive(Default)]
+pub struct World<'a> {
+    pub collision_positions: &'a [[f32; 3]],
+    pub collision_indices: &'a [u32],
+    pub points: &'a [PointEntry],
 }
 
 fn align(out: &mut Vec<u8>) {
@@ -38,18 +47,27 @@ fn blob(out: &mut Vec<u8>, bytes: &[u8]) -> Result<u32, String> {
 /// The bytes of the container. `textures` are whole KTX2 files, and the
 /// `texture_index` of each entry points into them. Fails when the file would
 /// exceed 4 GiB, which the 32 bit offsets cannot address.
-pub fn write(meshes: &[Mesh], textures: &[&[u8]]) -> Result<Vec<u8>, String> {
-    let header = AssetHeader {
+pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u8>, String> {
+    let count = |len: usize| u32::try_from(len).map_err(|_| "a table is too large");
+    let mut header = AssetHeader {
         magic: ASSET_MAGIC.to_le_bytes(),
         version: ASSET_VERSION,
         vertex_size: size_of::<PackedVertex>() as u32,
         mesh_count: u32::try_from(meshes.len()).map_err(|_| "too many meshes")?,
         texture_count: u32::try_from(textures.len()).map_err(|_| "too many textures")?,
+        point_count: count(world.points.len())?,
+        collision_vertex_count: count(world.collision_positions.len())?,
+        collision_index_count: count(world.collision_indices.len())?,
+        ..AssetHeader::default()
     };
     let tables = size_of::<AssetHeader>()
         + size_of::<MeshEntry>() * meshes.len()
-        + size_of::<TextureEntry>() * textures.len();
+        + size_of::<TextureEntry>() * textures.len()
+        + size_of::<PointEntry>() * world.points.len();
     let mut out = vec![0u8; tables];
+    header.collision_vertex_offset =
+        blob(&mut out, bytemuck::cast_slice(world.collision_positions))?;
+    header.collision_index_offset = blob(&mut out, bytemuck::cast_slice(world.collision_indices))?;
     out[..size_of::<AssetHeader>()].copy_from_slice(bytemuck::bytes_of(&header));
 
     let mut mesh_entries = Vec::with_capacity(meshes.len());
@@ -91,7 +109,9 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]]) -> Result<Vec<u8>, String> {
     let meshes_at = size_of::<AssetHeader>();
     let textures_at = meshes_at + size_of::<MeshEntry>() * meshes.len();
     out[meshes_at..textures_at].copy_from_slice(bytemuck::cast_slice(&mesh_entries));
-    out[textures_at..tables].copy_from_slice(bytemuck::cast_slice(&texture_entries));
+    let points_at = textures_at + size_of::<TextureEntry>() * textures.len();
+    out[textures_at..points_at].copy_from_slice(bytemuck::cast_slice(&texture_entries));
+    out[points_at..tables].copy_from_slice(bytemuck::cast_slice(world.points));
     Ok(out)
 }
 
@@ -104,6 +124,45 @@ mod tests {
             position: [x, 0.0, 0.0],
             ..PackedVertex::default()
         }
+    }
+
+    #[test]
+    fn collision_and_points_are_stored() {
+        let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let indices = [0u32, 1, 2];
+        let mut name = [0u8; crate::POINT_NAME_BYTES];
+        name[..5].copy_from_slice(b"start");
+        let point = PointEntry {
+            kind: crate::POINT_SPAWN,
+            name,
+            world: [2.0; 16],
+        };
+        let world = World {
+            collision_positions: &positions,
+            collision_indices: &indices,
+            points: &[point],
+        };
+        let bytes = write(&[], &[], &world).unwrap();
+
+        let header: AssetHeader = bytemuck::pod_read_unaligned(&bytes[..size_of::<AssetHeader>()]);
+        assert_eq!(header.point_count, 1);
+        assert_eq!(header.collision_vertex_count, 3);
+        assert_eq!(header.collision_index_count, 3);
+        let at = header.collision_vertex_offset as usize;
+        assert_eq!(at % 16, 0);
+        assert_eq!(
+            &bytes[at..at + size_of_val(&positions)],
+            bytemuck::cast_slice::<[f32; 3], u8>(&positions)
+        );
+        let at = header.collision_index_offset as usize;
+        assert_eq!(
+            &bytes[at..at + size_of_val(&indices)],
+            bytemuck::cast_slice::<u32, u8>(&indices)
+        );
+        let at = size_of::<AssetHeader>();
+        let read: PointEntry =
+            bytemuck::pod_read_unaligned(&bytes[at..at + size_of::<PointEntry>()]);
+        assert_eq!(read, point);
     }
 
     #[test]
@@ -121,7 +180,7 @@ mod tests {
                 ..MeshEntry::default()
             },
         };
-        let bytes = write(&[mesh], &[texture]).unwrap();
+        let bytes = write(&[mesh], &[texture], &World::default()).unwrap();
 
         let header: AssetHeader = bytemuck::pod_read_unaligned(&bytes[..size_of::<AssetHeader>()]);
         assert_eq!(header.magic, ASSET_MAGIC.to_le_bytes());

@@ -14,8 +14,16 @@ namespace sponge::asset::layout {
 /// occlusion, emissive, metallic-roughness, diffuse transmission.
 constexpr static const size_t TEXTURE_SLOTS = 6;
 
+/// Bytes of a point name. A shorter name is padded with zeros.
+constexpr static const size_t POINT_NAME_BYTES = 32;
+
+/// `PointEntry::kind` values.
+constexpr static const uint32_t POINT_SPAWN = 0;
+
+constexpr static const uint32_t POINT_TRIGGER = 1;
+
 /// Model container version.
-constexpr static const uint32_t ASSET_VERSION = 9;
+constexpr static const uint32_t ASSET_VERSION = 10;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -107,6 +115,15 @@ struct AssetHeader {
   uint32_t vertexSize;
   uint32_t meshCount;
   uint32_t textureCount;
+  /// `PointEntry[point_count]` follow the texture entries.
+  uint32_t pointCount;
+  /// `[f32; 3][collision_vertex_count]`, in world space. Empty when the
+  /// model has no collision.
+  uint32_t collisionVertexOffset;
+  uint32_t collisionVertexCount;
+  /// `u32[collision_index_count]`, three per triangle.
+  uint32_t collisionIndexOffset;
+  uint32_t collisionIndexCount;
 };
 
 /// One mesh. The `mesh_count` entries follow the header. Vertex, index and
@@ -144,6 +161,15 @@ struct MeshEntry {
 struct TextureEntry {
   uint32_t offset;
   uint32_t size;
+};
+
+/// A named point of the model: a spawn point or a trigger.
+struct PointEntry {
+  /// `POINT_SPAWN` or `POINT_TRIGGER`.
+  uint32_t kind;
+  uint8_t name[POINT_NAME_BYTES];
+  /// World transform, column major.
+  float world[16];
 };
 
 /// Start of a font file.
