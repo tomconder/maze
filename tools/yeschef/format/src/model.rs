@@ -63,7 +63,7 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
     let tables = size_of::<AssetHeader>()
         + size_of::<MeshEntry>() * meshes.len()
         + size_of::<TextureEntry>() * textures.len()
-        + size_of::<PointEntry>() * world.points.len();
+        + size_of_val(world.points);
     let mut out = vec![0u8; tables];
     header.collision_vertex_offset =
         blob(&mut out, bytemuck::cast_slice(world.collision_positions))?;
