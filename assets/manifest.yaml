@@ -76,6 +76,9 @@ models:
   - source: models/gltf/morphprimitivestest/MorphPrimitivesTest.gltf
     output: models/morphprimitivestest.spnga
     debug: true
+  - source: models/gltf/animatedmorphcube/AnimatedMorphCube.gltf
+    output: models/animatedmorphcube.spnga
+    debug: true
 
 # The engine reads these as it reads the baked assets, so they go in the pack.
 audio:
@@ -137,6 +140,9 @@ scenes:
     debug: true
   - source: scenes/gltfmorphprimitives.yaml
     output: scenes/gltfmorphprimitives.yaml
+    debug: true
+  - source: scenes/gltfmorphcube.yaml
+    output: scenes/gltfmorphcube.yaml
     debug: true
   - source: scenes/gltftexturetransform.yaml
     output: scenes/gltftexturetransform.yaml
@@ -218,6 +224,8 @@ licenses:
     files: [models/gltf/fox/LICENSE.md, models/gltf/fox/CREDITS.md]
   - name: Morph Primitives Test
     files: [models/gltf/morphprimitivestest/LICENSE.md]
+  - name: Animated Morph Cube
+    files: [models/gltf/animatedmorphcube/LICENSE.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts

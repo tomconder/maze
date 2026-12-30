@@ -116,10 +116,9 @@ Node animation, as built:
 * The bounds of a moving mesh are swept over every pose of every clip when the model loads (30 samples a second, 600 at most), not computed per frame. A door that opens is culled by the box of its whole swing. A moving mesh keeps LOD0.
 * Collision, lights, named points and the reflection probe stay at the rest pose. A clip does not move them.
 * A mesh that mirrors at rest (negative determinant) keeps its winding, but a scale that turns negative during a clip does not.
-* Morph target weight channels are dropped with a message.
 * The test model is `AnimationTest.gltf`, made for this repo: one cube per interpolation mode (step, linear, cubic spline, rotation, scale), a parent that turns its child, and a static cube. Its scene is `gltfanimation`. The pose of each cube matches the analytic curve to 1e-6 over one loop of the clip and the wrap into the next.
 * [x] Skinning: `JOINTS_0`, `WEIGHTS_0` and inverse bind matrices. Skinned meshes keep LOD0 only, because the cluster bounds are static.
-* [ ] Morph targets, only when a character needs them.
+* [x] Morph targets: positions and normals, weights from the file or from a clip.
 
 Done when: `InterpolationTest`, `SimpleSkin` and `Fox` play correctly, with no TAA ghosting and no stale shadows.
 
@@ -134,6 +133,17 @@ Skinning, as built:
 * `JOINTS_1` and `WEIGHTS_1` are dropped with a message, so at most four joints move a vertex. A file has at most 65536 joints.
 * A rotation key that is not unit length is normalized. `SimpleSkin` has keys of length 0.9998.
 * The pose of every joint matches the reference to 1e-6 for `SimpleSkin`. `Fox` matches to 1e-5 of the largest element of each matrix, because its matrices reach several hundred.
+
+Morph targets, as built:
+
+* A mesh whose weights no clip drives is baked with them: the baker adds each target times its weight to the attributes, in node space, before the node places the vertices. The weights are those of the node, or else those of the mesh. Nodes that share a mesh share a draw only with the same weights. This costs nothing at run time. `MorphPrimitivesTest` is baked this way (`--capture-scene=gltfmorphprimitives`).
+* A mesh whose node has a `weights` channel keeps its targets. The node is driven, so the mesh is in node space with one instance, and a skinned mesh keeps working: the targets move the vertex first, then the joints. Each vertex has an offset for the position and one for the normal per target, in a buffer of its own (binding 17), read by vertex index. A model with no targets clears that binding.
+* The weights of a node are one matrix in the instance buffer after the joints, the first column of it, so the previous weights and the velocity use the same offset as a moving mesh. `include/morph.slang` adds the offsets, and the vertex shaders that include `skin.slang` include it too.
+* A mesh with targets keeps LOD0 and has no clusters. Its bounds grow by the largest offset of each target times the largest weight a clip or the file gives it, on top of the sweep over the poses.
+* At most 4 targets for a mesh. The baker keeps the offsets in its vertex, and the mesh optimizer takes vertices of 256 bytes at most. A weights channel for a mesh with more targets is dropped with a message, and the mesh is baked with the weights of the file. A character with a face rig needs the offsets out of the vertex, as a separate sparse stream. That is the change that would lift the limit.
+* Tangent offsets are not kept for an animated mesh, and the message says so. The tangent stays as it is while the normal moves. A mesh whose weights no clip drives moves its tangents too.
+* A primitive with no `NORMAL` gets flat normals. When the weights are baked they come from the morphed mesh. When a clip drives them they come from the base mesh, and the targets move no normal.
+* The test model is `AnimatedMorphCube` (`--capture-scene=gltfmorphcube`). The weights match the reference to 1e-5, and the silhouette of the cube to 2 pixels, at three times of the clip.
 
 ## Not planned
 

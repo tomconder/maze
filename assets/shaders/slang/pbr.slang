@@ -3,6 +3,7 @@
 #include "include/shadows.slang"
 #include "include/clustered.slang"
 #include "include/meshinstance.slang"
+#include "include/morph.slang"
 #include "include/skin.slang"
 #include "include/uvtransform.slang"
 
@@ -36,11 +37,13 @@ VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
     float4x4 instance    = mul(meshInstances[input.firstInstance + input.instance], skinMatrix(input.vertex, 0));
-    float4   local       = mul(instance, float4(input.position, 1.0));
+    float3   position    = morphPosition(input.vertex, 0, input.position);
+    float3   normal      = morphNormal(input.vertex, 0, input.normal);
+    float4   local       = mul(instance, float4(position, 1.0));
     float4   worldPos4   = mul(params.model, local);
     output.pos           = mul(params.mvp, local);
     output.worldPosition = worldPos4.xyz;
-    output.worldNormal   = mul((float3x3)params.normalMatrix, instanceNormal(instance, input.normal));
+    output.worldNormal   = mul((float3x3)params.normalMatrix, instanceNormal(instance, normal));
     output.texCoords     = input.texCoord;
     output.color         = input.color;
     float3 tangent       = mul((float3x3)instance, input.tangent.xyz);

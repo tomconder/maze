@@ -174,6 +174,16 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   are swept like those of a moving mesh, from a box for each joint around the
   vertices it weighs. Four joints move a vertex at most, and a model has at most
   65536 joints.
+* Morph targets. A mesh with a `weights` channel on its node keeps its targets;
+  one without has them baked into the vertices by the baker. The offsets (position
+  and normal, at most 4 targets) are in a third buffer at binding 17, found by
+  `SV_VertexID`, with a block per vertex. The weights of a node are the first
+  column of one matrix in the instance buffer after the joints, so the previous
+  pose and the prepass velocity come from the same offset.
+  `include/morph.slang` adds the offsets before the skin matrix, in the same
+  four shaders as the skin. `Model::render()` binds the buffer, or clears the
+  binding. Bounds grow by the largest offset of each target times its largest
+  weight. A mesh with targets keeps LOD0.
 * A near cascade is a box around the camera eye, not around the middle of the
   frustum slice: a centre in front of the camera moves when the camera
   turns, and that would redraw the cascade on every turn. Its size comes from
