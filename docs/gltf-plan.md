@@ -51,7 +51,7 @@ glTF has no collision, spawn points or triggers, so these need a convention. The
 * [ ] Bake `_col` meshes as positions and indices only, apart from the drawn meshes.
 * [ ] Bake a table of named points: type, name and world transform.
 * [ ] Use the spawn point for the camera start. The scene YAML wins when it sets a position.
-* [ ] Collide the camera with the baked mesh. The game has no collision code now. Compare Jolt, which has a vcpkg port but is not a dependency now, with a small capsule sweep before writing any.
+* [x] Collide the camera with the baked mesh. `CollisionMesh` in `sponge/src/math` sweeps a sphere through a BVH of two sided triangles. The camera is a free-fly camera with no ground, so a sphere is enough. Jolt has a vcpkg port and is the fix when a walking character, slopes or moving colliders need ground contact.
 
 LODs need no convention, because yeschef builds the cluster LOD hierarchy itself.
 

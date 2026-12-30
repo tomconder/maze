@@ -26,7 +26,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
   each scene-stage speck) and `capture_<stage>_first_hit.pfm`. N defaults to
   600 when `--capture-frames` is not given.
 * `--capture-walk=D`: with `--capture-frames`, move the camera D world units
-  per update along +X and keep its yaw fixed, instead of turning it. A turn
+  per update along +X and keep its yaw fixed, instead of turning it. The
+  camera stops at the scene's collision meshes. A turn
   never redraws a shadow cascade, so a walk is the way to count redraws:
   `gpu shadow calls` in `capture_timing.txt` is one per cascade redraw. A
   near cascade redraws when the camera has moved `ShadowMap::snapTexels`

@@ -160,8 +160,9 @@ void CaptureHooks::beforeUpdate(layer::MazeLayer& layer) const {
         return;
     }
     if (walk != 0.F) {
-        layer.camera->setPosition(layer.camera->getPosition() +
-                                  glm::vec3(walk, 0.F, 0.F));
+        const auto from = layer.camera->getPosition();
+        layer.camera->setPosition(from + glm::vec3(walk, 0.F, 0.F));
+        layer.collideCamera(from);
     } else {
         layer.camera->mouseMove(
             { 360.F / static_cast<float>(std::max(frames, 1U)), 0.F });
