@@ -64,6 +64,12 @@ models:
   - source: models/gltf/interpolationtest/InterpolationTest.gltf
     output: models/interpolationtest.spnga
     debug: true
+  - source: models/gltf/simpleskin/SimpleSkin.gltf
+    output: models/simpleskin.spnga
+    debug: true
+  - source: models/gltf/fox/Fox.gltf
+    output: models/fox.spnga
+    debug: true
   - source: models/gltf/texturesettingstest/TextureSettingsTest.glb
     output: models/texturesettingstest.spnga
     debug: true
@@ -119,6 +125,12 @@ scenes:
     debug: true
   - source: scenes/gltfinterpolation.yaml
     output: scenes/gltfinterpolation.yaml
+    debug: true
+  - source: scenes/gltfsimpleskin.yaml
+    output: scenes/gltfsimpleskin.yaml
+    debug: true
+  - source: scenes/gltffox.yaml
+    output: scenes/gltffox.yaml
     debug: true
   - source: scenes/gltftexturetransform.yaml
     output: scenes/gltftexturetransform.yaml
@@ -194,6 +206,10 @@ licenses:
     files: [models/gltf/texturesettingstest/LICENSE.md]
   - name: Interpolation Test
     files: [models/gltf/interpolationtest/LICENSE.md]
+  - name: Simple Skin
+    files: [models/gltf/simpleskin/LICENSE.md]
+  - name: Fox
+    files: [models/gltf/fox/LICENSE.md, models/gltf/fox/CREDITS.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts

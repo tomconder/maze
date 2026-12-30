@@ -118,12 +118,22 @@ Node animation, as built:
 * A mesh that mirrors at rest (negative determinant) keeps its winding, but a scale that turns negative during a clip does not.
 * Morph target weight channels are dropped with a message.
 * The test model is `AnimationTest.gltf`, made for this repo: one cube per interpolation mode (step, linear, cubic spline, rotation, scale), a parent that turns its child, and a static cube. Its scene is `gltfanimation`. The pose of each cube matches the analytic curve to 1e-6 over one loop of the clip and the wrap into the next.
-* [ ] Skinning: `JOINTS_0`, `WEIGHTS_0` and inverse bind matrices. Skinned meshes keep LOD0 only at first, because the cluster bounds are static.
+* [x] Skinning: `JOINTS_0`, `WEIGHTS_0` and inverse bind matrices. Skinned meshes keep LOD0 only, because the cluster bounds are static.
 * [ ] Morph targets, only when a character needs them.
 
 Done when: `InterpolationTest`, `SimpleSkin` and `Fox` play correctly, with no TAA ghosting and no stale shadows.
 
-`InterpolationTest` is in (`--capture-scene=gltfinterpolation`). A scene object plays one clip, so it shows one of the nine clips. `SimpleSkin` and `Fox` wait for skinning.
+`InterpolationTest` is in (`--capture-scene=gltfinterpolation`). A scene object plays one clip, so it shows one of the nine clips. `SimpleSkin` and `Fox` are in (`--capture-scene=gltfsimpleskin` and `gltffox`).
+
+Skinning, as built:
+
+* A mesh node with a skin keeps its vertices as the file has them, because the joints place the mesh and the transform of its node is ignored. The mesh has one instance, the identity. The baker writes the node table for a file with skins, with or without clips, and one joint table for all the skins of the file: the node of each joint and its inverse bind matrix. Each vertex has four joint indices into that table and four weights as bytes that add up to 255. Weights are scaled to add up to 1 first.
+* The joint matrices go in the instance buffer after the mesh matrices, so the previous pose and the velocity use the same offset as a moving mesh. The joints and weights of each vertex are in a buffer of their own (binding 16), read by vertex index. A model with no skin clears that binding.
+* A skinned mesh keeps LOD0, and the baker builds no clusters for it. Its bounds are swept over every pose of every clip, from a box for each joint around the vertices it weighs.
+* A scene object plays one clip. A skinned model with no `animation` stands in its rest pose.
+* `JOINTS_1` and `WEIGHTS_1` are dropped with a message, so at most four joints move a vertex. A file has at most 65536 joints.
+* A rotation key that is not unit length is normalized. `SimpleSkin` has keys of length 0.9998.
+* The pose of every joint matches the reference to 1e-6 for `SimpleSkin`. `Fox` matches to 1e-5 of the largest element of each matrix, because its matrices reach several hundred.
 
 ## Not planned
 
