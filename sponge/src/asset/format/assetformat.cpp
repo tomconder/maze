@@ -89,7 +89,8 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
 
     const auto tablesEnd = sizeof(Header) +
                            (sizeof(MeshEntry) * header->meshCount) +
-                           (sizeof(TextureEntry) * header->textureCount);
+                           (sizeof(TextureEntry) * header->textureCount) +
+                           (sizeof(PointEntry) * header->pointCount);
     if (bytes.size() < tablesEnd) {
         error = fmt::format("Baked model entry tables are truncated: {}", path);
         return {};
@@ -101,7 +102,44 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         bytes.data() + sizeof(Header) +
         (sizeof(MeshEntry) * header->meshCount));
 
+    const auto* pointEntries = reinterpret_cast<const PointEntry*>(
+        bytes.data() + sizeof(Header) +
+        (sizeof(MeshEntry) * header->meshCount) +
+        (sizeof(TextureEntry) * header->textureCount));
+
     ModelData data;
+
+    const auto positionBytes =
+        uint64_t{ header->collisionVertexCount } * sizeof(glm::vec3);
+    const auto collisionIndexBytes =
+        uint64_t{ header->collisionIndexCount } * sizeof(uint32_t);
+    if (header->collisionVertexOffset + positionBytes > bytes.size() ||
+        header->collisionIndexOffset + collisionIndexBytes > bytes.size()) {
+        error = fmt::format("Baked collision runs past the end of {}", path);
+        return {};
+    }
+    data.world.collisionPositions.resize(header->collisionVertexCount);
+    std::memcpy(data.world.collisionPositions.data(),
+                bytes.data() + header->collisionVertexOffset, positionBytes);
+    data.world.collisionIndices.resize(header->collisionIndexCount);
+    std::memcpy(data.world.collisionIndices.data(),
+                bytes.data() + header->collisionIndexOffset,
+                collisionIndexBytes);
+
+    data.world.points.resize(header->pointCount);
+    for (uint32_t i = 0; i < header->pointCount; i++) {
+        const auto& entry = pointEntries[i];
+        if (entry.kind > layout::POINT_TRIGGER) {
+            error = fmt::format("Baked point {} has a bad kind: {}", i, path);
+            return {};
+        }
+        auto& point = data.world.points[i];
+        point.kind  = static_cast<PointKind>(entry.kind);
+        point.name.assign(reinterpret_cast<const char*>(entry.name),
+                          strnlen(reinterpret_cast<const char*>(entry.name),
+                                  layout::POINT_NAME_BYTES));
+        copyBytes(point.world, entry.world);
+    }
 
     // One copy per unique texture, shared by index across the meshes below.
     data.images.resize(header->textureCount);
