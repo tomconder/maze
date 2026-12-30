@@ -26,11 +26,14 @@ namespace sponge::asset::model {
 
 static_assert(std::endian::native == std::endian::little);
 
-using Header       = layout::AssetHeader;
-using MeshEntry    = layout::MeshEntry;
-using TextureEntry = layout::TextureEntry;
-using PointEntry   = layout::PointEntry;
-using LightEntry   = layout::LightEntry;
+using Header         = layout::AssetHeader;
+using MeshEntry      = layout::MeshEntry;
+using TextureEntry   = layout::TextureEntry;
+using PointEntry     = layout::PointEntry;
+using LightEntry     = layout::LightEntry;
+using NodeEntry      = layout::NodeEntry;
+using AnimationEntry = layout::AnimationEntry;
+using ChannelEntry   = layout::ChannelEntry;
 
 // The magic is eight bytes rather than a packed integer in the file: the tag
 // is five characters, and it reads as itself in a hex dump.
@@ -113,6 +116,18 @@ static_assert(layout::POINT_TRIGGER ==
               static_cast<uint32_t>(PointKind::Trigger));
 static_assert(layout::LIGHT_POINT == static_cast<uint32_t>(LightKind::Point));
 static_assert(layout::LIGHT_SPOT == static_cast<uint32_t>(LightKind::Spot));
+static_assert(layout::CHANNEL_TRANSLATION ==
+              static_cast<uint32_t>(ChannelPath::Translation));
+static_assert(layout::CHANNEL_ROTATION ==
+              static_cast<uint32_t>(ChannelPath::Rotation));
+static_assert(layout::CHANNEL_SCALE ==
+              static_cast<uint32_t>(ChannelPath::Scale));
+static_assert(layout::INTERPOLATION_STEP ==
+              static_cast<uint32_t>(Interpolation::Step));
+static_assert(layout::INTERPOLATION_LINEAR ==
+              static_cast<uint32_t>(Interpolation::Linear));
+static_assert(layout::INTERPOLATION_CUBIC_SPLINE ==
+              static_cast<uint32_t>(Interpolation::CubicSpline));
 
 // Reads the bytes of a .spnga file into the same ModelData form the importers
 // produce, so buildMesh() does not care which path a model came from. `name` is

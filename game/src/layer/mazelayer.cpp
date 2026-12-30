@@ -174,8 +174,9 @@ std::vector<ModelCreateInfo> MazeLayer::getModelLoadRequests() const {
     for (const auto& object : sceneDesc.objects) {
         // name = path, not object.name: AssetManager dedupes models on this
         // field, so two objects sharing a path must share a key too.
-        // An instanced object is its own model: the name carries the object.
-        const auto name = object.instances.empty() ?
+        // An instanced or animated object is its own model: the name carries
+        // the object.
+        const auto name = object.instances.empty() && !object.animation ?
                               object.path :
                               object.path + "#" + object.name;
         requests.push_back({
@@ -267,6 +268,13 @@ void MazeLayer::computeWorldBounds() {
         meshClusters.reserve(model->getMeshCount());
         for (size_t m = 0; m < model->getMeshCount(); m++) {
             const auto clusters = model->getMeshClusters(m);
+            // A moving mesh keeps LOD0: its clusters are placed for the pose
+            // at rest, so no cluster is added.
+            if (model->meshAnimated(m)) {
+                meshClusters.push_back(
+                    { static_cast<uint32_t>(worldClusters.size()), 0 });
+                continue;
+            }
             meshClusters.push_back(
                 { static_cast<uint32_t>(worldClusters.size()),
                   static_cast<uint32_t>(clusters.size()) });
@@ -289,6 +297,37 @@ void MazeLayer::computeWorldBounds() {
     for (const auto& box : objectWorldBounds) {
         sceneBounds.min = glm::min(sceneBounds.min, box.min);
         sceneBounds.max = glm::max(sceneBounds.max, box.max);
+    }
+}
+
+void MazeLayer::resolveAnimations() {
+    for (size_t i = 0; i < objectModels.size(); i++) {
+        const auto& request = sceneDesc.objects[i].animation;
+        if (!request) {
+            continue;
+        }
+        const auto clip = objectModels[i]->findClip(request->clip);
+        if (!clip) {
+            SPONGE_WARN("Scene object '{}': the model has no clip '{}'",
+                        sceneDesc.objects[i].name, request->clip);
+            continue;
+        }
+        animations.push_back(
+            { .object = i, .clip = *clip, .mode = request->mode });
+    }
+}
+
+void MazeLayer::updateAnimations(const double seconds) {
+    for (auto& animation : animations) {
+        const auto& model    = objectModels[animation.object];
+        const auto  duration = model->clipDuration(animation.clip);
+        animation.time += static_cast<float>(seconds);
+        if (animation.mode == scene::AnimationMode::Loop && duration > 0.F) {
+            animation.time = std::fmod(animation.time, duration);
+        } else {
+            animation.time = std::min(animation.time, duration);
+        }
+        model->poseAt(animation.clip, animation.time);
     }
 }
 
@@ -354,6 +393,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     buildCollision();
     collectModelLights();
     computeWorldBounds();
+    resolveAnimations();
 
     const auto width  = Maze::get().getWindow()->getWidth();
     const auto height = Maze::get().getWindow()->getHeight();
@@ -535,6 +575,13 @@ bool MazeLayer::onUpdate(const double elapsedTime) {
 
         updateCamera(snap, elapsedTime);
     }
+
+    // A menu stops the clips, as it stops the camera. A step of 0 poses each
+    // model where it is, so nothing counts as moved.
+    updateAnimations(
+        overlayActive ?
+            0. :
+            Maze::get().getCaptureHooks().animationStep(elapsedTime));
 
     captureRenderFrame();
 
@@ -844,6 +891,11 @@ void MazeLayer::onRender() {
     // stale or cleared reflection texture.
     const bool planarDrawn = frame.planarActive && reflections->hasPlanar() &&
                              prepass->visible(frame.planarIndex);
+
+    // The matrices of the moving meshes, before any pass draws them.
+    for (const auto& animation : animations) {
+        frame.objectModels[animation.object]->uploadPose();
+    }
 
     // Shadow cascades and point light cubes.
     shadows->render(frame, gpuTimer);

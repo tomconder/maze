@@ -169,6 +169,11 @@ void CaptureHooks::beforeUpdate(layer::MazeLayer& layer) const {
     }
 }
 
+double CaptureHooks::animationStep(const double elapsed) const {
+    constexpr double captureStep = 1.0 / 60.0;
+    return frameCapture ? captureStep : elapsed;
+}
+
 bool CaptureHooks::wantsGpuTimer() const {
     return frameCapture && !frameCapture->wantsStats() && !hasOff("gputimer");
 }

@@ -62,7 +62,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   * `render/draw/` - `Quad`, `Sprite`, `SpriteAtlas`, `BitmapFont`, `Cube`,
     `ScreenQuad`, and `DrawList`. `Quad`, `Sprite` and `BitmapFont` draw only
     through a `DrawList`; their render calls are private.
-  * `render/mesh/` - `Mesh`, `Model`.
+  * `render/mesh/` - `Mesh`, `Model`, `Animator`.
   * `render/light/` - `ClusteredLights`, `ShadowMap`, `PointShadowMap`,
     `ReflectionProbe`, `PlanarReflection`.
   * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`,
@@ -127,11 +127,11 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   `PointLightGPU` and the light buffer do not change; lights past `maxLights`
   are not shadowed, and so is the point light transmission term. The cubes
   are on unit 13 of `pbr.slang`. A cube is drawn again only when its light
-  moves or the range changes, and it draws the meshes inside each face's
+  moves, the range changes or a model moves a mesh, and it draws the meshes inside each face's
   frustum at LOD0, so it does not depend on the camera. A face is culled with
   the static per-mesh bounds in `MazeRenderFrame::objectMeshWorldBounds`; a
-  mesh outside the frustum cannot shadow that face. That holds only while
-  shadow casters are static.
+  mesh outside the frustum cannot shadow that face. The bounds of a moving
+  mesh cover every pose of its model (see the node animation bullet below).
   The faces use `ReflectionProbe::faceView()`, and the draw runs with
   blending off and clears with a clear, like the
   cascades. The probe capture and the planar mirror draw with no point lights,
@@ -147,6 +147,18 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   `ShadowMap::maxResolution` (2048) on a side, so a larger request
   builds a 2048 map. The blur reads a 2D view per layer. A view shares the
   parent's sampler.
+* Node animation. A mesh that a glTF animation moves has one instance, its
+  matrix at rest, and a driver node. `Model::poseAt()` (CPU, `onUpdate`) gives
+  `Animator` the clip and the time and writes the new matrices; `uploadPose()`
+  (render thread) sends them. The meshes of the model share one pose, so a
+  scene object with an `animation` key gets a model of its own. The matrices of
+  the last pose are kept as `previousBuffer`, which the depth prepass reads at
+  binding 10 for the velocity; a model that does not move binds its current
+  buffer there. A pose that changed a matrix sets `Model::moved()`, which puts
+  the object in the prepass group that writes velocity and draws the shadow
+  cascades and cubes again. Bounds are swept over every pose of every clip at
+  load, and a moving mesh keeps LOD0, so neither changes per frame. The
+  collision, lights, named points and the reflection probe stay at rest.
 * A near cascade is a box around the camera eye, not around the middle of the
   frustum slice: a centre in front of the camera moves when the camera
   turns, and that would redraw the cascade on every turn. Its size comes from

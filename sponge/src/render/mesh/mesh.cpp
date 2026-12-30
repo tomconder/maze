@@ -117,6 +117,18 @@ void Mesh::setInstances(std::vector<glm::mat4>&& matrices) {
     }
 }
 
+void Mesh::sweepInstances(const std::span<const glm::mat4> placements) {
+    for (const auto& matrix : placements) {
+        const auto placed = sponge::math::transform(localBounds, matrix);
+        bounds.min        = glm::min(bounds.min, placed.min);
+        bounds.max        = glm::max(bounds.max, placed.max);
+        instanceScale =
+            std::max({ instanceScale, glm::length(glm::vec3(matrix[0])),
+                       glm::length(glm::vec3(matrix[1])),
+                       glm::length(glm::vec3(matrix[2])) });
+    }
+}
+
 void Mesh::initShader() {
     if (defaultShader) {
         return;

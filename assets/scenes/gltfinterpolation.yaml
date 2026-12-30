@@ -1,0 +1,29 @@
+# Khronos InterpolationTest: nine clips, one for each cube. An object plays one clip, so only the cube of the clip below moves. Load it with --capture-scene=gltfinterpolation (debug builds).
+
+camera:
+  position: [0.0, 4.0, 15.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: -8.0
+
+lighting:
+  ambient:
+    strength: 0.4
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.4, -1.0, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: gltfinterpolation
+    path: /models/interpolationtest.spnga
+    scale: [1.0, 1.0, 1.0]
+    animation:
+      clip: CubicSpline Rotation
+      mode: loop

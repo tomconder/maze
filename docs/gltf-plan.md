@@ -107,12 +107,23 @@ Done when: `VertexColorTest`, `AlphaBlendModeTest`, `UnlitTest`, `TextureTransfo
 
 This is the largest phase. The renderer assumes that nothing moves: the previous model matrices are the current ones, the world bounds are computed once, and the shadow cascades are cached.
 
-* [ ] Node animation first, for doors and platforms: step, linear (slerp for rotations) and cubic spline. This needs nodes that keep their transform instead of baking it.
-* [ ] Write per-frame model matrices, bounds and shadow invalidation. The depth prepass already draws an object with its own velocity when its matrix differs from the previous one, so TAA needs no new pass. The shadow cache compares only the light matrices, cuts and positions, so it ignores a moving object.
+* [x] Node animation first, for doors and platforms: step, linear (slerp for rotations) and cubic spline. A node that a clip moves, or that has such a node above it, keeps its mesh in node space with one instance, its matrix at rest. The file holds the node table (parent and rest transform) and the clips, only for a model that has any.
+* [x] Write per-frame model matrices and shadow invalidation. The depth prepass reads the matrices of the previous pose as well, so a node that moves inside a still object has its own velocity, and TAA needs no new pass. A pose that moved a matrix draws the shadow cascades and cubes again; a clip that ends stops it.
+
+Node animation, as built:
+
+* A scene object plays one clip, from the start of the scene: `animation: { clip: <name>, mode: loop | once }`. The object has a model of its own, so two objects of one file do not share a pose. An instanced object cannot animate.
+* The bounds of a moving mesh are swept over every pose of every clip when the model loads (30 samples a second, 600 at most), not computed per frame. A door that opens is culled by the box of its whole swing. A moving mesh keeps LOD0.
+* Collision, lights, named points and the reflection probe stay at the rest pose. A clip does not move them.
+* A mesh that mirrors at rest (negative determinant) keeps its winding, but a scale that turns negative during a clip does not.
+* Morph target weight channels are dropped with a message.
+* The test model is `AnimationTest.gltf`, made for this repo: one cube per interpolation mode (step, linear, cubic spline, rotation, scale), a parent that turns its child, and a static cube. Its scene is `gltfanimation`. The pose of each cube matches the analytic curve to 1e-6 over one loop of the clip and the wrap into the next.
 * [ ] Skinning: `JOINTS_0`, `WEIGHTS_0` and inverse bind matrices. Skinned meshes keep LOD0 only at first, because the cluster bounds are static.
 * [ ] Morph targets, only when a character needs them.
 
 Done when: `InterpolationTest`, `SimpleSkin` and `Fox` play correctly, with no TAA ghosting and no stale shadows.
+
+`InterpolationTest` is in (`--capture-scene=gltfinterpolation`). A scene object plays one clip, so it shows one of the nine clips. `SimpleSkin` and `Fox` wait for skinning.
 
 ## Not planned
 

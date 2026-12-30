@@ -79,7 +79,9 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
     depth->begin(writeVelocity);
 
     const auto moved = [&frame](const size_t i) {
-        return frame.objectModelMatrices[i] != frame.prevObjectModelMatrices[i];
+        return frame.objectModelMatrices[i] !=
+                   frame.prevObjectModelMatrices[i] ||
+               frame.objectModels[i]->moved();
     };
 
     size_t     drawn       = 0;
@@ -114,6 +116,9 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
             const bool planar = frame.planarActive && i == frame.planarIndex;
             shader->setFloat("reflectivity",
                              planar ? 0.F : frame.objectReflectivity[i]);
+            shader->setInteger(
+                "previousInstanceOffset",
+                static_cast<int>(frame.objectModels[i]->previousOffset()));
             drawn += frame.objectModels[i]->render(
                 shader, frame.objectMeshVisible[i], pass,
                 frame.cameraCut.meshes[i], frame.cameraCut.ranges);

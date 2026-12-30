@@ -7,6 +7,7 @@
 #include "gpu/vertexarray.hpp"
 #include "gpu/vertexbuffer.hpp"
 #include "math/frustum.hpp"
+#include "render/mesh/animator.hpp"
 #include "render/mesh/mesh.hpp"
 
 #include <glm/glm.hpp>
@@ -17,6 +18,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace sponge::render {
@@ -41,7 +43,8 @@ public:
     // several frames on the render thread). Must be called on the render
     // thread.
     explicit Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes,
-                   sponge::asset::ModelWorld            world = {});
+                   sponge::asset::ModelWorld            world     = {},
+                   sponge::asset::ModelAnimation        animation = {});
 
     // CPU-only parse, no GPU/AssetManager touch — safe on any thread.
     static ModelData parse(const ModelCreateInfo& createInfo);
@@ -109,6 +112,34 @@ public:
         return world;
     }
 
+    // Node animation. A model with no clips has no animator, and every mesh is
+    // still. All the objects that draw the model share one pose.
+    std::optional<uint32_t> findClip(const std::string_view name) const {
+        return animator ? animator->findClip(name) : std::nullopt;
+    }
+    float clipDuration(const uint32_t clip) const {
+        return animator->duration(clip);
+    }
+    // Poses the moving meshes at `time` seconds into `clip`, and keeps the
+    // pose the last call made as the previous one. CPU only; call
+    // uploadPose() on the render thread to send both to the GPU.
+    void poseAt(uint32_t clip, float time);
+    void uploadPose() const;
+    // True when the last poseAt() moved a mesh.
+    bool moved() const {
+        return poseMoved;
+    }
+    // Where the matrices of the previous pose start in the instance buffer,
+    // counted from the matrices of the current pose, for the velocity of a
+    // moving mesh. 0 for a model that does not move: both are the same.
+    uint32_t previousOffset() const {
+        return moving.empty() ? 0 : matrixCount;
+    }
+    // A moving mesh keeps LOD0: its clusters are placed for the pose at rest.
+    bool meshAnimated(const size_t index) const {
+        return meshes[index]->getDriverNode().has_value();
+    }
+
     // Instanced meshes: the group bounds are the union of the instances, and
     // the scale is the largest instance scale. Not instanced: scale 1.
     bool meshInstanced(const size_t index) const {
@@ -147,6 +178,27 @@ private:
     // The model matrix of every instance of every mesh, after one identity
     // matrix that the meshes with no instances draw with.
     std::unique_ptr<gpu::SSBO> instanceBuffer;
+
+    // Grows the bounds of each moving mesh over every pose of every clip.
+    void sweepMovingBounds();
+
+    // A mesh that a node moves: where its matrix sits in the buffer, and the
+    // matrix at rest.
+    struct Moving {
+        size_t    mesh = 0;
+        uint32_t  node = 0;
+        uint32_t  slot = 0;
+        glm::mat4 rest{ 1.F };
+    };
+    std::unique_ptr<Animator> animator;
+    std::vector<Moving>       moving;
+    std::vector<uint32_t>     movingNodes;
+    std::vector<glm::mat4>    poses;
+    // When the model moves, the instance buffer holds the matrices of the
+    // current pose and, after them, those of the previous pose.
+    std::vector<glm::mat4> matrixHistory;
+    uint32_t               matrixCount = 0;
+    bool                   poseMoved   = false;
 
     sponge::asset::ModelWorld world;
 

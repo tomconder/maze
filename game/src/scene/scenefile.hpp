@@ -9,6 +9,15 @@
 
 namespace game::scene {
 
+// What a clip does when it reaches its end: start again, or hold the last pose.
+enum class AnimationMode { Loop, Once };
+
+// The clip of the object's model that plays from the start of the scene.
+struct SceneAnimation {
+    std::string   clip;
+    AnimationMode mode{ AnimationMode::Loop };
+};
+
 // loadScene expands the `grid` key into copies, so the rest of the game sees
 // only plain objects.
 struct SceneObject {
@@ -32,6 +41,10 @@ struct SceneObject {
     // Each matrix holds the whole placement of its copy, so the scale,
     // rotation and translation above stay at their defaults.
     std::vector<glm::mat4> instances;
+    // Plays a clip of the model. The object has a model of its own, so two
+    // objects that name one path do not share a pose. Not for an instanced
+    // object.
+    std::optional<SceneAnimation> animation;
 };
 
 inline constexpr glm::vec3 defaultCameraPosition{ -16.F, 4.F, 0.F };

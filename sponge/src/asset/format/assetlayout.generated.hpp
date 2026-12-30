@@ -27,6 +27,26 @@ constexpr static const uint32_t LIGHT_POINT = 0;
 
 constexpr static const uint32_t LIGHT_SPOT = 1;
 
+/// Bytes of an animation name. A shorter name is padded with zeros.
+constexpr static const size_t ANIMATION_NAME_BYTES = 32;
+
+/// `ChannelEntry::path` values: the node property a channel drives.
+constexpr static const uint32_t CHANNEL_TRANSLATION = 0;
+
+constexpr static const uint32_t CHANNEL_ROTATION = 1;
+
+constexpr static const uint32_t CHANNEL_SCALE = 2;
+
+/// `ChannelEntry::interpolation` values.
+constexpr static const uint32_t INTERPOLATION_STEP = 0;
+
+constexpr static const uint32_t INTERPOLATION_LINEAR = 1;
+
+constexpr static const uint32_t INTERPOLATION_CUBIC_SPLINE = 2;
+
+/// `MeshEntry::driver_node` of a mesh that no animated node moves.
+constexpr static const int32_t NO_DRIVER = -1;
+
 /// Model container version.
 /// A vertex color that leaves the albedo as it is.
 constexpr static const uint32_t COLOR_WHITE = 4294967295;
@@ -38,7 +58,7 @@ constexpr static const uint8_t WRAP_MIRRORED_REPEAT = 1;
 
 constexpr static const uint8_t WRAP_CLAMP_TO_EDGE = 2;
 
-constexpr static const uint32_t ASSET_VERSION = 18;
+constexpr static const uint32_t ASSET_VERSION = 19;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -150,6 +170,14 @@ struct AssetHeader {
   /// `u32[collision_index_count]`, three per triangle.
   uint32_t collisionIndexOffset;
   uint32_t collisionIndexCount;
+  /// `NodeEntry[node_count]` follow the light entries. 0 when the model has
+  /// no animation.
+  uint32_t nodeCount;
+  /// `AnimationEntry[animation_count]` follow the node entries.
+  uint32_t animationCount;
+  /// `ChannelEntry[channel_count]` follow the animation entries. Each
+  /// animation owns a run of them.
+  uint32_t channelCount;
 };
 
 /// One mesh. The `mesh_count` entries follow the header. Vertex, index and
@@ -168,6 +196,9 @@ struct MeshEntry {
   uint32_t instanceOffset;
   /// 0 when the vertices are in world space, else the number of draws.
   uint32_t instanceCount;
+  /// The node that moves this mesh, or `NO_DRIVER`. The mesh has one
+  /// instance, its matrix at rest, and the vertices are in node space.
+  int32_t driverNode;
   /// Index into the texture table, or -1 when the slot is empty.
   int32_t textureIndex[TEXTURE_SLOTS];
   float metallicFactor;
@@ -225,6 +256,44 @@ struct LightEntry {
   float outerConeAngle;
   /// World transform, column major. A spot light shines along -Z.
   float world[16];
+};
+
+/// A glTF node of an animated model, with the transform it has at rest.
+struct NodeEntry {
+  /// Index into the node entries, or -1 for a root.
+  int32_t parent;
+  float translation[3];
+  /// Unit quaternion, x y z w.
+  float rotation[4];
+  float scale[3];
+};
+
+/// One animation clip: a run of `ChannelEntry` that play together.
+struct AnimationEntry {
+  uint8_t name[ANIMATION_NAME_BYTES];
+  /// Seconds: the last key time of any channel.
+  float duration;
+  /// Index into the channel entries.
+  uint32_t firstChannel;
+  uint32_t channelCount;
+};
+
+/// One property of one node over time.
+struct ChannelEntry {
+  /// Index into the node entries.
+  uint32_t node;
+  /// `CHANNEL_*`.
+  uint32_t path;
+  /// `INTERPOLATION_*`.
+  uint32_t interpolation;
+  /// At least 1.
+  uint32_t keyCount;
+  /// `f32[key_count]`, seconds, rising.
+  uint32_t timesOffset;
+  /// `f32[key_count * N]`, with N 3 for a translation or a scale and 4 for a
+  /// rotation. A cubic spline has three values per key: the in tangent, the
+  /// value and the out tangent, so `key_count * 3 * N`.
+  uint32_t valuesOffset;
 };
 
 /// Start of a font file.

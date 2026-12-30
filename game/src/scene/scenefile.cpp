@@ -10,6 +10,7 @@
 #include <glm/vector_relational.hpp>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -154,6 +155,32 @@ void readProbe(const node&                             root,
     probe = p;
 }
 
+// animation: { clip: name, mode: loop | once }
+std::optional<game::scene::SceneAnimation>
+    readAnimation(const node& entry, const std::string& objectName) {
+    const auto* map = find(entry, "animation");
+    if (map == nullptr) {
+        return std::nullopt;
+    }
+    game::scene::SceneAnimation animation;
+    animation.clip = readString(*map, "clip");
+    if (animation.clip.empty()) {
+        SPONGE_WARN("Scene object '{}' has an animation with no clip; "
+                    "ignored",
+                    objectName);
+        return std::nullopt;
+    }
+    const auto mode = readString(*map, "mode");
+    if (mode == "once") {
+        animation.mode = game::scene::AnimationMode::Once;
+    } else if (!mode.empty() && mode != "loop") {
+        SPONGE_WARN("Scene object '{}' has the animation mode '{}'; use loop "
+                    "or once",
+                    objectName, mode);
+    }
+    return animation;
+}
+
 void readObjects(const node&                            root,
                  std::vector<game::scene::SceneObject>& objects) {
     const auto* sequence = find(root, "objects");
@@ -192,6 +219,8 @@ void readObjects(const node&                            root,
             object.planar = false;
         }
 
+        object.animation = readAnimation(entry, object.name);
+
         if (const auto* rotation = find(entry, "rotation");
             rotation != nullptr) {
             object.rotation.angle =
@@ -222,6 +251,12 @@ void readObjects(const node&                            root,
         const int   countZ = std::clamp(readInt(*grid, "z", 1), 1, maxGridSide);
         const float spacing = readFloat(*grid, "spacing", 1.F);
         if (instanced) {
+            if (object.animation) {
+                SPONGE_WARN("Scene object '{}' is instanced, animation "
+                            "ignored",
+                            object.name);
+                object.animation.reset();
+            }
             const auto place = [&object](const glm::vec3& translation) {
                 return glm::scale(
                     glm::rotate(glm::translate(glm::mat4(1.F), translation),

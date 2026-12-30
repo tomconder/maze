@@ -25,10 +25,13 @@ use meshopt::{
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::Path;
-use yeschef_format::model::{self as container, Mesh as FileMesh, World};
+use yeschef_format::model::{
+    self as container, Animation as FileAnimation, Channel as FileChannel, Mesh as FileMesh, World,
+};
 use yeschef_format::{
-    ClusterBounds, LIGHT_POINT, LIGHT_SPOT, LightEntry, MeshCluster, MeshEntry, POINT_NAME_BYTES,
-    POINT_SPAWN, POINT_TRIGGER, PackedVertex, PointEntry,
+    ANIMATION_NAME_BYTES, ChannelEntry, ClusterBounds, LIGHT_POINT, LIGHT_SPOT, LightEntry,
+    MeshCluster, MeshEntry, NO_DRIVER, NodeEntry, POINT_NAME_BYTES, POINT_SPAWN, POINT_TRIGGER,
+    PackedVertex, PointEntry,
 };
 
 /// Triangles per cluster, the `clusterlod` default for rasterization.
@@ -397,6 +400,7 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
                 normal_scale: mesh.normal_scale,
                 occlusion_strength: mesh.occlusion_strength,
                 uv_transforms: mesh.uv_transforms,
+                driver_node: mesh.driver.map_or(NO_DRIVER, |node| node as i32),
                 ..MeshEntry::default()
             },
         })
@@ -408,14 +412,66 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
         .map(point_entry)
         .collect::<Result<Vec<_>>>()?;
     let lights: Vec<LightEntry> = model.lights.iter().map(light_entry).collect();
+    let nodes: Vec<NodeEntry> = model.nodes.iter().map(node_entry).collect();
+    let channels: Vec<Vec<FileChannel>> = model
+        .animations
+        .iter()
+        .map(|animation| animation.channels.iter().map(channel_entry).collect())
+        .collect();
+    let animations = model
+        .animations
+        .iter()
+        .zip(&channels)
+        .map(|(animation, channels)| {
+            Ok(FileAnimation {
+                name: animation_name(&animation.name)?,
+                duration: animation.duration,
+                channels,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
     let world = World {
         collision_positions: &model.collision.positions,
         collision_indices: &model.collision.indices,
         points: &points,
         lights: &lights,
+        nodes: &nodes,
+        animations: &animations,
     };
     let bytes = container::write(&meshes, &files, &world).map_err(anyhow::Error::msg)?;
     Ok(bytes)
+}
+
+fn node_entry(node: &import::Node) -> NodeEntry {
+    NodeEntry {
+        parent: node.parent.map_or(-1, |parent| parent as i32),
+        translation: node.translation,
+        rotation: node.rotation,
+        scale: node.scale,
+    }
+}
+
+fn channel_entry(channel: &import::Channel) -> FileChannel<'_> {
+    FileChannel {
+        entry: ChannelEntry {
+            node: channel.node,
+            path: channel.path as u32,
+            interpolation: channel.interpolation as u32,
+            ..ChannelEntry::default()
+        },
+        times: &channel.times,
+        values: &channel.values,
+    }
+}
+
+fn animation_name(name: &str) -> Result<[u8; ANIMATION_NAME_BYTES]> {
+    let bytes = name.as_bytes();
+    if bytes.len() > ANIMATION_NAME_BYTES {
+        bail!("the animation name {name:?} is longer than {ANIMATION_NAME_BYTES} bytes");
+    }
+    let mut padded = [0u8; ANIMATION_NAME_BYTES];
+    padded[..bytes.len()].copy_from_slice(bytes);
+    Ok(padded)
 }
 
 fn light_entry(light: &Light) -> LightEntry {

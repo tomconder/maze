@@ -6,6 +6,9 @@
 //!   Nodes are visited in index order, whether or not a scene lists them.
 //!   A mesh that several nodes use, or that `EXT_mesh_gpu_instancing` repeats,
 //!   stays in model space with a matrix per placement.
+//! - A node that an animation moves, or that has such a node above it, keeps
+//!   its mesh in node space. Each placement is its own mesh with one matrix and
+//!   the index of the node that drives it.
 //! - Only triangle lists are read, and only `TEXCOORD_0`.
 //! - Authored tangents are kept when the primitive has normals. Otherwise
 //!   `needs_tangents` is set and the tangent stage makes them.
@@ -23,6 +26,7 @@ use crate::image::{self, Rgba};
 use anyhow::{Context, Result, bail};
 use base64::Engine as _;
 use glam::{Mat3, Mat4, Quat, Vec3};
+use gltf::animation::util::ReadOutputs;
 use gltf::json::Value;
 use indexmap::IndexMap;
 use rayon::prelude::*;
@@ -160,6 +164,9 @@ pub struct Mesh {
     /// Otherwise they are in model space, and the mesh is drawn once per
     /// matrix. Every matrix keeps the winding of the vertices.
     pub instances: Vec<Mat4>,
+    /// The node an animation moves this mesh with. It has one instance, its
+    /// matrix at rest.
+    pub driver: Option<u32>,
 }
 
 impl Default for Mesh {
@@ -191,6 +198,7 @@ impl Default for Mesh {
                 diffuse_transmission: IDENTITY,
             },
             instances: Vec::new(),
+            driver: None,
         }
     }
 }
@@ -241,6 +249,56 @@ pub struct NamedPoint {
     pub world: Mat4,
 }
 
+/// A node of an animated model, with the transform it has at rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Node {
+    pub parent: Option<u32>,
+    pub translation: [f32; 3],
+    /// Unit quaternion, x y z w.
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+}
+
+/// The node property a channel drives. The values are the format's
+/// `CHANNEL_*` constants.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChannelPath {
+    Translation = 0,
+    Rotation = 1,
+    Scale = 2,
+}
+
+/// How a channel goes between keys. The values are the format's
+/// `INTERPOLATION_*` constants.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Interpolation {
+    Step = 0,
+    Linear = 1,
+    CubicSpline = 2,
+}
+
+/// One property of one node over time.
+#[derive(Clone, Debug)]
+pub struct Channel {
+    pub node: u32,
+    pub path: ChannelPath,
+    pub interpolation: Interpolation,
+    /// Seconds, rising.
+    pub times: Vec<f32>,
+    /// Three floats a key for a translation or a scale, four for a rotation.
+    /// A cubic spline has three of those a key: in tangent, value, out tangent.
+    pub values: Vec<f32>,
+}
+
+/// A clip: channels that play together.
+#[derive(Clone, Debug)]
+pub struct Animation {
+    pub name: String,
+    /// Seconds: the last key time of any channel.
+    pub duration: f32,
+    pub channels: Vec<Channel>,
+}
+
 #[derive(Default)]
 pub struct Model {
     pub images: Vec<Image>,
@@ -248,6 +306,9 @@ pub struct Model {
     pub collision: CollisionMesh,
     pub points: Vec<NamedPoint>,
     pub lights: Vec<Light>,
+    /// Every node of the file, when it has animations. Else empty.
+    pub nodes: Vec<Node>,
+    pub animations: Vec<Animation>,
 }
 
 const IDENTITY: UvTransform = UvTransform {
@@ -352,7 +413,10 @@ pub fn load(path: &Path) -> Result<Model> {
     // Bake each node's world transform into its mesh's vertices so files
     // authored Z-up (or otherwise offset) render as their node hierarchy
     // intends.
-    let world = world_matrices(&gltf)?;
+    let parent = parents(&gltf);
+    let world = world_matrices(&gltf, &parent)?;
+    let animations = read_animations(&gltf, &buffers, path)?;
+    let driven = driven_nodes(&animations, &parent);
     let read_collision = || -> Result<Vec<Mesh>> {
         let primitives: Vec<_> = gltf
             .nodes()
@@ -366,7 +430,7 @@ pub fn load(path: &Path) -> Result<Model> {
             .collect::<Result<Vec<_>>>()?;
         Ok(parsed.into_iter().flatten().collect())
     };
-    let mut meshes = read_drawn(&gltf, &world, &buffers, path)?;
+    let mut meshes = read_drawn(&gltf, &world, &driven, &buffers, path)?;
     let collision = merge_collision(&read_collision()?);
     let points = named_points(&gltf, &world);
     let lights = punctual_lights(&gltf, &world, path);
@@ -382,12 +446,19 @@ pub fn load(path: &Path) -> Result<Model> {
     }
 
     let images = decode_images(&gltf, &buffers, base, path, &mut meshes);
+    let nodes = if animations.is_empty() {
+        Vec::new()
+    } else {
+        node_table(&gltf, &parent)
+    };
     Ok(Model {
         images,
         meshes,
         collision,
         points,
         lights,
+        nodes,
+        animations,
     })
 }
 
@@ -585,25 +656,36 @@ fn placements(
 fn read_drawn(
     document: &gltf::Document,
     world: &[Mat4],
+    driven: &[bool],
     buffers: &[Vec<u8>],
     path: &Path,
 ) -> Result<Vec<Mesh>> {
     let mut by_mesh: IndexMap<usize, Vec<Mat4>> = IndexMap::new();
+    let mut moving: Vec<(usize, Mat4, u32)> = Vec::new();
     for node in document.nodes().filter(|node| !is_collision(node)) {
         let Some(mesh) = node.mesh() else {
             continue;
         };
         let matrices = placements(&node, &world[node.index()], document, buffers)?;
+        if driven[node.index()] {
+            let driver = node.index() as u32;
+            moving.extend(
+                matrices
+                    .into_iter()
+                    .map(|matrix| (mesh.index(), matrix, driver)),
+            );
+            continue;
+        }
         by_mesh.entry(mesh.index()).or_default().extend(matrices);
     }
 
-    let mut jobs: Vec<(gltf::Primitive, Mat4, Vec<Mat4>)> = Vec::new();
+    let mut jobs: Vec<(gltf::Primitive, Mat4, Vec<Mat4>, Option<u32>)> = Vec::new();
     for (index, matrices) in by_mesh {
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         if let [only] = matrices[..] {
             jobs.extend(
                 mesh.primitives()
-                    .map(|primitive| (primitive, only, Vec::new())),
+                    .map(|primitive| (primitive, only, Vec::new(), None)),
             );
             continue;
         }
@@ -624,16 +706,32 @@ fn read_drawn(
             }
             jobs.extend(
                 mesh.primitives()
-                    .map(|primitive| (primitive, bake, instances.clone())),
+                    .map(|primitive| (primitive, bake, instances.clone(), None)),
             );
         }
     }
+    // A placement an animation moves is its own mesh, so the engine can find
+    // its matrix by the mesh. It keeps the winding the same way as above.
+    let flip = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+    for (index, matrix, driver) in moving {
+        let mesh = document.meshes().nth(index).expect("a node names a mesh");
+        let (bake, matrix) = if matrix.determinant() < 0.0 {
+            (flip, matrix * flip)
+        } else {
+            (Mat4::IDENTITY, matrix)
+        };
+        jobs.extend(
+            mesh.primitives()
+                .map(|primitive| (primitive, bake, vec![matrix], Some(driver))),
+        );
+    }
     let parsed = jobs
         .par_iter()
-        .map(|(primitive, bake, instances)| {
+        .map(|(primitive, bake, instances, driver)| {
             let mesh = parse_primitive(primitive, bake, document, buffers, path)?;
             Ok(mesh.map(|mesh| Mesh {
                 instances: instances.clone(),
+                driver: *driver,
                 ..mesh
             }))
         })
@@ -641,15 +739,20 @@ fn read_drawn(
     Ok(parsed.into_iter().flatten().collect())
 }
 
-/// World matrix of every node, by node index.
-fn world_matrices(gltf: &gltf::Document) -> Result<Vec<Mat4>> {
-    let count = gltf.nodes().len();
-    let mut parent = vec![None; count];
+/// The parent of every node, by node index.
+fn parents(gltf: &gltf::Document) -> Vec<Option<usize>> {
+    let mut parent = vec![None; gltf.nodes().len()];
     for node in gltf.nodes() {
         for child in node.children() {
             parent[child.index()] = Some(node.index());
         }
     }
+    parent
+}
+
+/// World matrix of every node, by node index.
+fn world_matrices(gltf: &gltf::Document, parent: &[Option<usize>]) -> Result<Vec<Mat4>> {
+    let count = gltf.nodes().len();
     let local: Vec<Mat4> = gltf
         .nodes()
         .map(|node| Mat4::from_cols_array_2d(&node.transform().matrix()))
@@ -670,6 +773,136 @@ fn world_matrices(gltf: &gltf::Document) -> Result<Vec<Mat4>> {
             Ok(matrix)
         })
         .collect()
+}
+
+/// The nodes with their transforms at rest.
+fn node_table(gltf: &gltf::Document, parent: &[Option<usize>]) -> Vec<Node> {
+    gltf.nodes()
+        .map(|node| {
+            let (translation, rotation, scale) = node.transform().decomposed();
+            Node {
+                parent: parent[node.index()].map(|up| up as u32),
+                translation,
+                rotation,
+                scale,
+            }
+        })
+        .collect()
+}
+
+/// Whether an animation moves each node: it drives the node, or a node above.
+fn driven_nodes(animations: &[Animation], parent: &[Option<usize>]) -> Vec<bool> {
+    let mut targeted = vec![false; parent.len()];
+    for channel in animations.iter().flat_map(|animation| &animation.channels) {
+        targeted[channel.node as usize] = true;
+    }
+    (0..parent.len())
+        .map(|start| {
+            let mut at = Some(start);
+            let mut steps = 0;
+            while let Some(node) = at {
+                if targeted[node] {
+                    return true;
+                }
+                at = parent[node];
+                steps += 1;
+                if steps > parent.len() {
+                    // `world_matrices` reports the cycle.
+                    return false;
+                }
+            }
+            false
+        })
+        .collect()
+}
+
+/// The clips of the file. A channel for morph target weights is dropped with a
+/// message, and so is a clip that has none left.
+fn read_animations(
+    gltf: &gltf::Document,
+    buffers: &[Vec<u8>],
+    path: &Path,
+) -> Result<Vec<Animation>> {
+    let mut clips = Vec::new();
+    for animation in gltf.animations() {
+        let name = animation
+            .name()
+            .map_or_else(|| format!("animation{}", animation.index()), str::to_string);
+        let mut channels = Vec::new();
+        for channel in animation.channels() {
+            let node = channel.target().node().index() as u32;
+            let reader = channel.reader(|buffer| Some(&buffers[buffer.index()]));
+            let times: Vec<f32> = reader
+                .read_inputs()
+                .with_context(|| format!("animation {name:?}: a channel has no times"))?
+                .collect();
+            let (path_kind, values) = match reader.read_outputs() {
+                Some(ReadOutputs::Translations(values)) => (
+                    ChannelPath::Translation,
+                    values.flatten().collect::<Vec<f32>>(),
+                ),
+                Some(ReadOutputs::Rotations(values)) => (
+                    ChannelPath::Rotation,
+                    values.into_f32().flatten().collect::<Vec<f32>>(),
+                ),
+                Some(ReadOutputs::Scales(values)) => {
+                    (ChannelPath::Scale, values.flatten().collect::<Vec<f32>>())
+                }
+                Some(ReadOutputs::MorphTargetWeights(_)) => {
+                    eprintln!(
+                        "yeschef: {}: animation {name:?}: morph target weights are not supported; ignoring",
+                        path.display()
+                    );
+                    continue;
+                }
+                None => bail!("animation {name:?}: a channel has no values"),
+            };
+            let interpolation = match channel.sampler().interpolation() {
+                gltf::animation::Interpolation::Step => Interpolation::Step,
+                gltf::animation::Interpolation::Linear => Interpolation::Linear,
+                gltf::animation::Interpolation::CubicSpline => Interpolation::CubicSpline,
+            };
+            let width = if path_kind == ChannelPath::Rotation {
+                4
+            } else {
+                3
+            };
+            let per_key = match interpolation {
+                Interpolation::CubicSpline => 3 * width,
+                _ => width,
+            };
+            if times.is_empty() || values.len() != times.len() * per_key {
+                bail!(
+                    "animation {name:?}: a channel has {} times and {} values",
+                    times.len(),
+                    values.len()
+                );
+            }
+            if interpolation == Interpolation::CubicSpline && times.len() < 2 {
+                bail!("animation {name:?}: a cubic spline needs two keys");
+            }
+            channels.push(Channel {
+                node,
+                path: path_kind,
+                interpolation,
+                times,
+                values,
+            });
+        }
+        if channels.is_empty() {
+            continue;
+        }
+        let duration = channels
+            .iter()
+            .filter_map(|channel| channel.times.last().copied())
+            .fold(0.0, f32::max);
+        clips.push(Animation {
+            name,
+            duration,
+            channels,
+        });
+    }
+    Ok(clips)
 }
 
 fn read_uri(uri: &str, base: &Path) -> Result<Vec<u8>> {
@@ -1799,5 +2032,183 @@ mod tests {
     #[test]
     fn percent_escapes() {
         assert_eq!(percent_decode("a%20b%2Fc%zz%"), "a b/c%zz%");
+    }
+
+    /// A glTF with one triangle, the times 0 and 1, and `output` as the sampler
+    /// output of a single channel.
+    fn animated_json(
+        nodes: &str,
+        target: &str,
+        interpolation: &str,
+        output_type: &str,
+        output: &[f32],
+    ) -> String {
+        let mut bin = floats(&TRIANGLE);
+        bin.extend(floats(&[0.0, 1.0]));
+        bin.extend(floats(output));
+        let per_key = match output_type {
+            "VEC4" => 4,
+            _ => 3,
+        };
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":{length},"uri":"{uri}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}},
+              {{"buffer":0,"byteOffset":36,"byteLength":8}},
+              {{"buffer":0,"byteOffset":44,"byteLength":{output_bytes}}}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":1,"componentType":5126,"count":2,"type":"SCALAR","min":[0],"max":[1]}},
+              {{"bufferView":2,"componentType":5126,"count":{count},"type":"{output_type}"}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
+            "nodes":{nodes},
+            "animations":[{{"name":"clip",
+              "samplers":[{{"input":1,"output":2,"interpolation":"{interpolation}"}}],
+              "channels":[{{"sampler":0,"target":{target}}}]}}]}}"#,
+            length = bin.len(),
+            uri = data_uri(&bin),
+            output_bytes = output.len() * 4,
+            count = output.len() / per_key,
+        )
+    }
+
+    #[test]
+    fn an_animated_node_keeps_its_mesh_in_node_space() {
+        let json = animated_json(
+            r#"[{"mesh":0,"translation":[1,2,3]}]"#,
+            r#"{"node":0,"path":"translation"}"#,
+            "LINEAR",
+            "VEC3",
+            &[1.0, 2.0, 3.0, 1.0, 5.0, 3.0],
+        );
+        let model = load_json(&json);
+
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        assert_eq!(mesh.driver, Some(0));
+        assert_eq!(
+            mesh.instances,
+            [Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0))]
+        );
+        assert_eq!(mesh.vertices[1].position, [1.0, 0.0, 0.0]);
+
+        let [node] = &model.nodes[..] else {
+            panic!("one node")
+        };
+        assert_eq!(node.parent, None);
+        assert_eq!(node.translation, [1.0, 2.0, 3.0]);
+        assert_eq!(node.scale, [1.0; 3]);
+
+        let [clip] = &model.animations[..] else {
+            panic!("one clip")
+        };
+        assert_eq!(clip.name, "clip");
+        assert_eq!(clip.duration, 1.0);
+        let [channel] = &clip.channels[..] else {
+            panic!("one channel")
+        };
+        assert_eq!(channel.path, ChannelPath::Translation);
+        assert_eq!(channel.interpolation, Interpolation::Linear);
+        assert_eq!(channel.times, [0.0, 1.0]);
+        assert_eq!(channel.values, [1.0, 2.0, 3.0, 1.0, 5.0, 3.0]);
+    }
+
+    #[test]
+    fn a_child_of_an_animated_node_is_driven_by_itself() {
+        let json = animated_json(
+            r#"[{"children":[1]},{"mesh":0,"translation":[0,1,0]}]"#,
+            r#"{"node":0,"path":"scale"}"#,
+            "STEP",
+            "VEC3",
+            &[1.0, 1.0, 1.0, 2.0, 2.0, 2.0],
+        );
+        let model = load_json(&json);
+
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        assert_eq!(mesh.driver, Some(1));
+        assert_eq!(mesh.instances, [Mat4::from_translation(Vec3::Y)]);
+        assert_eq!(model.nodes.len(), 2);
+        assert_eq!(model.nodes[1].parent, Some(0));
+        assert_eq!(
+            model.animations[0].channels[0].interpolation,
+            Interpolation::Step
+        );
+    }
+
+    #[test]
+    fn a_node_no_clip_moves_stays_baked() {
+        let json = animated_json(
+            r#"[{"mesh":0,"translation":[1,2,3]},{}]"#,
+            r#"{"node":1,"path":"translation"}"#,
+            "LINEAR",
+            "VEC3",
+            &[0.0; 6],
+        );
+        let model = load_json(&json);
+
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        assert_eq!(mesh.driver, None);
+        assert!(mesh.instances.is_empty());
+        assert_eq!(mesh.vertices[1].position, [2.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_rotation_and_a_cubic_spline_read_their_widths() {
+        let rotation = animated_json(
+            r#"[{"mesh":0}]"#,
+            r#"{"node":0,"path":"rotation"}"#,
+            "LINEAR",
+            "VEC4",
+            &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0],
+        );
+        let model = load_json(&rotation);
+        assert_eq!(model.animations[0].channels[0].path, ChannelPath::Rotation);
+        assert_eq!(model.animations[0].channels[0].values.len(), 8);
+
+        // Three values a key: in tangent, value, out tangent.
+        let cubic = animated_json(
+            r#"[{"mesh":0}]"#,
+            r#"{"node":0,"path":"translation"}"#,
+            "CUBICSPLINE",
+            "VEC3",
+            &[0.0; 18],
+        );
+        let model = load_json(&cubic);
+        assert_eq!(
+            model.animations[0].channels[0].interpolation,
+            Interpolation::CubicSpline
+        );
+        assert_eq!(model.animations[0].channels[0].values.len(), 18);
+    }
+
+    #[test]
+    fn a_channel_with_the_wrong_number_of_values_is_an_error() {
+        // Two times, three values.
+        let json = animated_json(
+            r#"[{"mesh":0}]"#,
+            r#"{"node":0,"path":"translation"}"#,
+            "LINEAR",
+            "VEC3",
+            &[0.0; 9],
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        assert!(load(&path).is_err());
+    }
+
+    #[test]
+    fn a_file_with_no_animation_has_no_nodes() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = gltf_json(&data_uri(&floats(&TRIANGLE)), "");
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        assert!(model.nodes.is_empty());
+        assert!(model.animations.is_empty());
+        assert_eq!(model.meshes[0].driver, None);
     }
 }

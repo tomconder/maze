@@ -1,14 +1,17 @@
 //! Writing the model container, `.spnga`.
 //!
-//! Layout: the header, the mesh entries, the texture entries, then each mesh's
+//! Layout: the header, the mesh entries, the texture entries, the point and
+//! light entries, the node, animation and channel entries, then the collision
+//! and the key times and values of the channels, then each mesh's
 //! vertices, indices and clusters, then the textures. Every blob starts on a
 //! 16 byte boundary, so a reader can view the buffer in place. Offsets count
 //! from the start of the file. The structs are written as they sit in memory,
 //! which is little endian on every platform the engine runs on.
 
 use crate::{
-    ASSET_MAGIC, ASSET_VERSION, AssetHeader, ClusterBounds, LightEntry, MeshCluster, MeshEntry,
-    PackedVertex, PointEntry, TextureEntry,
+    ANIMATION_NAME_BYTES, ASSET_MAGIC, ASSET_VERSION, AnimationEntry, AssetHeader, ChannelEntry,
+    ClusterBounds, LightEntry, MeshCluster, MeshEntry, NodeEntry, PackedVertex, PointEntry,
+    TextureEntry,
 };
 
 const BLOB_ALIGNMENT: usize = 16;
@@ -26,14 +29,31 @@ pub struct Mesh<'a> {
     pub entry: MeshEntry,
 }
 
+/// One channel to write. `entry` carries the node, the path and the
+/// interpolation; the writer fills in the key count and the offsets.
+pub struct Channel<'a> {
+    pub entry: ChannelEntry,
+    pub times: &'a [f32],
+    pub values: &'a [f32],
+}
+
+/// One clip to write. The writer fills in `first_channel` and `channel_count`.
+pub struct Animation<'a> {
+    pub name: [u8; ANIMATION_NAME_BYTES],
+    pub duration: f32,
+    pub channels: &'a [Channel<'a>],
+}
+
 /// What a model has besides meshes: a triangle list for collision, in world
-/// space, its named points and its lights.
+/// space, its named points and its lights, and its nodes and animation clips.
 #[derive(Default)]
 pub struct World<'a> {
     pub collision_positions: &'a [[f32; 3]],
     pub collision_indices: &'a [u32],
     pub points: &'a [PointEntry],
     pub lights: &'a [LightEntry],
+    pub nodes: &'a [NodeEntry],
+    pub animations: &'a [Animation<'a>],
 }
 
 fn align(out: &mut Vec<u8>) {
@@ -53,6 +73,11 @@ fn blob(out: &mut Vec<u8>, bytes: &[u8]) -> Result<u32, String> {
 /// exceed 4 GiB, which the 32 bit offsets cannot address.
 pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u8>, String> {
     let count = |len: usize| u32::try_from(len).map_err(|_| "a table is too large");
+    let channel_total: usize = world
+        .animations
+        .iter()
+        .map(|animation| animation.channels.len())
+        .sum();
     let mut header = AssetHeader {
         magic: ASSET_MAGIC.to_le_bytes(),
         version: ASSET_VERSION,
@@ -63,18 +88,43 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
         light_count: count(world.lights.len())?,
         collision_vertex_count: count(world.collision_positions.len())?,
         collision_index_count: count(world.collision_indices.len())?,
+        node_count: count(world.nodes.len())?,
+        animation_count: count(world.animations.len())?,
+        channel_count: count(channel_total)?,
         ..AssetHeader::default()
     };
     let tables = size_of::<AssetHeader>()
         + size_of::<MeshEntry>() * meshes.len()
         + size_of::<TextureEntry>() * textures.len()
         + size_of_val(world.points)
-        + size_of_val(world.lights);
+        + size_of_val(world.lights)
+        + size_of_val(world.nodes)
+        + size_of::<AnimationEntry>() * world.animations.len()
+        + size_of::<ChannelEntry>() * channel_total;
     let mut out = vec![0u8; tables];
     header.collision_vertex_offset =
         blob(&mut out, bytemuck::cast_slice(world.collision_positions))?;
     header.collision_index_offset = blob(&mut out, bytemuck::cast_slice(world.collision_indices))?;
     out[..size_of::<AssetHeader>()].copy_from_slice(bytemuck::bytes_of(&header));
+
+    let mut animation_entries = Vec::with_capacity(world.animations.len());
+    let mut channel_entries = Vec::with_capacity(channel_total);
+    for animation in world.animations {
+        animation_entries.push(AnimationEntry {
+            name: animation.name,
+            duration: animation.duration,
+            first_channel: count(channel_entries.len())?,
+            channel_count: count(animation.channels.len())?,
+        });
+        for channel in animation.channels {
+            channel_entries.push(ChannelEntry {
+                key_count: count(channel.times.len())?,
+                times_offset: blob(&mut out, bytemuck::cast_slice(channel.times))?,
+                values_offset: blob(&mut out, bytemuck::cast_slice(channel.values))?,
+                ..channel.entry
+            });
+        }
+    }
 
     let mut mesh_entries = Vec::with_capacity(meshes.len());
     for mesh in meshes {
@@ -125,7 +175,13 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
     out[textures_at..points_at].copy_from_slice(bytemuck::cast_slice(&texture_entries));
     let lights_at = points_at + size_of_val(world.points);
     out[points_at..lights_at].copy_from_slice(bytemuck::cast_slice(world.points));
-    out[lights_at..tables].copy_from_slice(bytemuck::cast_slice(world.lights));
+    let nodes_at = lights_at + size_of_val(world.lights);
+    out[lights_at..nodes_at].copy_from_slice(bytemuck::cast_slice(world.lights));
+    let animations_at = nodes_at + size_of_val(world.nodes);
+    out[nodes_at..animations_at].copy_from_slice(bytemuck::cast_slice(world.nodes));
+    let channels_at = animations_at + size_of::<AnimationEntry>() * animation_entries.len();
+    out[animations_at..channels_at].copy_from_slice(bytemuck::cast_slice(&animation_entries));
+    out[channels_at..tables].copy_from_slice(bytemuck::cast_slice(&channel_entries));
     Ok(out)
 }
 
@@ -155,7 +211,7 @@ mod tests {
             collision_positions: &positions,
             collision_indices: &indices,
             points: &[point],
-            lights: &[],
+            ..World::default()
         };
         let bytes = write(&[], &[], &world).unwrap();
 
@@ -178,6 +234,86 @@ mod tests {
         let read: PointEntry =
             bytemuck::pod_read_unaligned(&bytes[at..at + size_of::<PointEntry>()]);
         assert_eq!(read, point);
+    }
+
+    #[test]
+    fn nodes_and_animations_are_stored() {
+        let nodes = [
+            NodeEntry {
+                parent: -1,
+                translation: [1.0, 2.0, 3.0],
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0; 3],
+            },
+            NodeEntry {
+                parent: 0,
+                ..NodeEntry::default()
+            },
+        ];
+        let times = [0.0f32, 1.0, 2.0];
+        let values = [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0];
+        let mut name = [0u8; ANIMATION_NAME_BYTES];
+        name[..4].copy_from_slice(b"open");
+        let channel = |node| Channel {
+            entry: ChannelEntry {
+                node,
+                path: crate::CHANNEL_TRANSLATION,
+                interpolation: crate::INTERPOLATION_LINEAR,
+                ..ChannelEntry::default()
+            },
+            times: &times,
+            values: &values,
+        };
+        let channels = [channel(0), channel(1)];
+        let animations = [Animation {
+            name,
+            duration: 2.0,
+            channels: &channels,
+        }];
+        let world = World {
+            nodes: &nodes,
+            animations: &animations,
+            ..World::default()
+        };
+        let bytes = write(&[], &[], &world).unwrap();
+
+        let header: AssetHeader = bytemuck::pod_read_unaligned(&bytes[..size_of::<AssetHeader>()]);
+        assert_eq!(
+            (
+                header.node_count,
+                header.animation_count,
+                header.channel_count
+            ),
+            (2, 1, 2)
+        );
+        let nodes_at = size_of::<AssetHeader>();
+        let read_node: NodeEntry =
+            bytemuck::pod_read_unaligned(&bytes[nodes_at..nodes_at + size_of::<NodeEntry>()]);
+        assert_eq!(read_node, nodes[0]);
+
+        let animations_at = nodes_at + size_of_val(&nodes);
+        let clip: AnimationEntry = bytemuck::pod_read_unaligned(
+            &bytes[animations_at..animations_at + size_of::<AnimationEntry>()],
+        );
+        assert_eq!(clip.name, name);
+        assert_eq!(
+            (clip.duration, clip.first_channel, clip.channel_count),
+            (2.0, 0, 2)
+        );
+
+        let channels_at = animations_at + size_of::<AnimationEntry>();
+        let second: ChannelEntry = bytemuck::pod_read_unaligned(
+            &bytes[channels_at + size_of::<ChannelEntry>()..][..size_of::<ChannelEntry>()],
+        );
+        assert_eq!((second.node, second.key_count), (1, 3));
+        for offset in [second.times_offset, second.values_offset] {
+            assert_eq!(offset % 16, 0);
+        }
+        let at = second.values_offset as usize;
+        assert_eq!(
+            &bytes[at..at + size_of_val(&values)],
+            bytemuck::cast_slice::<f32, u8>(&values)
+        );
     }
 
     #[test]

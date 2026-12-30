@@ -15,6 +15,15 @@ using sponge::render::AlphaPass;
 using sponge::render::PointShadowMap;
 using sponge::render::ShadowMap;
 
+namespace {
+// True when a model moved a mesh since the last frame, so a cached shadow map
+// no longer matches the scene.
+bool anyModelMoved(const game::thread::MazeRenderFrame& frame) {
+    return std::ranges::any_of(
+        frame.objectModels, [](const auto& model) { return model->moved(); });
+}
+}  // namespace
+
 Shadowpass::Shadowpass(const uint32_t resolution) :
     map(std::make_unique<ShadowMap>(resolution)) {}
 
@@ -63,8 +72,9 @@ void Shadowpass::drawCascades(const thread::MazeRenderFrame& frame,
         !frame.settings.directional.castShadow) {
         return;
     }
+    const bool moved = anyModelMoved(frame);
     for (uint32_t c = 0; c < frame.cascadeCount; c++) {
-        if (cacheOff || !cached[c] ||
+        if (cacheOff || moved || !cached[c] ||
             frame.lightSpaceMatrices[c] != cachedMatrices[c] ||
             frame.shadowCuts[c] != cachedCuts[c]) {
             gpuBegin(timer, "shadow");
@@ -79,9 +89,10 @@ void Shadowpass::drawCascades(const thread::MazeRenderFrame& frame,
 
 void Shadowpass::drawCubes(const thread::MazeRenderFrame& frame,
                            std::optional<GpuTimer>&       timer) {
+    const bool moved = anyModelMoved(frame);
     for (uint32_t l = 0; l < pointCount(frame); l++) {
         const auto range = frame.lights[l].range;
-        if (cacheOff || !pointCached[l] ||
+        if (cacheOff || moved || !pointCached[l] ||
             frame.lights[l].position != cachedPositions[l] ||
             range != cachedRanges[l]) {
             gpuBegin(timer, "pointshadow");
