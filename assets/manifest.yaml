@@ -43,6 +43,9 @@ models:
   - source: models/gltf/lighttest/lighttest.glb
     output: models/lighttest.spnga
     debug: true
+  - source: models/gltf/simpleinstancing/SimpleInstancing.glb
+    output: models/simpleinstancing.spnga
+    debug: true
 
 # The engine reads these as it reads the baked assets, so they go in the pack.
 audio:
@@ -71,6 +74,15 @@ scenes:
     debug: true
   - source: scenes/gltfspot.yaml
     output: scenes/gltfspot.yaml
+    debug: true
+  - source: scenes/gltfinstancing.yaml
+    output: scenes/gltfinstancing.yaml
+    debug: true
+  - source: scenes/instancedprops.yaml
+    output: scenes/instancedprops.yaml
+    debug: true
+  - source: scenes/instancedprops_objects.yaml
+    output: scenes/instancedprops_objects.yaml
     debug: true
 
 textures:
@@ -126,6 +138,8 @@ licenses:
     files: [models/gltf/negativescaletest/LICENSE.md]
   - name: Lamp with Punctual Lights
     files: [models/gltf/lightspunctuallamp/LICENSE.md]
+  - name: Simple Instancing
+    files: [models/gltf/simpleinstancing/LICENSE.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts

@@ -74,12 +74,23 @@ Done when: `LightsPunctualLamp` (scene `gltflights`) and a spot and ranged point
 
 Nodes that share a mesh each bake their own copy of its vertices. Scene objects with the same path share a model, but each one is drawn on its own. Foliage and props need better.
 
-* [ ] Store a mesh once, with a list of transforms, when several nodes use it.
-* [ ] Read `EXT_mesh_gpu_instancing` into the same list.
-* [ ] Draw the instances with instanced draws in the main, depth and shadow passes.
-* [ ] Choose the cluster LOD and cull per instance or per group of instances. Measure both.
+* [x] Store a mesh once, with a list of transforms, when several nodes use it.
+* [x] Read `EXT_mesh_gpu_instancing` into the same list.
+* [x] Draw the instances with instanced draws in the main, depth and shadow passes.
+* [ ] Choose the cluster LOD and cull per instance or per group of instances. Measure both. Per group is done: one cut and one cull per mesh. Per instance, or per tile of a grid, is not.
 
 Done when: `SimpleInstancing` looks right, and a scene with 10,000 props has a before and after table from `capture_timing.txt`.
+
+Debug build, 10,000 rocks (`instancedprops_objects` and `instancedprops`), `capture_timing.txt` p50:
+
+| | 10,000 objects | 1 instanced group |
+|---|---|---|
+| frame | 148.6 ms | 5.1 ms |
+| CPU record | 132.9 ms | 3.3 ms |
+| GPU prepass per frame | 0.72 ms | 2.89 ms |
+| GPU opaque per frame | 1.81 ms | 4.15 ms |
+
+The group is never culled or occlusion-tested per instance and always draws at the LOD of its nearest instance, so the GPU time rises. Tiles or per-instance culling would fix that. An instanced scene object does not place its model collision, lights or points per instance.
 
 ## Phase 5: Materials
 
