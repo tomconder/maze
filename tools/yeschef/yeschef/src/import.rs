@@ -461,7 +461,7 @@ pub fn load(path: &Path) -> Result<Model> {
         let parsed = primitives
             .par_iter()
             .map(|(world, primitive)| {
-                parse_primitive(primitive, world, None, &gltf, &buffers, path)
+                parse_primitive(primitive, world, None, &[], &gltf, &buffers, path)
             })
             .collect::<Result<Vec<_>>>()?;
         Ok(parsed.into_iter().flatten().collect())
@@ -699,15 +699,16 @@ fn read_drawn(
     buffers: &[Vec<u8>],
     path: &Path,
 ) -> Result<Vec<Mesh>> {
-    let mut by_mesh: IndexMap<usize, Vec<Mat4>> = IndexMap::new();
-    let mut moving: Vec<(usize, Mat4, u32)> = Vec::new();
-    let mut skinned: Vec<(usize, SkinRange)> = Vec::new();
+    let mut by_mesh: IndexMap<(usize, Vec<u32>), Vec<Mat4>> = IndexMap::new();
+    let mut moving: Vec<(usize, Mat4, u32, Vec<f32>)> = Vec::new();
+    let mut skinned: Vec<(usize, SkinRange, Vec<f32>)> = Vec::new();
     for node in document.nodes().filter(|node| !is_collision(node)) {
         let Some(mesh) = node.mesh() else {
             continue;
         };
+        let weights = node.weights().or(mesh.weights()).unwrap_or_default();
         if let Some(skin) = node.skin() {
-            skinned.push((mesh.index(), skins[skin.index()]));
+            skinned.push((mesh.index(), skins[skin.index()], weights.to_vec()));
             continue;
         }
         let matrices = placements(&node, &world[node.index()], document, buffers)?;
@@ -716,11 +717,13 @@ fn read_drawn(
             moving.extend(
                 matrices
                     .into_iter()
-                    .map(|matrix| (mesh.index(), matrix, driver)),
+                    .map(|matrix| (mesh.index(), matrix, driver, weights.to_vec())),
             );
             continue;
         }
-        by_mesh.entry(mesh.index()).or_default().extend(matrices);
+        // Nodes that share a mesh share a draw only with the same weights.
+        let key = (mesh.index(), weights.iter().map(|w| w.to_bits()).collect());
+        by_mesh.entry(key).or_default().extend(matrices);
     }
 
     type Job<'a> = (
@@ -729,14 +732,16 @@ fn read_drawn(
         Vec<Mat4>,
         Option<u32>,
         Option<SkinRange>,
+        Vec<f32>,
     );
     let mut jobs: Vec<Job> = Vec::new();
-    for (index, matrices) in by_mesh {
+    for ((index, weights), matrices) in by_mesh {
+        let weights: Vec<f32> = weights.into_iter().map(f32::from_bits).collect();
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         if let [only] = matrices[..] {
             jobs.extend(
                 mesh.primitives()
-                    .map(|primitive| (primitive, only, Vec::new(), None, None)),
+                    .map(|primitive| (primitive, only, Vec::new(), None, None, weights.clone())),
             );
             continue;
         }
@@ -755,38 +760,56 @@ fn read_drawn(
             if instances.is_empty() {
                 continue;
             }
-            jobs.extend(
-                mesh.primitives()
-                    .map(|primitive| (primitive, bake, instances.clone(), None, None)),
-            );
+            jobs.extend(mesh.primitives().map(|primitive| {
+                (
+                    primitive,
+                    bake,
+                    instances.clone(),
+                    None,
+                    None,
+                    weights.clone(),
+                )
+            }));
         }
     }
     // A placement an animation moves is its own mesh, so the engine can find
     // its matrix by the mesh. It keeps the winding the same way as above.
     let flip = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
-    for (index, matrix, driver) in moving {
+    for (index, matrix, driver, weights) in moving {
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         let (bake, matrix) = if matrix.determinant() < 0.0 {
             (flip, matrix * flip)
         } else {
             (Mat4::IDENTITY, matrix)
         };
-        jobs.extend(
-            mesh.primitives()
-                .map(|primitive| (primitive, bake, vec![matrix], Some(driver), None)),
-        );
+        jobs.extend(mesh.primitives().map(|primitive| {
+            (
+                primitive,
+                bake,
+                vec![matrix],
+                Some(driver),
+                None,
+                weights.clone(),
+            )
+        }));
     }
-    for (index, skin) in skinned {
+    for (index, skin, weights) in skinned {
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
-        jobs.extend(
-            mesh.primitives()
-                .map(|primitive| (primitive, Mat4::IDENTITY, Vec::new(), None, Some(skin))),
-        );
+        jobs.extend(mesh.primitives().map(|primitive| {
+            (
+                primitive,
+                Mat4::IDENTITY,
+                Vec::new(),
+                None,
+                Some(skin),
+                weights.clone(),
+            )
+        }));
     }
     let parsed = jobs
         .par_iter()
-        .map(|(primitive, bake, instances, driver, skin)| {
-            let mesh = parse_primitive(primitive, bake, *skin, document, buffers, path)?;
+        .map(|(primitive, bake, instances, driver, skin, weights)| {
+            let mesh = parse_primitive(primitive, bake, *skin, weights, document, buffers, path)?;
             Ok(mesh.map(|mesh| Mesh {
                 instances: instances.clone(),
                 driver: *driver,
@@ -1227,6 +1250,7 @@ fn parse_primitive(
     primitive: &gltf::Primitive,
     world: &Mat4,
     skin: Option<SkinRange>,
+    morph_weights: &[f32],
     document: &gltf::Document,
     buffers: &[Vec<u8>],
     path: &Path,
@@ -1240,7 +1264,7 @@ fn parse_primitive(
     }
     use gltf::Semantic;
     let reader = primitive.reader(|buffer| buffers.get(buffer.index()).map(Vec::as_slice));
-    let Some(positions) = primitive
+    let Some(mut positions) = primitive
         .get(&Semantic::Positions)
         .map(|accessor| read_floats::<3>(&accessor, buffers))
         .transpose()?
@@ -1265,9 +1289,17 @@ fn parse_primitive(
         .get(&Semantic::Colors(0))
         .map(|accessor| read_colors(&accessor, buffers))
         .transpose()?;
-    let normals = attribute(normals, count, "NORMAL")?;
+    let mut normals = attribute(normals, count, "NORMAL")?;
     let colors = attribute(colors, count, "COLOR_0")?;
-    let tangents = attribute(tangents, count, "TANGENT")?;
+    let mut tangents = attribute(tangents, count, "TANGENT")?;
+    apply_morph_weights(
+        primitive,
+        morph_weights,
+        &mut positions,
+        normals.as_deref_mut(),
+        tangents.as_deref_mut(),
+        buffers,
+    )?;
     let tex_coords = attribute(tex_coords, count, "TEXCOORD_0")?;
 
     let mut indices: Vec<u32> = match reader.read_indices() {
@@ -1358,6 +1390,68 @@ fn parse_primitive(
     };
     apply_material(&mut mesh, &primitive.material(), document);
     Ok(Some(mesh))
+}
+
+/// The offsets of one attribute of a morph target, one per vertex.
+fn read_morph_deltas(
+    accessor: Option<gltf::Accessor>,
+    count: usize,
+    what: &str,
+    buffers: &[Vec<u8>],
+) -> Result<Option<Vec<[f32; 3]>>> {
+    let Some(accessor) = accessor else {
+        return Ok(None);
+    };
+    let deltas = read_floats::<3>(&accessor, buffers)?;
+    if deltas.len() != count {
+        bail!(
+            "a morph target has {} {what} for {count} vertices",
+            deltas.len()
+        );
+    }
+    Ok(Some(deltas))
+}
+
+/// Adds the morph targets of a primitive, each times its weight, to the
+/// attributes. This is how a mesh looks when no animation changes the weights.
+/// A target moves the position, the normal and the tangent direction.
+fn apply_morph_weights(
+    primitive: &gltf::Primitive,
+    weights: &[f32],
+    positions: &mut [[f32; 3]],
+    mut normals: Option<&mut [[f32; 3]]>,
+    mut tangents: Option<&mut [[f32; 4]]>,
+    buffers: &[Vec<u8>],
+) -> Result<()> {
+    let count = positions.len();
+    for (target, &weight) in primitive.morph_targets().zip(weights) {
+        if weight == 0.0 {
+            continue;
+        }
+        let moves = read_morph_deltas(target.positions(), count, "positions", buffers)?;
+        for (position, delta) in positions.iter_mut().zip(moves.iter().flatten()) {
+            for axis in 0..3 {
+                position[axis] += delta[axis] * weight;
+            }
+        }
+        if let Some(normals) = normals.as_deref_mut() {
+            let moves = read_morph_deltas(target.normals(), count, "normals", buffers)?;
+            for (normal, delta) in normals.iter_mut().zip(moves.iter().flatten()) {
+                for axis in 0..3 {
+                    normal[axis] += delta[axis] * weight;
+                }
+            }
+        }
+        if let Some(tangents) = tangents.as_deref_mut() {
+            let moves = read_morph_deltas(target.tangents(), count, "tangents", buffers)?;
+            for (tangent, delta) in tangents.iter_mut().zip(moves.iter().flatten()) {
+                for axis in 0..3 {
+                    tangent[axis] += delta[axis] * weight;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Copies the material into the mesh. `mesh.textures` holds glTF image
@@ -1949,6 +2043,65 @@ mod tests {
     fn load_json(json: &str) -> Model {
         let dir = tempfile::tempdir().unwrap();
         load(&write(dir.path(), "a.gltf", json.as_bytes())).unwrap()
+    }
+
+    /// A triangle with one target that lifts every vertex by 2, on `nodes`.
+    fn morph_json(mesh_extra: &str, nodes: &str) -> String {
+        let mut bin = floats(&TRIANGLE);
+        bin.extend(floats(&[0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0]));
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":72,"uri":"{uri}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}},{{"buffer":0,"byteOffset":36,"byteLength":36}}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[0,2,0],"max":[0,2,0]}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}},"targets":[{{"POSITION":1}}]}}]{mesh_extra}}}],
+            "nodes":[{nodes}],
+            "scenes":[{{"nodes":[0]}}],"scene":0}}"#,
+            uri = data_uri(&bin),
+        )
+    }
+
+    #[test]
+    fn the_weights_of_a_mesh_move_its_vertices_before_the_node_places_them() {
+        let model = load_json(&morph_json(
+            r#","weights":[0.5]"#,
+            r#"{"mesh":0,"translation":[7,0,0],"scale":[2,2,2]}"#,
+        ));
+
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        // Lifted by 0.5 * 2, then scaled by 2 and moved by 7.
+        assert_eq!(mesh.vertices[0].position, [7.0, 2.0, 0.0]);
+        assert_eq!(mesh.vertices[1].position, [9.0, 2.0, 0.0]);
+    }
+
+    #[test]
+    fn the_weights_of_a_node_replace_those_of_its_mesh() {
+        let model = load_json(&morph_json(
+            r#","weights":[1.0]"#,
+            r#"{"mesh":0,"weights":[0.25]}"#,
+        ));
+
+        assert_eq!(model.meshes[0].vertices[0].position, [0.0, 0.5, 0.0]);
+    }
+
+    #[test]
+    fn nodes_with_different_weights_do_not_share_a_mesh() {
+        let model = load_json(&morph_json(
+            "",
+            r#"{"mesh":0,"weights":[0.0]},{"mesh":0,"weights":[1.0],"translation":[5,0,0]}"#,
+        ));
+
+        let mut lifted: Vec<f32> = model
+            .meshes
+            .iter()
+            .map(|mesh| mesh.vertices[0].position[1])
+            .collect();
+        lifted.sort_by(f32::total_cmp);
+        assert_eq!(lifted, [0.0, 2.0]);
     }
 
     #[test]
