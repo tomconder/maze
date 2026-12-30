@@ -185,8 +185,9 @@ void FrameCapture::report(
         // Same window as the frame times: one entry per frame, the first
         // warm-up frames and the last one left out.
         constexpr std::array loopNames = {
-            "renderTask",  "flip",    "update",   "record",  "fenceWait",
-            "acquireWait", "present", "gpuFrame", "gpuIdle", "waitRender"
+            "renderTask",  "flip",     "update",   "record",  "fenceWait",
+            "acquireWait", "present",  "gpuFrame", "gpuIdle", "waitRender",
+            "drawPrepare", "drawPush", "draws"
         };
         if (loopMs[0].size() > warmupFrames + 1) {
             timing << "cpu";
@@ -194,8 +195,14 @@ void FrameCapture::report(
                 std::vector<double> v(loopMs[i].begin() + warmupFrames,
                                       loopMs[i].end() - 1);
                 std::ranges::sort(v);
-                timing << std::format(" {} p50={:.3f}ms", loopNames[i],
-                                      v[v.size() / 2]);
+                const double p50 = v[v.size() / 2];
+                if (i == drawCountField) {
+                    // A count, stored as if it were microseconds.
+                    timing << std::format(" {} p50={:.0f}", loopNames[i],
+                                          p50 * 1000.);
+                    continue;
+                }
+                timing << std::format(" {} p50={:.3f}ms", loopNames[i], p50);
             }
             timing << '\n';
         }

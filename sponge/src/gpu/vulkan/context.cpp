@@ -31,30 +31,6 @@ namespace {
 
 constexpr uint64_t fenceTimeout = UINT64_MAX;
 
-#ifdef ENABLE_CAPTURE
-// Adds the time of its scope to a total.
-class WaitTimer {
-public:
-    explicit WaitTimer(std::chrono::nanoseconds& total) : total(total) {}
-    ~WaitTimer() {
-        total += std::chrono::steady_clock::now() - start;
-    }
-    WaitTimer(const WaitTimer&)            = delete;
-    WaitTimer& operator=(const WaitTimer&) = delete;
-
-private:
-    std::chrono::nanoseconds&             total;
-    std::chrono::steady_clock::time_point start =
-        std::chrono::steady_clock::now();
-};
-#else
-// Only the capture report reads the wait times, so other builds take none.
-class WaitTimer {
-public:
-    explicit WaitTimer(std::chrono::nanoseconds&) {}
-};
-#endif
-
 // Two stamps for each frame slot: its first command and its last.
 constexpr uint32_t stampsPerFrame = 2;
 
@@ -736,6 +712,19 @@ Context::WaitTimes Context::takeWaitTimes() const {
     const WaitTimes taken{ us(waits.fence), us(waits.acquire),
                            us(waits.present) };
     waits = {};
+    return taken;
+}
+
+Context::DrawTimes Context::takeDrawTimes() const {
+    using std::chrono::duration_cast;
+    using std::chrono::microseconds;
+
+    auto&      draws = vulkan::state().draws;
+    const auto us    = [](const std::chrono::nanoseconds ns) {
+        return static_cast<uint32_t>(duration_cast<microseconds>(ns).count());
+    };
+    const DrawTimes taken{ draws.count, us(draws.prepare), us(draws.push) };
+    draws = {};
     return taken;
 }
 

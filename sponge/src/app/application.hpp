@@ -155,6 +155,11 @@ public:
         std::atomic<uint32_t> fenceWaitUs{ 0 };
         std::atomic<uint32_t> acquireWaitUs{ 0 };
         std::atomic<uint32_t> presentUs{ 0 };
+        // Render thread: the draws of the frame, the time preparing them, and
+        // inside that the time pushing their descriptors.
+        std::atomic<uint32_t> drawPrepareUs{ 0 };
+        std::atomic<uint32_t> drawPushUs{ 0 };
+        std::atomic<uint32_t> drawCalls{ 0 };
         // GPU clock, not wall time, of a frame about two frames old: first
         // command to last, and the gap from the end of the frame before.
         std::atomic<uint32_t> gpuFrameUs{ 0 };
