@@ -72,10 +72,13 @@ void readCamera(const node& root, game::scene::SceneCamera& camera) {
     if (map == nullptr) {
         return;
     }
-    camera.position = readVec3(*map, "position", camera.position);
-    camera.fov      = readFloat(*map, "fov", camera.fov);
-    camera.yaw      = readFloat(*map, "yaw", camera.yaw);
-    camera.pitch    = readFloat(*map, "pitch", camera.pitch);
+    if (find(*map, "position") != nullptr) {
+        camera.position =
+            readVec3(*map, "position", game::scene::defaultCameraPosition);
+    }
+    camera.fov   = readFloat(*map, "fov", camera.fov);
+    camera.yaw   = readFloat(*map, "yaw", camera.yaw);
+    camera.pitch = readFloat(*map, "pitch", camera.pitch);
 }
 
 void readLighting(const node& root, game::scene::SceneLighting& lighting) {

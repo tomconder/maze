@@ -145,6 +145,18 @@ std::vector<ModelCreateInfo> MazeLayer::getModelLoadRequests() const {
     return requests;
 }
 
+std::optional<glm::vec3> MazeLayer::findSpawnPoint() const {
+    for (size_t i = 0; i < objectModels.size(); i++) {
+        for (const auto& point : objectModels[i]->getWorld().points) {
+            if (point.kind != sponge::asset::PointKind::Spawn) {
+                continue;
+            }
+            return glm::vec3(objectModelMatrices[i] * point.world[3]);
+        }
+    }
+    return std::nullopt;
+}
+
 void MazeLayer::computeWorldBounds() {
     objectMeshWorldBounds.reserve(objectModels.size());
     for (size_t i = 0; i < objectModels.size(); i++) {
@@ -265,7 +277,8 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     camera->setViewportSize(width, height);
     camera->setFov(sceneDesc.camera.fov);
     camera->setOrientation(sceneDesc.camera.yaw, sceneDesc.camera.pitch);
-    camera->setPosition(sceneDesc.camera.position);
+    camera->setPosition(sceneDesc.camera.position.value_or(
+        findSpawnPoint().value_or(scene::defaultCameraPosition)));
 
     // A scene with no models has built no Mesh, so the shader may not exist.
     Mesh::initShader();

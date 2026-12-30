@@ -202,7 +202,9 @@ private:
     // per-mesh and per-object world bounds and the world-space clusters, and
     // the static data both snapshot slots start with.
     void computeWorldBounds();
-    void seedRenderFrame();
+    // The first spawn point of any scene object, in world space.
+    std::optional<glm::vec3> findSpawnPoint() const;
+    void                     seedRenderFrame();
 
     // Loaded in the constructor, before any other member reads it.
     const scene::Scene sceneDesc;
