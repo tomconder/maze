@@ -82,6 +82,21 @@ uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
     }
     buffer.mapped = result.pMappedData;
     buffer.size   = size;
+
+    // The GPU reads geometry on every draw. In host memory that read crosses
+    // the PCIe bus. AUTO picks the memory by what the GPU offers, so a small
+    // BAR window, or none, puts the buffer there without an error.
+    constexpr VkBufferUsageFlags geometryUsage =
+        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+    if ((usage & geometryUsage) != 0) {
+        VkMemoryPropertyFlags memoryFlags = 0;
+        vmaGetAllocationMemoryProperties(state().allocator, buffer.allocation,
+                                         &memoryFlags);
+        if ((memoryFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == 0) {
+            SPONGE_GPU_WARN(
+                "Vertex or index buffer of {} bytes is in host memory", size);
+        }
+    }
     if (data != nullptr) {
         std::memcpy(buffer.mapped, data, size);
     }
