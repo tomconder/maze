@@ -35,14 +35,6 @@ public:
     // occur. ~1.7 MB of index storage.
     static constexpr int maxLightsPerCluster = maxLights;
 
-    // How a point light falls off. Must match FALLOFF_* in lighting.slang.
-    enum class LightFalloff : int {
-        // The attenuation table row of the scene's attenuation index.
-        Table = 0,
-        // intensity / d^2, as KHR_lights_punctual defines it.
-        InverseSquare = 1,
-    };
-
     // One point or spot light. A point light has spotScale 0 and spotOffset
     // 1, which makes its cone factor 1. A spot light has
     // spotScale = 1 / max(0.001, cosInner - cosOuter) and
@@ -51,8 +43,7 @@ public:
         glm::vec3 color{ 1.F };
         glm::vec3 position{ 0.F };
         // World units: a light does not reach past its range.
-        float        range{ 0.F };
-        LightFalloff falloff{ LightFalloff::Table };
+        float range{ 0.F };
         // The way a spot light points.
         glm::vec3 direction{ 0.F, 0.F, -1.F };
         float     spotScale{ 0.F };
@@ -73,15 +64,15 @@ private:
     // cluster_assign.slang and pbr.slang
     struct PointLightGPU {
         glm::vec3 color;
-        int       falloff;
+        float     pad0;
         glm::vec3 position;
         float     range;
         glm::vec3 direction;
         float     spotScale;
         float     spotOffset;
-        float     pad0;
         float     pad1;
         float     pad2;
+        float     pad3;
     };
     static_assert(sizeof(PointLightGPU) == 64);
 

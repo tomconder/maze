@@ -48,6 +48,8 @@ constexpr ImGuiTableFlags tableFlags =
 
 constexpr ImVec2 compactSpacing{ 4, 1 };
 constexpr float  appInfoWidth  = 376.F;
+constexpr float  minLightRange = 1.F;
+constexpr float  maxLightRange = 300.F;
 constexpr float  appInfoHeight = 656.F;
 constexpr float  logHeight     = 220.F;
 }  // namespace
@@ -513,16 +515,20 @@ void ImGuiLayer::showRenderScaleControls() {
 }
 
 void ImGuiLayer::showPointLightControls() {
-    const auto mazeLayer        = Maze::get().getMazeLayer();
-    auto       numLights        = mazeLayer->settings().numLights;
-    int32_t    attenuationIndex = mazeLayer->settings().attenuationIndex;
-    if (ImGui::SliderInt(
-            "Lights ", &numLights, 0,
-            static_cast<int>(thread::MazeRenderFrame::maxLights))) {
+    const auto mazeLayer = Maze::get().getMazeLayer();
+    auto       numLights = mazeLayer->settings().numLights;
+    auto       range     = mazeLayer->settings().pointRange;
+    if (ImGui::SliderInt("Lights ", &numLights, 0, mazeLayer->maxNumLights())) {
         mazeLayer->setNumLights(numLights);
     }
 
-    showAttenuationSlider(attenuationIndex);
+    // The lights of a model keep the range their file gives them.
+    ImGui::BeginDisabled(mazeLayer->hasModelLights());
+    if (ImGui::SliderFloat("Range", &range, minLightRange, maxLightRange,
+                           "%.0f", ImGuiSliderFlags_Logarithmic)) {
+        mazeLayer->setPointRange(range);
+    }
+    ImGui::EndDisabled();
 
     if (ImGui::BeginTable("PointLights##Table", 1,
                           ImGuiTableFlags_NoPadInnerX |
@@ -537,15 +543,6 @@ void ImGuiLayer::showPointLightControls() {
         });
 
         ImGui::EndTable();
-    }
-}
-
-void ImGuiLayer::showAttenuationSlider(int32_t& attenuationIndex) {
-    auto distance = scene::Light::getAttenuationDistance(attenuationIndex);
-    const std::string label = fmt::format("{:3.0f}", distance);
-
-    if (ImGui::SliderInt("Distance", &attenuationIndex, 0, 10, label.c_str())) {
-        Maze::get().getMazeLayer()->setAttenuationIndex(attenuationIndex);
     }
 }
 

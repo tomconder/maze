@@ -1,15 +1,9 @@
 #include "scene/light.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 
 namespace game::scene {
-
-// Must match attenuationRadius in lighting.slang.
-constexpr std::array distance = {
-    3.F, 6.F, 9.F, 16.F, 23.F, 31.F, 47.F, 78.F, 94.F, 155.F, 290.F,
-};
 
 // Engine color per candela. One candela at one world unit lights a surface
 // facing it to this color.
@@ -26,9 +20,8 @@ constexpr float maxDerivedRange = 100.F;
 // Keeps a cone with equal inner and outer angles from dividing by zero.
 constexpr float minConeCosineGap = 0.001F;
 
-float Light::getAttenuationDistance(const int32_t index) {
-    const uint32_t value = std::clamp(index, 0, 10);
-    return distance[value];
+glm::vec3 Light::toColor(const glm::vec3& color, const float intensity) {
+    return color * intensity * candelaToColor;
 }
 
 sponge::render::ClusteredLights::LightSource
@@ -42,10 +35,8 @@ sponge::render::ClusteredLights::LightSource
                                    glm::length(glm::vec3(object[2])) });
 
     sponge::render::ClusteredLights::LightSource result;
-    result.color    = light.color * light.intensity * candelaToColor;
+    result.color    = toColor(light.color, light.intensity);
     result.position = glm::vec3(world[3]);
-    result.falloff =
-        sponge::render::ClusteredLights::LightFalloff::InverseSquare;
     if (light.kind == sponge::asset::LightKind::Spot) {
         // A spot light shines along its local -Z axis.
         result.direction = -glm::normalize(glm::vec3(world[2]));

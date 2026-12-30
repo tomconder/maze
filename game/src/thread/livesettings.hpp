@@ -45,8 +45,8 @@ struct LiveSettings {
     // Light diffuse ambient from the probe's irradiance. Needs probeEnabled.
     bool giEnabled = true;
 
-    int32_t numLights        = 0;
-    int32_t attenuationIndex = 4;
+    int32_t numLights  = 0;
+    float   pointRange = 23.F;
 
     game::scene::DirectionalLight directional{};
 

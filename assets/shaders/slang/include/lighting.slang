@@ -2,33 +2,6 @@
 
 static const float M_PI = 3.14159265359;
 
-// Attenuation coefficients [constant, linear, quadratic] per distance range.
-// See https://learnopengl.com/Lighting/Light-casters
-static const float3 lightAttenuation[11] = {
-    float3(1.0, 0.70, 1.800), float3(1.0, 0.35, 0.440),
-    float3(1.0, 0.22, 0.200), float3(1.0, 0.14, 0.070),
-    float3(1.0, 0.09, 0.032), float3(1.0, 0.07, 0.017),
-    float3(1.0, 0.045, 0.0075), float3(1.0, 0.027, 0.0028),
-    float3(1.0, 0.022, 0.0019), float3(1.0, 0.014, 0.0007),
-    float3(1.0, 0.007, 0.0002)
-};
-
-// Culling radii (world units) per attenuation index. Radiance is windowed to
-// zero at this radius so cluster culling produces no visible seams.
-// Solved from 1/(1 + l*d + q*d^2) = 0.05 per index: cutting the <=5% tail
-// (vs the ~1% learnopengl nominal ranges) halves the radii so far fewer
-// lights overlap each cluster.
-static const float attenuationRadius[11] = {
-    3.0, 6.0, 9.0, 16.0, 23.0, 31.0,
-    47.0, 78.0, 94.0, 155.0, 290.0
-};
-
-// How a point light falls off. Must match LightFalloff in clusteredlights.hpp.
-//   TABLE: the lightAttenuation row of the scene's attenuation index.
-//   INVERSE_SQUARE: intensity / d^2, as KHR_lights_punctual defines it.
-static const int FALLOFF_TABLE          = 0;
-static const int FALLOFF_INVERSE_SQUARE = 1;
-
 // Closest distance the inverse square law counts, so a surface at the light
 // does not go to infinity.
 static const float INVERSE_SQUARE_MIN_DISTANCE = 0.1;
@@ -64,8 +37,6 @@ extension DirectionalLight : ILight {
 struct PointLight {
     float3 color;
     float3 position;
-    int    attenuationIndex;
-    int    falloff;
     float  range;  // world units; radiance is zero from here out
     float3 direction;
     float  spotScale;
@@ -76,14 +47,9 @@ extension PointLight : ILight {
     float3 getDirection(float3 worldPos) { return normalize(position - worldPos); }
     float3 getRadiance(float3 worldPos) {
         float dist = length(position - worldPos);
-        float atten;
-        if (falloff == FALLOFF_INVERSE_SQUARE) {
-            float d = max(dist, INVERSE_SQUARE_MIN_DISTANCE);
-            atten   = 1.0 / (d * d);
-        } else {
-            float3 att = lightAttenuation[clamp(attenuationIndex, 0, 10)];
-            atten      = 1.0 / (att.x + att.y * dist + att.z * dist * dist);
-        }
+        // Inverse square, as KHR_lights_punctual defines it.
+        float d     = max(dist, INVERSE_SQUARE_MIN_DISTANCE);
+        float atten = 1.0 / (d * d);
         // Window to zero at the light's range (Karis falloff) so lights
         // culled per-cluster never leave a hard seam at cluster boundaries.
         float dr     = dist / range;

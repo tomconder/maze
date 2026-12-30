@@ -72,8 +72,11 @@ struct ScenePointLights {
     float     jitterAngle{ .4F };
     float     jitterRadius{ .5F };
     glm::vec3 color{ 1.F };
-    int32_t   attenuationIndex{ 4 };
-    float     debugCubeScale{ .1F };
+    // Candela, the unit KHR_lights_punctual uses.
+    float intensity{ 1000.F };
+    // World units. A light does not reach past it.
+    float range{ 23.F };
+    float debugCubeScale{ .1F };
 };
 
 struct SceneLighting {

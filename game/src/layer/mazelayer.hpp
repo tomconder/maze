@@ -90,8 +90,15 @@ public:
         std::forward<Func>(func)(live);
     }
 
-    void setAttenuationIndex(const int32_t val) {
-        edit([val](auto& s) { s.attenuationIndex = val; });
+    // Whether the models set the lights, which then keep their own range.
+    bool hasModelLights() const {
+        return !modelLights.empty();
+    }
+    // The most lights the debug slider may ask for.
+    int32_t maxNumLights() const;
+
+    void setPointRange(const float val) {
+        edit([val](auto& s) { s.pointRange = val; });
     }
 
     void setDirectionalLightCastsShadow(bool value);

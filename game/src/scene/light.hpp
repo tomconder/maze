@@ -20,7 +20,10 @@ class Light {
 public:
     Light() = delete;
 
-    static float getAttenuationDistance(int32_t index);
+    // The engine color of a light of `color` and `intensity` in candela.
+    // Every point light, from a scene file or a model, goes through this, so
+    // they all share one unit.
+    static glm::vec3 toColor(const glm::vec3& color, float intensity);
 
     // The light of a glTF file, placed by the matrix of the object that holds
     // the model. Intensity, which the file gives in candela, becomes the
