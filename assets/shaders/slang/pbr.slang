@@ -109,7 +109,8 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
         // their XY.
         float2 sampledXY = normalMap.SampleBias(normalUV, params.mipBias).rg * 2.0 - 1.0;
         float  sampledZ  = sqrt(saturate(1.0 - dot(sampledXY, sampledXY)));
-        N                = normalize(T * sampledXY.x + B * sampledXY.y + N * sampledZ);
+        sampledXY *= params.normalScale;
+        N = normalize(T * sampledXY.x + B * sampledXY.y + N * sampledZ);
     }
 
     // Per-pixel occlusion only (AO map x SSAO), kept apart from params.ao's
@@ -118,14 +119,14 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
     float aoTex = 1.0;
     if (params.hasAOMap) {
         float2 occlusionUV = applyUVTransform(input.texCoords, params.occlusionUVTransform);
-        aoTex *= occlusionMap.SampleBias(occlusionUV, params.mipBias).r;
+        aoTex *= lerp(1.0, occlusionMap.SampleBias(occlusionUV, params.mipBias).r, params.occlusionStrength);
     }
     if (params.ssaoEnabled) {
         aoTex *= ssaoTexture.Sample(fragCoord.xy / params.screenSize).r;
     }
     float ao = params.ao * aoTex;
 
-    float3 emissiveTexColor = float3(0.0);
+    float3 emissiveTexColor = float3(1.0);
     if (params.hasEmissiveMap) {
         float2 emissiveUV = applyUVTransform(input.texCoords, params.emissiveUVTransform);
         emissiveTexColor  = pow(emissiveMap.SampleBias(emissiveUV, params.mipBias).rgb, float3(2.2));
@@ -250,7 +251,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
             ambientSpecular += probe * (0.04 * AB.x + AB.y) * params.clearcoatFactor * aoTex;
         }
     }
-    float3 emission = params.emissive + emissiveTexColor;
+    float3 emission = params.emissive + params.emissiveFactor * emissiveTexColor;
 
     // Debug tint by cluster depth: white is LOD0, depth 7 and deeper share cyan.
     static const float3 lodColors[8] = {

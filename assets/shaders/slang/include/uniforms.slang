@@ -32,6 +32,9 @@ struct PbrParams {
     float4   baseColorFactor;      // linear; multiplies the albedo texture, or is the albedo with none
     float    alphaCutoff;          // 0 = opaque; else discard where albedo alpha is below it
     float4   diffuseTransmission;  // rgb = color, w = factor; 0 = opaque
+    float3   emissiveFactor;       // linear; multiplies the emissive texture, or is the emission with none
+    float    normalScale;          // scales the xy of the tangent space normal
+    float    occlusionStrength;    // 0 ignores the occlusion texture, 1 uses it whole
     float    ao;
     bool     ssaoEnabled;
     int      lodLevel;             // debug: cluster depth of this draw, or -1 for no tint
