@@ -26,16 +26,16 @@ glTF is a source format here. yeschef reads it at build time, and the engine rea
 
 These load today but give a wrong result, most of them with no message. The golden capture must not change. The helmet has an `emissiveFactor` of 1, so Phase 1 leaves it as it is. Sponza, the floor and the LOD test meshes use none of the other features.
 
-* [ ] Read `emissiveFactor` and multiply the emissive texture by it. A material with a factor and no texture does not glow today.
-* [ ] Read `KHR_materials_emissive_strength` into the same factor. Bloom already works on linear radiance.
-* [ ] Read `normalTexture.scale` and `occlusionTexture.strength`.
-* [ ] Flip the triangle winding when a node mirrors its mesh. The importer only warns.
-* [ ] List the supported `KHR_materials_` extensions by name in `supported()`. It accepts the whole family, so a file that requires `KHR_materials_transmission` loads and looks wrong.
-* [ ] Warn for each feature that is dropped: `BLEND`, a `texCoord` other than 0, a sampler that does not repeat, and primitives that are not triangle lists.
+* [x] Read `emissiveFactor` and multiply the emissive texture by it. A material with a factor and no texture does not glow today.
+* [x] Read `KHR_materials_emissive_strength` into the same factor. Bloom already works on linear radiance.
+* [x] Read `normalTexture.scale` and `occlusionTexture.strength`.
+* [x] Flip the triangle winding when a node mirrors its mesh. The importer only warns.
+* [x] List the supported `KHR_materials_` extensions by name in `supported()`. It accepts the whole family, so a file that requires `KHR_materials_transmission` loads and looks wrong.
+* [x] Warn for each feature that is dropped: `BLEND`, a `texCoord` other than 0, a sampler that does not repeat, and primitives that are not triangle lists.
 
 Put the three material factors in one `ASSET_VERSION` bump.
 
-Done when: `EmissiveStrengthTest`, `CompareNormal`, `CompareAmbientOcclusion` and `NegativeScaleTest` look right, and `render_check.py` passes.
+Done when: `EmissiveStrengthTest`, `CompareNormal` and `NegativeScaleTest` look right (scenes `gltfemissive`, `gltfnormal`, `gltfnegativescale`), and `render_check.py` matches `main`. `CompareAmbientOcclusion` is not in the repo: it is 4.8 MB and its materials use the default occlusion strength, so it does not exercise the new code. `render_check.py` fails the two `-backbuffer` checks on `main` as well (6 of 1728 values).
 
 ## Phase 2: World data
 
