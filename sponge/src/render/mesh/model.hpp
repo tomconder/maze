@@ -19,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace sponge::render {
@@ -112,17 +113,18 @@ public:
         return world;
     }
 
-    // Node animation. A model with no clips has no animator, and every mesh is
-    // still. All the objects that draw the model share one pose.
+    // Node animation and skinning. A model with no nodes has no animator, and
+    // every mesh is still. All the objects that draw the model share one pose.
+    // A skinned model stands in its rest pose until the first poseAt().
     std::optional<uint32_t> findClip(const std::string_view name) const {
         return animator ? animator->findClip(name) : std::nullopt;
     }
     float clipDuration(const uint32_t clip) const {
         return animator->duration(clip);
     }
-    // Poses the moving meshes at `time` seconds into `clip`, and keeps the
-    // pose the last call made as the previous one. CPU only; call
-    // uploadPose() on the render thread to send both to the GPU.
+    // Poses the moving meshes and the joints at `time` seconds into `clip`,
+    // and keeps the pose the last call made as the previous one. CPU only;
+    // call uploadPose() on the render thread to send both to the GPU.
     void poseAt(uint32_t clip, float time);
     void uploadPose() const;
     // True when the last poseAt() moved a mesh.
@@ -131,13 +133,16 @@ public:
     }
     // Where the matrices of the previous pose start in the instance buffer,
     // counted from the matrices of the current pose, for the velocity of a
-    // moving mesh. 0 for a model that does not move: both are the same.
+    // moving or skinned mesh. 0 for a model that does not move: both are the
+    // same.
     uint32_t previousOffset() const {
-        return moving.empty() ? 0 : matrixCount;
+        return matrixHistory.empty() ? 0 : matrixCount;
     }
-    // A moving mesh keeps LOD0: its clusters are placed for the pose at rest.
+    // A moving or skinned mesh keeps LOD0: its clusters are placed for the
+    // pose at rest.
     bool meshAnimated(const size_t index) const {
-        return meshes[index]->getDriverNode().has_value();
+        return meshes[index]->getDriverNode().has_value() ||
+               meshes[index]->isSkinned();
     }
 
     // Instanced meshes: the group bounds are the union of the instances, and
@@ -172,14 +177,24 @@ private:
     // the meshes' CPU copies.
     void packMeshes();
 
+    // Binds the instance buffer and the skin buffer for a draw.
+    void bindBuffers() const;
+
     std::unique_ptr<gpu::VertexBuffer> vbo;
     std::unique_ptr<gpu::IndexBuffer>  ebo;
     std::unique_ptr<gpu::VertexArray>  vao;
     // The model matrix of every instance of every mesh, after one identity
-    // matrix that the meshes with no instances draw with.
+    // matrix that the meshes with no instances draw with, and then the matrix
+    // of every joint.
     std::unique_ptr<gpu::SSBO> instanceBuffer;
+    // For a skinned model: the buffer the vertex shaders read the joints and
+    // weights of a vertex from, by vertex index, after a header that tells
+    // where the joint matrices start in the instance buffer. Null for a model
+    // no joint moves.
+    std::unique_ptr<gpu::SSBO> skinBuffer;
 
-    // Grows the bounds of each moving mesh over every pose of every clip.
+    // Grows the bounds of each moving or skinned mesh over every pose of every
+    // clip.
     void sweepMovingBounds();
 
     // A mesh that a node moves: where its matrix sits in the buffer, and the
@@ -190,12 +205,23 @@ private:
         uint32_t  slot = 0;
         glm::mat4 rest{ 1.F };
     };
+    // A skinned mesh, and the box around the vertices that each of its joints
+    // moves, before the joint moves them.
+    struct Skinned {
+        size_t                                       mesh = 0;
+        std::vector<std::pair<uint32_t, math::AABB>> boxes;
+    };
     std::unique_ptr<Animator> animator;
-    std::vector<Moving>       moving;
-    std::vector<uint32_t>     movingNodes;
-    std::vector<glm::mat4>    poses;
-    // When the model moves, the instance buffer holds the matrices of the
-    // current pose and, after them, those of the previous pose.
+    std::vector<Skinned>      skinnedMeshes;
+    // Where the joint matrices start in the instance buffer, and how many.
+    uint32_t               jointFirst = 0;
+    uint32_t               jointCount = 0;
+    std::vector<Moving>    moving;
+    std::vector<uint32_t>  movingNodes;
+    std::vector<glm::mat4> poses;
+    // When the model moves, the instance buffer holds the matrices and the
+    // joints of the current pose and, after them, those of the previous pose.
+    // matrixCount is the length of one pose.
     std::vector<glm::mat4> matrixHistory;
     uint32_t               matrixCount = 0;
     bool                   poseMoved   = false;

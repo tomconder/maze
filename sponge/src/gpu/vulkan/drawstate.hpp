@@ -14,7 +14,7 @@
 namespace sponge::gpu::vulkan {
 
 constexpr std::size_t textureUnits = 32;
-constexpr std::size_t storageSlots = 16;
+constexpr std::size_t storageSlots = 32;
 constexpr std::size_t maxColors    = 4;
 // Red, green, blue and alpha bits of a colour write mask.
 constexpr uint8_t allChannels = 0xF;

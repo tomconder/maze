@@ -109,6 +109,25 @@ public:
     void freeGeometry() {
         std::vector<sponge::asset::PackedVertex>().swap(vertices);
         std::vector<uint32_t>().swap(indices);
+        std::vector<sponge::asset::SkinVertex>().swap(skinVertices);
+    }
+
+    // Makes this mesh skinned: one entry for each vertex, which Model packs
+    // into its skin buffer. Before Model packs it.
+    void setSkin(std::vector<sponge::asset::SkinVertex>&& skin) {
+        skinVertices = std::move(skin);
+        skinned      = true;
+    }
+    bool isSkinned() const {
+        return skinned;
+    }
+    std::span<const sponge::asset::SkinVertex> getSkinVertices() const {
+        return skinVertices;
+    }
+    // Grows the bounds to hold `box`, which the skin moved some vertices to.
+    void growBounds(const sponge::math::AABB& box) {
+        bounds.min = glm::min(bounds.min, box.min);
+        bounds.max = glm::max(bounds.max, box.max);
     }
 
     // Where Model put this mesh in its shared buffers: the vertex offset
@@ -181,6 +200,8 @@ public:
 
 private:
     std::vector<sponge::asset::PackedVertex> vertices;
+    std::vector<sponge::asset::SkinVertex>   skinVertices;
+    bool                                     skinned = false;
     std::vector<uint32_t>                    indices;
     size_t                                   numIndices  = 0;
     size_t                                   numVertices = 0;

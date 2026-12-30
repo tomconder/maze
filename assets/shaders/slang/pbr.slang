@@ -3,6 +3,7 @@
 #include "include/shadows.slang"
 #include "include/clustered.slang"
 #include "include/meshinstance.slang"
+#include "include/skin.slang"
 #include "include/uvtransform.slang"
 
 [[vk::binding(3)]] StructuredBuffer<PointLightGPU> lightBuffer;
@@ -17,6 +18,7 @@ struct VSInput {
     float4 color : COLOR0;
     uint   instance : SV_InstanceID;
     uint   firstInstance : SV_StartInstanceLocation;
+    uint   vertex : SV_VertexID;
 };
 
 struct VSOutput {
@@ -33,7 +35,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    float4x4 instance    = meshInstances[input.firstInstance + input.instance];
+    float4x4 instance    = mul(meshInstances[input.firstInstance + input.instance], skinMatrix(input.vertex, 0));
     float4   local       = mul(instance, float4(input.position, 1.0));
     float4   worldPos4   = mul(params.model, local);
     output.pos           = mul(params.mvp, local);

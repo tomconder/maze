@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -39,8 +40,15 @@ constexpr uint32_t normalLoc   = 2;
 constexpr uint32_t tangentLoc  = 3;
 constexpr uint32_t colorLoc    = 4;
 
-// Binding of the instance matrices in the mesh vertex shaders.
+// Binding of the instance matrices in the mesh vertex shaders, and of the
+// skin data.
 constexpr uint32_t instanceBinding = 11;
+constexpr uint32_t skinBinding     = 16;
+
+// The weight of a joint in SkinVertex::weights: one byte each.
+constexpr uint32_t weightBits = 8;
+constexpr uint32_t weightMask = 0xFF;
+constexpr uint32_t jointBits  = 16;
 
 // A clip is sampled this often to find the space its meshes move through, and
 // no more than maxSweepSamples times.
@@ -104,6 +112,51 @@ sponge::gpu::TextureWrap textureWrap(const sponge::asset::Wrap wrap) {
 namespace sponge::render {
 using gpu::AssetManager;
 
+namespace {
+// The skin buffer entry of each vertex of `mesh`, after the ones in `skin`:
+// two joints in each of the first two words, the four weights in the third.
+// A mesh no joint moves has entries of zero: no weight leaves a vertex where
+// its instance matrix puts it.
+void appendSkin(const Mesh& mesh, std::vector<glm::uvec4>& skin) {
+    if (!mesh.isSkinned()) {
+        skin.insert(skin.end(), mesh.getNumVertices(), glm::uvec4(0U));
+        return;
+    }
+    for (const auto& vertex : mesh.getSkinVertices()) {
+        skin.emplace_back(
+            vertex.joints[0] | (uint32_t{ vertex.joints[1] } << jointBits),
+            vertex.joints[2] | (uint32_t{ vertex.joints[3] } << jointBits),
+            vertex.weights, 0U);
+    }
+}
+
+// The box around the vertices each joint of `mesh` has a weight on, by joint.
+std::vector<std::pair<uint32_t, sponge::math::AABB>>
+    jointBoxes(const Mesh& mesh) {
+    std::map<uint32_t, sponge::math::AABB> boxes;
+    const auto                             vertices = mesh.getVertices();
+    const auto                             skin     = mesh.getSkinVertices();
+    for (size_t i = 0; i < skin.size(); i++) {
+        for (size_t slot = 0; slot < skin[i].joints.size(); slot++) {
+            if (((skin[i].weights >> (weightBits * slot)) & weightMask) == 0) {
+                continue;
+            }
+            auto [box, added] =
+                boxes.try_emplace(skin[i].joints[slot],
+                                  sponge::math::AABB{ vertices[i].position,
+                                                      vertices[i].position });
+            if (!added) {
+                box->second.min =
+                    glm::min(box->second.min, vertices[i].position);
+                box->second.max =
+                    glm::max(box->second.max, vertices[i].position);
+            }
+        }
+    }
+    return { boxes.begin(), boxes.end() };
+}
+}  // namespace
+
 Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes,
              sponge::asset::ModelWorld            modelWorld,
              sponge::asset::ModelAnimation        modelAnimation) :
@@ -113,7 +166,7 @@ Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes,
         numVertices += mesh->getNumVertices();
     }
     meshes = std::move(builtMeshes);
-    if (!modelAnimation.clips.empty()) {
+    if (!modelAnimation.nodes.empty()) {
         animator = std::make_unique<Animator>(std::move(modelAnimation));
     }
     packMeshes();
@@ -128,6 +181,17 @@ void Model::packMeshes() {
     std::vector<uint32_t>                    indices;
     vertices.reserve(numVertices);
     indices.reserve(numIndices);
+    // The skin buffer: a header, then one entry for each vertex. Only a model
+    // that has a skinned mesh gets one.
+    const bool skinned = animator && animator->jointCount() > 0 &&
+                         std::ranges::any_of(meshes, [](const auto& mesh) {
+                             return mesh->isSkinned();
+                         });
+    std::vector<glm::uvec4> skin;
+    if (skinned) {
+        skin.reserve(numVertices + 1);
+        skin.emplace_back(0U);
+    }
     std::vector<std::shared_ptr<Mesh>> packed;
     packed.reserve(meshes.size());
     for (const auto& mesh : meshes) {
@@ -141,6 +205,13 @@ void Model::packMeshes() {
         vertices.insert(vertices.end(), meshVertices.begin(),
                         meshVertices.end());
         indices.insert(indices.end(), meshIndices.begin(), meshIndices.end());
+        if (skinned) {
+            appendSkin(*mesh, skin);
+            if (mesh->isSkinned() && !mesh->isInstanced()) {
+                skinnedMeshes.push_back(
+                    { .mesh = packed.size(), .boxes = jointBoxes(*mesh) });
+            }
+        }
         mesh->freeGeometry();
 
         if (!mesh->isInstanced()) {
@@ -157,6 +228,10 @@ void Model::packMeshes() {
     }
     meshes = std::move(packed);
 
+    if (skinned) {
+        skinBuffer =
+            std::make_unique<gpu::SSBO>(skin.size() * sizeof(glm::uvec4));
+    }
     vbo = std::make_unique<gpu::VertexBuffer>(
         vertices.data(), vertices.size() * sizeof(sponge::asset::PackedVertex));
     ebo = std::make_unique<gpu::IndexBuffer>(indices.data(),
@@ -179,8 +254,16 @@ void Model::packMeshes() {
         matrices.insert(matrices.end(), instances.begin(), instances.end());
         mesh->freeInstances();
     }
+    if (skinned) {
+        jointFirst = static_cast<uint32_t>(matrices.size());
+        jointCount = animator->jointCount();
+        matrices.resize(matrices.size() + jointCount);
+        animator->jointRest({ matrices.data() + jointFirst, jointCount });
+        skin.front().x = jointFirst;
+        skinBuffer->update(skin.data(), skin.size() * sizeof(glm::uvec4));
+    }
     matrixCount = static_cast<uint32_t>(matrices.size());
-    if (!moving.empty()) {
+    if (!moving.empty() || skinned) {
         for (const auto& mover : moving) {
             movingNodes.push_back(mover.node);
         }
@@ -213,6 +296,21 @@ void Model::packMeshes() {
 }
 
 void Model::sweepMovingBounds() {
+    std::vector<glm::mat4> joints(jointCount);
+    // Each joint moves the box of its vertices to where the joint is.
+    const auto growSkinned = [this, &joints] {
+        for (const auto& skinned : skinnedMeshes) {
+            for (const auto& [joint, box] : skinned.boxes) {
+                meshes[skinned.mesh]->growBounds(
+                    sponge::math::transform(box, joints[joint]));
+            }
+        }
+    };
+    if (!skinnedMeshes.empty()) {
+        animator->jointRest(joints);
+        growSkinned();
+    }
+
     for (uint32_t clip = 0; clip < animator->clipCount(); clip++) {
         const auto duration = animator->duration(clip);
         const auto samples  = std::clamp(
@@ -221,31 +319,43 @@ void Model::sweepMovingBounds() {
         for (uint32_t sample = 0; sample < samples; sample++) {
             const auto time = duration * static_cast<float>(sample) /
                               static_cast<float>(samples - 1);
-            animator->pose(clip, time, movingNodes, poses);
-            for (size_t i = 0; i < moving.size(); i++) {
-                const glm::mat4 placed = poses[i] * moving[i].rest;
-                meshes[moving[i].mesh]->sweepInstances({ &placed, 1 });
+            if (!moving.empty()) {
+                animator->pose(clip, time, movingNodes, poses);
+                for (size_t i = 0; i < moving.size(); i++) {
+                    const glm::mat4 placed = poses[i] * moving[i].rest;
+                    meshes[moving[i].mesh]->sweepInstances({ &placed, 1 });
+                }
+            }
+            if (!skinnedMeshes.empty()) {
+                animator->jointPose(clip, time, joints);
+                growSkinned();
             }
         }
     }
 }
 
 void Model::poseAt(const uint32_t clip, const float time) {
-    if (moving.empty()) {
+    if (matrixHistory.empty()) {
         return;
     }
-    animator->pose(clip, time, movingNodes, poses);
     const auto current  = matrixHistory.begin();
     const auto previous = current + matrixCount;
     std::copy(current, previous, previous);
-    for (size_t i = 0; i < moving.size(); i++) {
-        matrixHistory[moving[i].slot] = poses[i] * moving[i].rest;
+    if (!moving.empty()) {
+        animator->pose(clip, time, movingNodes, poses);
+        for (size_t i = 0; i < moving.size(); i++) {
+            matrixHistory[moving[i].slot] = poses[i] * moving[i].rest;
+        }
+    }
+    if (jointCount > 0) {
+        animator->jointPose(clip, time,
+                            { matrixHistory.data() + jointFirst, jointCount });
     }
     poseMoved = !std::equal(current, previous, previous);
 }
 
 void Model::uploadPose() const {
-    if (moving.empty()) {
+    if (matrixHistory.empty()) {
         return;
     }
     instanceBuffer->update(matrixHistory.data(),
@@ -340,6 +450,9 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
     if (parsedMesh.driverNode) {
         mesh->setDriverNode(*parsedMesh.driverNode);
     }
+    if (!parsedMesh.skinVertices.empty()) {
+        mesh->setSkin(std::move(parsedMesh.skinVertices));
+    }
     return mesh;
 }
 
@@ -375,6 +488,17 @@ std::shared_ptr<gpu::Texture>
     return AssetManager::createTexture(textureCreateInfo);
 }
 
+void Model::bindBuffers() const {
+    instanceBuffer->bindBase(instanceBinding);
+    // The binding keeps the buffer of the model drawn last, so a model with no
+    // skin has to clear it.
+    if (skinBuffer) {
+        skinBuffer->bindBase(skinBinding);
+        return;
+    }
+    gpu::SSBO::unbind(skinBinding);
+}
+
 size_t Model::render(const std::shared_ptr<gpu::Shader>& shader,
                      const AlphaPass                     pass) const {
     return render(shader, {}, pass);
@@ -392,7 +516,7 @@ size_t Model::render(
         return 0;
     }
     vao->bind();
-    instanceBuffer->bindBase(instanceBinding);
+    bindBuffers();
     // Face culling is on by default (RendererAPI). A double-sided mesh turns it
     // off for its own draw; the run ends with it back on.
     bool   culling = true;
@@ -421,7 +545,7 @@ size_t Model::renderMesh(
         return 0;
     }
     vao->bind();
-    instanceBuffer->bindBase(instanceBinding);
+    bindBuffers();
     bool culling = true;
     setCulling(culling, !meshes[index]->isDoubleSided());
     const auto drawn = meshes[index]->draw(

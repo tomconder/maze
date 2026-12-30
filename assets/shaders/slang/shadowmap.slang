@@ -2,6 +2,7 @@
 #include "include/alphamask.slang"
 #include "include/shadows.slang"
 #include "include/meshinstance.slang"
+#include "include/skin.slang"
 
 uniform float4x4 lightSpaceMatrix;
 uniform float4x4 model;
@@ -12,6 +13,7 @@ struct VSInput {
     float2 texCoord : TEXCOORD0;
     uint   instance : SV_InstanceID;
     uint   firstInstance : SV_StartInstanceLocation;
+    uint   vertex : SV_VertexID;
 };
 
 struct VSOutput {
@@ -24,7 +26,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    output.pos      = mul(lightSpaceMatrix, mul(model, mul(meshInstances[input.firstInstance + input.instance], float4(input.position, 1.0))));
+    output.pos      = mul(lightSpaceMatrix, mul(model, mul(meshInstances[input.firstInstance + input.instance], mul(skinMatrix(input.vertex, 0), float4(input.position, 1.0)))));
     output.texCoord = input.texCoord;
     return output;
 };

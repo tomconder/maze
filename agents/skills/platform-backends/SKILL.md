@@ -151,14 +151,29 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   matrix at rest, and a driver node. `Model::poseAt()` (CPU, `onUpdate`) gives
   `Animator` the clip and the time and writes the new matrices; `uploadPose()`
   (render thread) sends them. The meshes of the model share one pose, so a
-  scene object with an `animation` key gets a model of its own. The matrices of
-  the last pose are kept as `previousBuffer`, which the depth prepass reads at
-  binding 10 for the velocity; a model that does not move binds its current
-  buffer there. A pose that changed a matrix sets `Model::moved()`, which puts
-  the object in the prepass group that writes velocity and draws the shadow
-  cascades and cubes again. Bounds are swept over every pose of every clip at
-  load, and a moving mesh keeps LOD0, so neither changes per frame. The
+  scene object with an `animation` key gets a model of its own. A moving model
+  keeps the matrices of the current pose and then those of the previous pose in
+  its instance buffer (binding 11); the depth prepass reads the previous ones
+  at `previousInstanceOffset` for the velocity, and a model that does not move
+  has the offset 0. A pose that changed a matrix sets `Model::moved()`, which
+  puts the object in the prepass group that writes velocity and draws the
+  shadow cascades and cubes again. Bounds are swept over every pose of every
+  clip at load, and a moving mesh keeps LOD0, so neither changes per frame. The
   collision, lights, named points and the reflection probe stay at rest.
+* Skinning. A mesh with a skin has its vertices in the space of the joints, one
+  instance, the identity, and no LOD. The joint matrices (joint node world
+  matrix times inverse bind matrix) follow the mesh matrices in the instance
+  buffer, current pose then previous pose, so the prepass finds the previous
+  ones with the same offset. The joints and weights of each vertex are in a
+  second buffer at binding 16, found by `SV_VertexID`; `include/skin.slang`
+  blends the matrices. Every vertex shader that draws a model includes it
+  (`pbr`, `depthprepass`, `shadowmap`, `pointshadow`), so a new one has to as
+  well. `Model::render()` binds the buffer, or clears the binding for a model
+  with no skin, because a binding keeps the buffer of the model drawn last. A
+  vertex with no weight keeps its instance matrix. The bounds of a skinned mesh
+  are swept like those of a moving mesh, from a box for each joint around the
+  vertices it weighs. Four joints move a vertex at most, and a model has at most
+  65536 joints.
 * A near cascade is a box around the camera eye, not around the middle of the
   frustum slice: a centre in front of the camera moves when the camera
   turns, and that would redraw the cascade on every turn. Its size comes from

@@ -98,18 +98,10 @@ namespace sponge::render {
 
 Animator::Animator(sponge::asset::ModelAnimation modelAnimation) :
     animation(std::move(modelAnimation)) {
-    std::vector<glm::vec3> translations;
-    std::vector<glm::quat> rotations;
-    std::vector<glm::vec3> scales;
-    for (const auto& node : animation.nodes) {
-        translations.push_back(node.translation);
-        rotations.push_back(node.rotation);
-        scales.push_back(node.scale);
-    }
+    const auto rest = restLocals();
     restInverse.reserve(animation.nodes.size());
     for (uint32_t i = 0; i < animation.nodes.size(); i++) {
-        restInverse.push_back(
-            glm::inverse(world(i, translations, rotations, scales)));
+        restInverse.push_back(glm::inverse(world(i, rest)));
     }
 }
 
@@ -126,19 +118,52 @@ float Animator::duration(const uint32_t clip) const {
     return animation.clips[clip].duration;
 }
 
-glm::mat4 Animator::world(const uint32_t                   node,
-                          const std::span<const glm::vec3> translations,
-                          const std::span<const glm::quat> rotations,
-                          const std::span<const glm::vec3> scales) const {
+Animator::Locals Animator::restLocals() const {
+    Locals locals;
+    locals.translations.reserve(animation.nodes.size());
+    locals.rotations.reserve(animation.nodes.size());
+    locals.scales.reserve(animation.nodes.size());
+    for (const auto& node : animation.nodes) {
+        locals.translations.push_back(node.translation);
+        locals.rotations.push_back(node.rotation);
+        locals.scales.push_back(node.scale);
+    }
+    return locals;
+}
+
+Animator::Locals Animator::localsAt(const uint32_t clip,
+                                    const float    time) const {
+    auto locals = restLocals();
+    for (const auto& channel : animation.clips[clip].channels) {
+        const auto value = sample(channel, time);
+        switch (channel.path) {
+            case ChannelPath::Translation:
+                locals.translations[channel.node] = glm::vec3(value);
+                break;
+            case ChannelPath::Rotation:
+                // Some files have keys that are not quite unit length.
+                locals.rotations[channel.node] = glm::normalize(
+                    glm::quat(value.w, value.x, value.y, value.z));
+                break;
+            case ChannelPath::Scale:
+                locals.scales[channel.node] = glm::vec3(value);
+                break;
+        }
+    }
+    return locals;
+}
+
+glm::mat4 Animator::world(const uint32_t node, const Locals& locals) const {
     auto matrix = glm::mat4(1.F);
     // The parent chain has no loop: the reader checked it.
     for (auto at = static_cast<int32_t>(node); at >= 0;
          at      = animation.nodes[static_cast<size_t>(at)].parent) {
-        const auto i     = static_cast<size_t>(at);
-        const auto local = glm::translate(glm::mat4(1.F), translations[i]) *
-                           glm::mat4_cast(rotations[i]) *
-                           glm::scale(glm::mat4(1.F), scales[i]);
-        matrix           = local * matrix;
+        const auto i = static_cast<size_t>(at);
+        const auto local =
+            glm::translate(glm::mat4(1.F), locals.translations[i]) *
+            glm::mat4_cast(locals.rotations[i]) *
+            glm::scale(glm::mat4(1.F), locals.scales[i]);
+        matrix = local * matrix;
     }
     return matrix;
 }
@@ -146,37 +171,25 @@ glm::mat4 Animator::world(const uint32_t                   node,
 void Animator::pose(const uint32_t clip, const float time,
                     const std::span<const uint32_t> nodes,
                     const std::span<glm::mat4>      out) const {
-    std::vector<glm::vec3> translations;
-    std::vector<glm::quat> rotations;
-    std::vector<glm::vec3> scales;
-    translations.reserve(animation.nodes.size());
-    rotations.reserve(animation.nodes.size());
-    scales.reserve(animation.nodes.size());
-    for (const auto& node : animation.nodes) {
-        translations.push_back(node.translation);
-        rotations.push_back(node.rotation);
-        scales.push_back(node.scale);
-    }
-
-    for (const auto& channel : animation.clips[clip].channels) {
-        const auto value = sample(channel, time);
-        switch (channel.path) {
-            case ChannelPath::Translation:
-                translations[channel.node] = glm::vec3(value);
-                break;
-            case ChannelPath::Rotation:
-                rotations[channel.node] =
-                    glm::quat(value.w, value.x, value.y, value.z);
-                break;
-            case ChannelPath::Scale:
-                scales[channel.node] = glm::vec3(value);
-                break;
-        }
-    }
-
+    const auto locals = localsAt(clip, time);
     for (size_t i = 0; i < nodes.size(); i++) {
-        out[i] = world(nodes[i], translations, rotations, scales) *
-                 restInverse[nodes[i]];
+        out[i] = world(nodes[i], locals) * restInverse[nodes[i]];
+    }
+}
+
+void Animator::jointPose(const uint32_t clip, const float time,
+                         const std::span<glm::mat4> out) const {
+    const auto locals = localsAt(clip, time);
+    for (size_t i = 0; i < animation.joints.size(); i++) {
+        const auto& joint = animation.joints[i];
+        out[i]            = world(joint.node, locals) * joint.inverseBind;
+    }
+}
+
+void Animator::jointRest(const std::span<glm::mat4> out) const {
+    for (size_t i = 0; i < animation.joints.size(); i++) {
+        const auto& joint = animation.joints[i];
+        out[i] = glm::inverse(restInverse[joint.node]) * joint.inverseBind;
     }
 }
 
