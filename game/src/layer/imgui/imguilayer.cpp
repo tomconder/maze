@@ -518,16 +518,17 @@ void ImGuiLayer::showPointLightControls() {
     const auto mazeLayer = Maze::get().getMazeLayer();
     auto       numLights = mazeLayer->settings().numLights;
     auto       range     = mazeLayer->settings().pointRange;
-    if (ImGui::SliderInt(
-            "Lights ", &numLights, 0,
-            static_cast<int>(thread::MazeRenderFrame::maxLights))) {
+    if (ImGui::SliderInt("Lights ", &numLights, 0, mazeLayer->maxNumLights())) {
         mazeLayer->setNumLights(numLights);
     }
 
+    // The lights of a model keep the range their file gives them.
+    ImGui::BeginDisabled(mazeLayer->hasModelLights());
     if (ImGui::SliderFloat("Range", &range, minLightRange, maxLightRange,
                            "%.0f", ImGuiSliderFlags_Logarithmic)) {
         mazeLayer->setPointRange(range);
     }
+    ImGui::EndDisabled();
 
     if (ImGui::BeginTable("PointLights##Table", 1,
                           ImGuiTableFlags_NoPadInnerX |

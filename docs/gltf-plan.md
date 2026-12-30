@@ -66,7 +66,7 @@ Done when: the camera starts at the spawn point and cannot walk through a wall.
 
 A directional light stays in the scene YAML, since a scene has one sun.
 
-Units: the engine color of a glTF light is `color * intensity * candelaToColor`, with one constant in `game/src/scene/light.cpp`. Radiance falls off as `1 / d^2` and is windowed to zero at the range, as the existing lights are. A light with no range stops where it drops below `derivedRangeCutoff`, at most `maxDerivedRange` away. The scene lights keep their table falloff, so the golden captures do not change. `candelaToColor` was set by eye against `LightsPunctualLamp`. Scenes from other tools may need a per-scene multiplier, which a `lightScale` in the scene YAML would give.
+Units: the engine color of a glTF light is `color * intensity * candelaToColor`, with one constant in `game/src/scene/light.cpp`. Radiance falls off as `1 / d^2` and is windowed to zero at the range, as the existing lights are. A light with no range stops where it drops below `derivedRangeCutoff`, at most `maxDerivedRange` away. Lights from a scene file use the same model: `intensity` in candela and `range` in the YAML. `candelaToColor` was set by eye against `LightsPunctualLamp`. Scenes from other tools may need a per-scene multiplier, which a `lightScale` in the scene YAML would give.
 
 Done when: `LightsPunctualLamp` (scene `gltflights`) and a spot and ranged point light test (scene `gltfspot`, from `tools/scripts/make_light_test.py`) look right. `PlaysetLightTest` is not in the repo: it is CC BY-NC-SA 4.0 and 16 MB. Its point light is 1500 cd, which `gltflights` covers.
 

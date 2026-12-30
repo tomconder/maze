@@ -961,10 +961,13 @@ void MazeLayer::setShadowQuality(const ShadowQuality quality) {
     }
 }
 
+int32_t MazeLayer::maxNumLights() const {
+    return modelLights.empty() ? maxPointLights :
+                                 static_cast<int32_t>(modelLights.size());
+}
+
 void MazeLayer::setNumLights(const int32_t val) {
-    const auto most = modelLights.empty() ?
-                          maxPointLights :
-                          static_cast<int32_t>(modelLights.size());
+    const auto most = maxNumLights();
     edit([val, most](auto& s) { s.numLights = std::clamp(val, 0, most); });
 
     const auto shader = Mesh::getShader();
