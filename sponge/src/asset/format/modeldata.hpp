@@ -3,6 +3,7 @@
 #include "asset/format/vertex.hpp"
 
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -84,7 +85,10 @@ struct ParsedMesh {
     std::vector<MeshCluster> clusters;
     // Empty: the vertices are in world space and the mesh is drawn once.
     // Otherwise they are in model space, drawn once per matrix.
-    std::vector<glm::mat4>  instances;
+    std::vector<glm::mat4> instances;
+    // The ModelAnimation node that moves this mesh. The mesh has one
+    // instance, its matrix at rest, and the vertices are in node space.
+    std::optional<uint32_t> driverNode;
     std::optional<uint32_t> albedo;
     std::optional<uint32_t> normal;
     std::optional<uint32_t> occlusion;
@@ -161,6 +165,47 @@ struct ModelWorld {
     std::vector<ModelLight> lights;
 };
 
+// A glTF node of an animated model, with the transform it has at rest.
+struct ModelNode {
+    // Index into ModelAnimation::nodes, or -1 for a root.
+    int32_t   parent{ -1 };
+    glm::vec3 translation{ 0.F };
+    glm::quat rotation{ 1.F, 0.F, 0.F, 0.F };
+    glm::vec3 scale{ 1.F };
+};
+
+// The node property a channel drives.
+enum class ChannelPath : uint32_t { Translation, Rotation, Scale };
+
+// How a channel goes between keys. A cubic spline has three values per key:
+// the in tangent, the value and the out tangent.
+enum class Interpolation : uint32_t { Step, Linear, CubicSpline };
+
+// One property of one node over time. times has one entry per key. values has
+// 3 floats per key for a translation or a scale and 4 (x y z w) for a
+// rotation, three times that for a cubic spline.
+struct AnimationChannel {
+    uint32_t           node{ 0 };
+    ChannelPath        path{ ChannelPath::Translation };
+    Interpolation      interpolation{ Interpolation::Linear };
+    std::vector<float> times;
+    std::vector<float> values;
+};
+
+// A clip: channels that play together, for `duration` seconds.
+struct AnimationClip {
+    std::string                   name;
+    float                         duration{ 0.F };
+    std::vector<AnimationChannel> channels;
+};
+
+// The nodes and clips of a model that has animations. Empty for a model with
+// none.
+struct ModelAnimation {
+    std::vector<ModelNode>     nodes;
+    std::vector<AnimationClip> clips;
+};
+
 // CPU-only parse result for a whole model. Model::buildMesh() turns it into
 // GPU objects on the render thread. Materials share images, so each image is
 // held once and meshes refer to it by index: sponza has 307 texture slots over
@@ -169,6 +214,7 @@ struct ModelData {
     std::vector<ParsedImage> images;
     std::vector<ParsedMesh>  meshes;
     ModelWorld               world;
+    ModelAnimation           animation;
 };
 
 }  // namespace sponge::asset

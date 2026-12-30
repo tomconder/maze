@@ -16,6 +16,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -77,6 +78,116 @@ const Header* validate(const std::span<const uint8_t> bytes,
     }
     return header;
 }
+
+// The floats of one channel value: 3 for a translation or a scale, 4 for a
+// rotation.
+size_t channelWidth(const uint32_t path) {
+    return path == sponge::asset::layout::CHANNEL_ROTATION ? 4 : 3;
+}
+
+// Copies `count` floats at `offset` out of the file. False when they run
+// past the end.
+bool readFloats(const std::span<const uint8_t> bytes, const uint32_t offset,
+                const uint64_t count, std::vector<float>& out) {
+    const auto size = count * sizeof(float);
+    if (uint64_t{ offset } + size > bytes.size()) {
+        return false;
+    }
+    out.resize(count);
+    std::memcpy(out.data(), bytes.data() + offset, size);
+    return true;
+}
+
+// Fills `animation` from the node, clip and channel tables. On a bad table,
+// sets error and returns false.
+bool readAnimation(
+    const std::span<const uint8_t> bytes, const Header& header,
+    const std::span<const sponge::asset::layout::NodeEntry>      nodes,
+    const std::span<const sponge::asset::layout::AnimationEntry> clips,
+    const std::span<const sponge::asset::layout::ChannelEntry>   channels,
+    sponge::asset::ModelAnimation& animation, const std::string& path,
+    std::string& error) {
+    using sponge::asset::ChannelPath;
+    using sponge::asset::Interpolation;
+    namespace layout = sponge::asset::layout;
+
+    animation.nodes.resize(nodes.size());
+    for (size_t i = 0; i < nodes.size(); i++) {
+        const auto& entry = nodes[i];
+        if (entry.parent < -1 ||
+            std::cmp_greater_equal(entry.parent, nodes.size()) ||
+            std::cmp_equal(entry.parent, i)) {
+            error = fmt::format("Baked node {} has a bad parent: {}", i, path);
+            return false;
+        }
+        auto& node  = animation.nodes[i];
+        node.parent = entry.parent;
+        copyBytes(node.translation, entry.translation);
+        node.rotation = glm::quat(entry.rotation[3], entry.rotation[0],
+                                  entry.rotation[1], entry.rotation[2]);
+        copyBytes(node.scale, entry.scale);
+    }
+    // A parent chain longer than the node count is a loop.
+    for (size_t i = 0; i < nodes.size(); i++) {
+        size_t steps = 0;
+        for (auto at = animation.nodes[i].parent; at >= 0;
+             at      = animation.nodes[static_cast<size_t>(at)].parent) {
+            if (++steps > nodes.size()) {
+                error = fmt::format("Baked nodes have a parent loop: {}", path);
+                return false;
+            }
+        }
+    }
+
+    animation.clips.resize(clips.size());
+    for (size_t i = 0; i < clips.size(); i++) {
+        const auto& entry = clips[i];
+        if (uint64_t{ entry.firstChannel } + entry.channelCount >
+            header.channelCount) {
+            error =
+                fmt::format("Baked animation {} has bad channels: {}", i, path);
+            return false;
+        }
+        auto& clip = animation.clips[i];
+        clip.name.assign(reinterpret_cast<const char*>(entry.name),
+                         strnlen(reinterpret_cast<const char*>(entry.name),
+                                 layout::ANIMATION_NAME_BYTES));
+        clip.duration = entry.duration;
+        clip.channels.resize(entry.channelCount);
+        for (uint32_t c = 0; c < entry.channelCount; c++) {
+            const auto& channelEntry = channels[entry.firstChannel + c];
+            if (channelEntry.node >= nodes.size() ||
+                channelEntry.path > layout::CHANNEL_SCALE ||
+                channelEntry.interpolation >
+                    layout::INTERPOLATION_CUBIC_SPLINE ||
+                channelEntry.keyCount == 0) {
+                error = fmt::format("Baked animation {} has a bad channel: {}",
+                                    i, path);
+                return false;
+            }
+            const bool cubic = channelEntry.interpolation ==
+                               layout::INTERPOLATION_CUBIC_SPLINE;
+            const auto valuesPerKey =
+                channelWidth(channelEntry.path) * (cubic ? 3U : 1U);
+            auto& channel = clip.channels[c];
+            channel.node  = channelEntry.node;
+            channel.path  = static_cast<ChannelPath>(channelEntry.path);
+            channel.interpolation =
+                static_cast<Interpolation>(channelEntry.interpolation);
+            if ((cubic && channelEntry.keyCount < 2) ||
+                !readFloats(bytes, channelEntry.timesOffset,
+                            channelEntry.keyCount, channel.times) ||
+                !readFloats(bytes, channelEntry.valuesOffset,
+                            uint64_t{ channelEntry.keyCount } * valuesPerKey,
+                            channel.values)) {
+                error = fmt::format("Baked animation {} has a bad channel: {}",
+                                    i, path);
+                return false;
+            }
+        }
+    }
+    return true;
+}
 }  // namespace
 
 namespace sponge::asset::model {
@@ -92,7 +203,10 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
                            (sizeof(MeshEntry) * header->meshCount) +
                            (sizeof(TextureEntry) * header->textureCount) +
                            (sizeof(PointEntry) * header->pointCount) +
-                           (sizeof(LightEntry) * header->lightCount);
+                           (sizeof(LightEntry) * header->lightCount) +
+                           (sizeof(NodeEntry) * header->nodeCount) +
+                           (sizeof(AnimationEntry) * header->animationCount) +
+                           (sizeof(ChannelEntry) * header->channelCount);
     if (bytes.size() < tablesEnd) {
         error = fmt::format("Baked model entry tables are truncated: {}", path);
         return {};
@@ -110,6 +224,12 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         (sizeof(TextureEntry) * header->textureCount));
     const auto* lightEntries =
         reinterpret_cast<const LightEntry*>(pointEntries + header->pointCount);
+    const auto* nodeEntries =
+        reinterpret_cast<const NodeEntry*>(lightEntries + header->lightCount);
+    const auto* animationEntries = reinterpret_cast<const AnimationEntry*>(
+        nodeEntries + header->nodeCount);
+    const auto* channelEntries = reinterpret_cast<const ChannelEntry*>(
+        animationEntries + header->animationCount);
 
     ModelData data;
 
@@ -160,6 +280,13 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         light.innerConeAngle = entry.innerConeAngle;
         light.outerConeAngle = entry.outerConeAngle;
         copyBytes(light.world, entry.world);
+    }
+
+    if (!readAnimation(bytes, *header, { nodeEntries, header->nodeCount },
+                       { animationEntries, header->animationCount },
+                       { channelEntries, header->channelCount }, data.animation,
+                       path, error)) {
+        return {};
     }
 
     // One copy per unique texture, shared by index across the meshes below.
@@ -264,6 +391,18 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         mesh.instances.resize(entry.instanceCount);
         std::memcpy(mesh.instances.data(), bytes.data() + entry.instanceOffset,
                     instanceBytes);
+
+        if (entry.driverNode == layout::NO_DRIVER) {
+            continue;
+        }
+        if (entry.driverNode < 0 ||
+            std::cmp_greater_equal(entry.driverNode, header->nodeCount) ||
+            entry.instanceCount != 1) {
+            error =
+                fmt::format("Baked mesh {} has a bad driver node: {}", i, path);
+            return {};
+        }
+        mesh.driverNode = static_cast<uint32_t>(entry.driverNode);
     }
 
     return data;

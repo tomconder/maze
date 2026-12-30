@@ -36,6 +36,22 @@ pub const POINT_TRIGGER: u32 = 1;
 pub const LIGHT_POINT: u32 = 0;
 pub const LIGHT_SPOT: u32 = 1;
 
+/// Bytes of an animation name. A shorter name is padded with zeros.
+pub const ANIMATION_NAME_BYTES: usize = 32;
+
+/// `ChannelEntry::path` values: the node property a channel drives.
+pub const CHANNEL_TRANSLATION: u32 = 0;
+pub const CHANNEL_ROTATION: u32 = 1;
+pub const CHANNEL_SCALE: u32 = 2;
+
+/// `ChannelEntry::interpolation` values.
+pub const INTERPOLATION_STEP: u32 = 0;
+pub const INTERPOLATION_LINEAR: u32 = 1;
+pub const INTERPOLATION_CUBIC_SPLINE: u32 = 2;
+
+/// `MeshEntry::driver_node` of a mesh that no animated node moves.
+pub const NO_DRIVER: i32 = -1;
+
 /// Model container version.
 /// A vertex color that leaves the albedo as it is.
 pub const COLOR_WHITE: u32 = 0xFFFF_FFFF;
@@ -45,7 +61,7 @@ pub const WRAP_REPEAT: u8 = 0;
 pub const WRAP_MIRRORED_REPEAT: u8 = 1;
 pub const WRAP_CLAMP_TO_EDGE: u8 = 2;
 
-pub const ASSET_VERSION: u32 = 18;
+pub const ASSET_VERSION: u32 = 19;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -140,6 +156,14 @@ pub struct AssetHeader {
     /// `u32[collision_index_count]`, three per triangle.
     pub collision_index_offset: u32,
     pub collision_index_count: u32,
+    /// `NodeEntry[node_count]` follow the light entries. 0 when the model has
+    /// no animation.
+    pub node_count: u32,
+    /// `AnimationEntry[animation_count]` follow the node entries.
+    pub animation_count: u32,
+    /// `ChannelEntry[channel_count]` follow the animation entries. Each
+    /// animation owns a run of them.
+    pub channel_count: u32,
 }
 
 /// A named point of the model: a spawn point or a trigger.
@@ -171,6 +195,50 @@ pub struct LightEntry {
     pub world: [f32; 16],
 }
 
+/// A glTF node of an animated model, with the transform it has at rest.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct NodeEntry {
+    /// Index into the node entries, or -1 for a root.
+    pub parent: i32,
+    pub translation: [f32; 3],
+    /// Unit quaternion, x y z w.
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+}
+
+/// One animation clip: a run of `ChannelEntry` that play together.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct AnimationEntry {
+    pub name: [u8; ANIMATION_NAME_BYTES],
+    /// Seconds: the last key time of any channel.
+    pub duration: f32,
+    /// Index into the channel entries.
+    pub first_channel: u32,
+    pub channel_count: u32,
+}
+
+/// One property of one node over time.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct ChannelEntry {
+    /// Index into the node entries.
+    pub node: u32,
+    /// `CHANNEL_*`.
+    pub path: u32,
+    /// `INTERPOLATION_*`.
+    pub interpolation: u32,
+    /// At least 1.
+    pub key_count: u32,
+    /// `f32[key_count]`, seconds, rising.
+    pub times_offset: u32,
+    /// `f32[key_count * N]`, with N 3 for a translation or a scale and 4 for a
+    /// rotation. A cubic spline has three values per key: the in tangent, the
+    /// value and the out tangent, so `key_count * 3 * N`.
+    pub values_offset: u32,
+}
+
 /// One mesh. The `mesh_count` entries follow the header. Vertex, index and
 /// cluster blobs start on a 16-byte boundary.
 #[repr(C)]
@@ -189,6 +257,9 @@ pub struct MeshEntry {
     pub instance_offset: u32,
     /// 0 when the vertices are in world space, else the number of draws.
     pub instance_count: u32,
+    /// The node that moves this mesh, or `NO_DRIVER`. The mesh has one
+    /// instance, its matrix at rest, and the vertices are in node space.
+    pub driver_node: i32,
     /// Index into the texture table, or -1 when the slot is empty.
     pub texture_index: [i32; TEXTURE_SLOTS],
     pub metallic_factor: f32,
@@ -236,9 +307,12 @@ const _: () = {
     assert!(size_of::<MeshCluster>() == 52);
     assert!(size_of::<UvTransform>() == 24);
     assert!(size_of::<MeshUvTransforms>() == 144);
-    assert!(size_of::<AssetHeader>() == 48);
+    assert!(size_of::<AssetHeader>() == 60);
     assert!(size_of::<PointEntry>() == 100);
     assert!(size_of::<LightEntry>() == 96);
-    assert!(size_of::<MeshEntry>() == 284);
+    assert!(size_of::<MeshEntry>() == 288);
+    assert!(size_of::<NodeEntry>() == 44);
+    assert!(size_of::<AnimationEntry>() == 44);
+    assert!(size_of::<ChannelEntry>() == 24);
     assert!(size_of::<TextureEntry>() == 8);
 };
