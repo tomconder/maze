@@ -2,6 +2,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cstdint>
 
 namespace sponge::asset {
@@ -17,5 +18,14 @@ struct PackedVertex {
     uint32_t  normal;   // xyz; w unused
     uint32_t  tangent;  // xyz; w = bitangent sign, -1 or 1
     uint32_t  color;    // linear RGBA; 0xFFFFFFFF leaves the albedo alone
+};
+
+// What a skinned mesh stores for each PackedVertex, in the same order. The GPU
+// reads it by vertex index. joints index the model's joint table. weights are
+// four unsigned normalized bytes, the first joint in the lowest, adding up to
+// 255, or all 0 for a vertex no joint moves.
+struct SkinVertex {
+    std::array<uint16_t, 4> joints;
+    uint32_t                weights;
 };
 }  // namespace sponge::asset

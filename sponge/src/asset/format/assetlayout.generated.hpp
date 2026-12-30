@@ -58,7 +58,7 @@ constexpr static const uint8_t WRAP_MIRRORED_REPEAT = 1;
 
 constexpr static const uint8_t WRAP_CLAMP_TO_EDGE = 2;
 
-constexpr static const uint32_t ASSET_VERSION = 19;
+constexpr static const uint32_t ASSET_VERSION = 20;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -178,6 +178,9 @@ struct AssetHeader {
   /// `ChannelEntry[channel_count]` follow the animation entries. Each
   /// animation owns a run of them.
   uint32_t channelCount;
+  /// `JointEntry[joint_count]` follow the channel entries. The skins of the
+  /// file, one after the other. A model with joints has its node entries.
+  uint32_t jointCount;
 };
 
 /// One mesh. The `mesh_count` entries follow the header. Vertex, index and
@@ -199,6 +202,10 @@ struct MeshEntry {
   /// The node that moves this mesh, or `NO_DRIVER`. The mesh has one
   /// instance, its matrix at rest, and the vertices are in node space.
   int32_t driverNode;
+  /// `SkinVertex[vertex_count]`, or 0 when no joint moves the mesh. The
+  /// vertices are in the space the joints work in, there is one instance, the
+  /// identity, and the node of the mesh does not place it.
+  uint32_t skinOffset;
   /// Index into the texture table, or -1 when the slot is empty.
   int32_t textureIndex[TEXTURE_SLOTS];
   float metallicFactor;
@@ -294,6 +301,26 @@ struct ChannelEntry {
   /// rotation. A cubic spline has three values per key: the in tangent, the
   /// value and the out tangent, so `key_count * 3 * N`.
   uint32_t valuesOffset;
+};
+
+/// What a skinned mesh stores per vertex, in the order of its `PackedVertex`
+/// array. The GPU reads it with the vertex index.
+struct SkinVertex {
+  /// Indices into the model's `JointEntry` table, not into one skin: a
+  /// model with several skins has one table. A joint with no weight is 0.
+  uint16_t joints[4];
+  /// The four weights as unsigned normalized bytes, the first joint in the
+  /// lowest. They add up to 255, or all are 0 for a vertex no joint moves.
+  uint32_t weights;
+};
+
+/// A joint of a skin: the node that moves it, and the matrix that carries a
+/// point from the space of the mesh to the space of the joint at rest.
+struct JointEntry {
+  /// Index into the node entries.
+  uint32_t node;
+  /// Column major.
+  float inverseBind[16];
 };
 
 /// Start of a font file.

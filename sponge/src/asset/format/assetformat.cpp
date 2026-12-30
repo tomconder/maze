@@ -24,6 +24,7 @@ using sponge::asset::MeshCluster;
 using sponge::asset::PackedVertex;
 using sponge::asset::ParsedImage;
 using sponge::asset::ParsedMesh;
+using sponge::asset::SkinVertex;
 using sponge::asset::model::Header;
 using sponge::asset::model::magic;
 using sponge::asset::model::textureSlots;
@@ -105,6 +106,7 @@ bool readAnimation(
     const std::span<const sponge::asset::layout::NodeEntry>      nodes,
     const std::span<const sponge::asset::layout::AnimationEntry> clips,
     const std::span<const sponge::asset::layout::ChannelEntry>   channels,
+    const std::span<const sponge::asset::layout::JointEntry>     joints,
     sponge::asset::ModelAnimation& animation, const std::string& path,
     std::string& error) {
     using sponge::asset::ChannelPath;
@@ -137,6 +139,16 @@ bool readAnimation(
                 return false;
             }
         }
+    }
+
+    animation.joints.resize(joints.size());
+    for (size_t i = 0; i < joints.size(); i++) {
+        if (joints[i].node >= nodes.size()) {
+            error = fmt::format("Baked joint {} has a bad node: {}", i, path);
+            return false;
+        }
+        animation.joints[i].node = joints[i].node;
+        copyBytes(animation.joints[i].inverseBind, joints[i].inverseBind);
     }
 
     animation.clips.resize(clips.size());
@@ -206,7 +218,8 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
                            (sizeof(LightEntry) * header->lightCount) +
                            (sizeof(NodeEntry) * header->nodeCount) +
                            (sizeof(AnimationEntry) * header->animationCount) +
-                           (sizeof(ChannelEntry) * header->channelCount);
+                           (sizeof(ChannelEntry) * header->channelCount) +
+                           (sizeof(JointEntry) * header->jointCount);
     if (bytes.size() < tablesEnd) {
         error = fmt::format("Baked model entry tables are truncated: {}", path);
         return {};
@@ -230,6 +243,8 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         nodeEntries + header->nodeCount);
     const auto* channelEntries = reinterpret_cast<const ChannelEntry*>(
         animationEntries + header->animationCount);
+    const auto* jointEntries = reinterpret_cast<const JointEntry*>(
+        channelEntries + header->channelCount);
 
     ModelData data;
 
@@ -284,7 +299,8 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
 
     if (!readAnimation(bytes, *header, { nodeEntries, header->nodeCount },
                        { animationEntries, header->animationCount },
-                       { channelEntries, header->channelCount }, data.animation,
+                       { channelEntries, header->channelCount },
+                       { jointEntries, header->jointCount }, data.animation,
                        path, error)) {
         return {};
     }
@@ -391,6 +407,33 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         mesh.instances.resize(entry.instanceCount);
         std::memcpy(mesh.instances.data(), bytes.data() + entry.instanceOffset,
                     instanceBytes);
+
+        if (entry.skinOffset != 0) {
+            const auto skinBytes =
+                uint64_t{ entry.vertexCount } * sizeof(SkinVertex);
+            if (entry.skinOffset + skinBytes > bytes.size() ||
+                entry.driverNode != layout::NO_DRIVER ||
+                entry.instanceCount != 0) {
+                error =
+                    fmt::format("Baked mesh {} has a bad skin: {}", i, path);
+                return {};
+            }
+            mesh.skinVertices.resize(entry.vertexCount);
+            std::memcpy(mesh.skinVertices.data(),
+                        bytes.data() + entry.skinOffset, skinBytes);
+            const bool badJoint = std::ranges::any_of(
+                mesh.skinVertices, [&header](const SkinVertex& vertex) {
+                    return std::ranges::any_of(
+                        vertex.joints, [&header](const uint16_t joint) {
+                            return joint >= header->jointCount;
+                        });
+                });
+            if (badJoint) {
+                error =
+                    fmt::format("Baked mesh {} has a bad joint: {}", i, path);
+                return {};
+            }
+        }
 
         if (entry.driverNode == layout::NO_DRIVER) {
             continue;

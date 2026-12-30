@@ -89,6 +89,10 @@ struct ParsedMesh {
     // The ModelAnimation node that moves this mesh. The mesh has one
     // instance, its matrix at rest, and the vertices are in node space.
     std::optional<uint32_t> driverNode;
+    // One per packedVertices entry, or empty for a mesh no joint moves. The
+    // vertices are in the space the joints work in, the mesh has no instances,
+    // and the model's joints place it.
+    std::vector<SkinVertex> skinVertices;
     std::optional<uint32_t> albedo;
     std::optional<uint32_t> normal;
     std::optional<uint32_t> occlusion;
@@ -199,11 +203,20 @@ struct AnimationClip {
     std::vector<AnimationChannel> channels;
 };
 
-// The nodes and clips of a model that has animations. Empty for a model with
-// none.
+// A joint of a skin: the node that moves it, and the matrix that carries a
+// point from the space of the mesh to the space of the joint at rest.
+struct ModelJoint {
+    uint32_t  node{ 0 };
+    glm::mat4 inverseBind{ 1.F };
+};
+
+// The nodes, clips and joints of a model that has animations or skins. Empty
+// for a model with neither. The joints of all the skins are in one list, and
+// SkinVertex::joints index it.
 struct ModelAnimation {
     std::vector<ModelNode>     nodes;
     std::vector<AnimationClip> clips;
+    std::vector<ModelJoint>    joints;
 };
 
 // CPU-only parse result for a whole model. Model::buildMesh() turns it into

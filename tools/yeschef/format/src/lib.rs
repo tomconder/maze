@@ -61,7 +61,7 @@ pub const WRAP_REPEAT: u8 = 0;
 pub const WRAP_MIRRORED_REPEAT: u8 = 1;
 pub const WRAP_CLAMP_TO_EDGE: u8 = 2;
 
-pub const ASSET_VERSION: u32 = 19;
+pub const ASSET_VERSION: u32 = 20;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -107,6 +107,19 @@ pub struct PackedVertex {
     /// glTF `COLOR_0`, linear RGBA as four unsigned normalized bytes, red in the
     /// lowest. `COLOR_WHITE` when the mesh has none.
     pub color: u32,
+}
+
+/// What a skinned mesh stores per vertex, in the order of its `PackedVertex`
+/// array. The GPU reads it with the vertex index.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct SkinVertex {
+    /// Indices into the model's `JointEntry` table, not into one skin: a
+    /// model with several skins has one table. A joint with no weight is 0.
+    pub joints: [u16; 4],
+    /// The four weights as unsigned normalized bytes, the first joint in the
+    /// lowest. They add up to 255, or all are 0 for a vertex no joint moves.
+    pub weights: u32,
 }
 
 /// How a mesh samples one of its textures. KHR_texture_transform: the matrix is
@@ -164,6 +177,9 @@ pub struct AssetHeader {
     /// `ChannelEntry[channel_count]` follow the animation entries. Each
     /// animation owns a run of them.
     pub channel_count: u32,
+    /// `JointEntry[joint_count]` follow the channel entries. The skins of the
+    /// file, one after the other. A model with joints has its node entries.
+    pub joint_count: u32,
 }
 
 /// A named point of the model: a spawn point or a trigger.
@@ -239,6 +255,17 @@ pub struct ChannelEntry {
     pub values_offset: u32,
 }
 
+/// A joint of a skin: the node that moves it, and the matrix that carries a
+/// point from the space of the mesh to the space of the joint at rest.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct JointEntry {
+    /// Index into the node entries.
+    pub node: u32,
+    /// Column major.
+    pub inverse_bind: [f32; 16],
+}
+
 /// One mesh. The `mesh_count` entries follow the header. Vertex, index and
 /// cluster blobs start on a 16-byte boundary.
 #[repr(C)]
@@ -260,6 +287,10 @@ pub struct MeshEntry {
     /// The node that moves this mesh, or `NO_DRIVER`. The mesh has one
     /// instance, its matrix at rest, and the vertices are in node space.
     pub driver_node: i32,
+    /// `SkinVertex[vertex_count]`, or 0 when no joint moves the mesh. The
+    /// vertices are in the space the joints work in, there is one instance, the
+    /// identity, and the node of the mesh does not place it.
+    pub skin_offset: u32,
     /// Index into the texture table, or -1 when the slot is empty.
     pub texture_index: [i32; TEXTURE_SLOTS],
     pub metallic_factor: f32,
@@ -307,12 +338,14 @@ const _: () = {
     assert!(size_of::<MeshCluster>() == 52);
     assert!(size_of::<UvTransform>() == 24);
     assert!(size_of::<MeshUvTransforms>() == 144);
-    assert!(size_of::<AssetHeader>() == 60);
+    assert!(size_of::<AssetHeader>() == 64);
     assert!(size_of::<PointEntry>() == 100);
     assert!(size_of::<LightEntry>() == 96);
-    assert!(size_of::<MeshEntry>() == 288);
+    assert!(size_of::<MeshEntry>() == 292);
     assert!(size_of::<NodeEntry>() == 44);
     assert!(size_of::<AnimationEntry>() == 44);
     assert!(size_of::<ChannelEntry>() == 24);
+    assert!(size_of::<SkinVertex>() == 12);
+    assert!(size_of::<JointEntry>() == 68);
     assert!(size_of::<TextureEntry>() == 8);
 };

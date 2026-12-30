@@ -32,6 +32,8 @@ include = [
     "NodeEntry",
     "AnimationEntry",
     "ChannelEntry",
+    "SkinVertex",
+    "JointEntry",
     "ShaderPackHeader",
     "ShaderPackEntry",
     "FontHeader",
