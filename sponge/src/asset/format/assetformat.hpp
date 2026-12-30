@@ -64,6 +64,13 @@ static_assert(offsetof(SkinVertex, joints) ==
 static_assert(offsetof(SkinVertex, weights) ==
               offsetof(layout::SkinVertex, weights));
 
+static_assert(sizeof(MorphDelta) == sizeof(layout::MorphDelta));
+static_assert(offsetof(MorphDelta, position) ==
+              offsetof(layout::MorphDelta, position));
+static_assert(offsetof(MorphDelta, normal) ==
+              offsetof(layout::MorphDelta, normal));
+static_assert(maxMorphTargets == layout::MAX_MORPH_TARGETS);
+
 static_assert(sizeof(ClusterBounds) == sizeof(layout::ClusterBounds));
 static_assert(offsetof(ClusterBounds, center) ==
               offsetof(layout::ClusterBounds, center));
@@ -129,6 +136,8 @@ static_assert(layout::CHANNEL_ROTATION ==
               static_cast<uint32_t>(ChannelPath::Rotation));
 static_assert(layout::CHANNEL_SCALE ==
               static_cast<uint32_t>(ChannelPath::Scale));
+static_assert(layout::CHANNEL_WEIGHTS ==
+              static_cast<uint32_t>(ChannelPath::Weights));
 static_assert(layout::INTERPOLATION_STEP ==
               static_cast<uint32_t>(Interpolation::Step));
 static_assert(layout::INTERPOLATION_LINEAR ==

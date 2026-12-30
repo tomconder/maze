@@ -1,0 +1,31 @@
+# Khronos MorphPrimitivesTest: two planes with a morph target each, at weight 0.5 in the file. Load it with --capture-scene=gltfmorphprimitives (debug builds).
+
+camera:
+  position: [0.0, 2.5, 3.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: -35.0
+
+lighting:
+  ambient:
+    strength: 0.4
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.4, -1.0, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: floor
+    path: /models/floor.spnga
+    scale: [0.2, 1.0, 0.2]
+
+  - name: gltfmorphprimitives
+    path: /models/morphprimitivestest.spnga
+    scale: [2.0, 2.0, 2.0]
+    debug: true

@@ -25,7 +25,7 @@ models:
   - source: models/gltf/worlddata/world.glb
     output: models/world.spnga
     debug: true
-  # glTF Sample Assets, for the checks in docs/gltf-plan.md. Each has a
+  # glTF Sample Assets, for the glTF importer checks. Each has a
   # scene: gltfemissive, gltfnormal and gltfnegativescale.
   - source: models/gltf/emissivestrengthtest/EmissiveStrengthTest.glb
     output: models/emissivestrengthtest.spnga
@@ -72,6 +72,12 @@ models:
     debug: true
   - source: models/gltf/texturesettingstest/TextureSettingsTest.glb
     output: models/texturesettingstest.spnga
+    debug: true
+  - source: models/gltf/morphprimitivestest/MorphPrimitivesTest.gltf
+    output: models/morphprimitivestest.spnga
+    debug: true
+  - source: models/gltf/animatedmorphcube/AnimatedMorphCube.gltf
+    output: models/animatedmorphcube.spnga
     debug: true
 
 # The engine reads these as it reads the baked assets, so they go in the pack.
@@ -131,6 +137,12 @@ scenes:
     debug: true
   - source: scenes/gltffox.yaml
     output: scenes/gltffox.yaml
+    debug: true
+  - source: scenes/gltfmorphprimitives.yaml
+    output: scenes/gltfmorphprimitives.yaml
+    debug: true
+  - source: scenes/gltfmorphcube.yaml
+    output: scenes/gltfmorphcube.yaml
     debug: true
   - source: scenes/gltftexturetransform.yaml
     output: scenes/gltftexturetransform.yaml
@@ -210,6 +222,10 @@ licenses:
     files: [models/gltf/simpleskin/LICENSE.md]
   - name: Fox
     files: [models/gltf/fox/LICENSE.md, models/gltf/fox/CREDITS.md]
+  - name: Morph Primitives Test
+    files: [models/gltf/morphprimitivestest/LICENSE.md]
+  - name: Animated Morph Cube
+    files: [models/gltf/animatedmorphcube/LICENSE.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts

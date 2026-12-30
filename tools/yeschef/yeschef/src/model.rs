@@ -30,8 +30,8 @@ use yeschef_format::model::{
 };
 use yeschef_format::{
     ANIMATION_NAME_BYTES, ChannelEntry, ClusterBounds, JointEntry, LIGHT_POINT, LIGHT_SPOT,
-    LightEntry, MeshCluster, MeshEntry, NO_DRIVER, NodeEntry, POINT_NAME_BYTES, POINT_SPAWN,
-    POINT_TRIGGER, PackedVertex, PointEntry, SkinVertex,
+    LightEntry, MAX_MORPH_TARGETS, MeshCluster, MeshEntry, MorphDelta, NO_DRIVER, NodeEntry,
+    POINT_NAME_BYTES, POINT_SPAWN, POINT_TRIGGER, PackedVertex, PointEntry, SkinVertex,
 };
 
 /// Triangles per cluster, the `clusterlod` default for rasterization.
@@ -64,6 +64,9 @@ struct Baked {
     clusters: Vec<MeshCluster>,
     /// One per vertex for a skinned mesh, else empty.
     skin: Vec<SkinVertex>,
+    /// The offsets of every morph target of each vertex in turn, or empty
+    /// when no channel gives the mesh weights.
+    morph: Vec<MorphDelta>,
 }
 
 /// Replaces the vertices by one per triangle corner, each with its tangent.
@@ -276,7 +279,12 @@ fn prepare(mesh: &Mesh) -> Baked {
     // simplified, so those meshes keep LOD0 only.
     // A skinned mesh keeps LOD0 only: simplifying it would have to move the
     // joint weights as well, and the cluster bounds are for one pose.
-    let clusters = if mesh.alpha_mode == AlphaMode::Opaque && !indices.is_empty() && !mesh.skinned {
+    // A mesh with morph targets does too: the offsets would need the same.
+    let clusters = if mesh.alpha_mode == AlphaMode::Opaque
+        && !indices.is_empty()
+        && !mesh.skinned
+        && mesh.morph_node.is_none()
+    {
         build_clusters(&mut vertices, &mut indices)
     } else {
         Vec::new()
@@ -289,6 +297,15 @@ fn prepare(mesh: &Mesh) -> Baked {
                 joints: v.joints,
                 weights: pack_weights(v.weights),
             })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let targets = mesh.morph_weights.len();
+    let morph = if mesh.morph_node.is_some() {
+        vertices
+            .iter()
+            .flat_map(|v| v.morph[..targets].iter().copied())
             .collect()
     } else {
         Vec::new()
@@ -308,6 +325,7 @@ fn prepare(mesh: &Mesh) -> Baked {
         indices,
         clusters,
         skin,
+        morph,
     }
 }
 
@@ -419,6 +437,7 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
             clusters: &baked.clusters,
             instances,
             skin: &baked.skin,
+            morph: &baked.morph,
             entry: MeshEntry {
                 texture_index,
                 metallic_factor: mesh.metallic_factor,
@@ -436,6 +455,9 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
                 occlusion_strength: mesh.occlusion_strength,
                 uv_transforms: mesh.uv_transforms,
                 driver_node: mesh.driver.map_or(NO_DRIVER, |node| node as i32),
+                morph_target_count: mesh.morph_weights.len() as u32,
+                morph_node: mesh.morph_node.map_or(NO_DRIVER, |node| node as i32),
+                morph_weights: morph_weights_at_rest(&mesh.morph_weights),
                 ..MeshEntry::default()
             },
         })
@@ -486,6 +508,13 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// The weights at rest, padded with zeros to the width of the entry.
+fn morph_weights_at_rest(weights: &[f32]) -> [f32; MAX_MORPH_TARGETS] {
+    let mut padded = [0.0; MAX_MORPH_TARGETS];
+    padded[..weights.len()].copy_from_slice(weights);
+    padded
+}
+
 fn node_entry(node: &import::Node) -> NodeEntry {
     NodeEntry {
         parent: node.parent.map_or(-1, |parent| parent as i32),
@@ -501,6 +530,7 @@ fn channel_entry(channel: &import::Channel) -> FileChannel<'_> {
             node: channel.node,
             path: channel.path as u32,
             interpolation: channel.interpolation as u32,
+            width: channel.width,
             ..ChannelEntry::default()
         },
         times: &channel.times,
@@ -867,6 +897,60 @@ mod tests {
                 .any(|v| v.weights == 255 << 8 && v.joints[0] == 1)
         );
         assert!(skin.iter().any(|v| v.weights == 0));
+    }
+
+    #[test]
+    fn a_morphing_mesh_keeps_its_vertices_apart_and_has_no_lod() {
+        // Two vertices at the same place and the same normal, with different
+        // offsets, must not weld into one.
+        let at = |lift: f32| {
+            let mut vertex = Vertex {
+                position: [0.0, 0.0, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                ..Vertex::default()
+            };
+            vertex.morph[1].position = [0.0, lift, 0.0];
+            vertex
+        };
+        let mut mesh = grid(40);
+        mesh.vertices[0] = at(1.0);
+        mesh.vertices[1] = at(2.0);
+        mesh.morph_node = Some(3);
+        mesh.morph_weights = vec![0.0, 0.5];
+        let model = Model {
+            meshes: vec![mesh],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        let entry = entry(&bytes, 0);
+
+        assert_eq!(entry.cluster_count, 1);
+        assert_eq!(entry.morph_target_count, 2);
+        assert_eq!(entry.morph_node, 3);
+        assert_eq!(entry.morph_weights[..3], [0.0, 0.5, 0.0]);
+        assert_ne!(entry.morph_offset, 0);
+        let morph: Vec<MorphDelta> = (0..entry.vertex_count as usize * 2)
+            .map(|i| {
+                let at = entry.morph_offset as usize + i * size_of::<MorphDelta>();
+                read(&bytes[at..at + size_of::<MorphDelta>()])
+            })
+            .collect();
+        // The second target of a vertex is its second delta.
+        let lifts: Vec<f32> = morph.chunks(2).map(|v| v[1].position[1]).collect();
+        assert!(lifts.contains(&1.0));
+        assert!(lifts.contains(&2.0));
+    }
+
+    #[test]
+    fn a_mesh_that_no_channel_morphs_has_no_morph_table() {
+        let model = Model {
+            meshes: vec![grid(2)],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        let entry = entry(&bytes, 0);
+        assert_eq!(entry.morph_offset, 0);
+        assert_eq!(entry.morph_node, NO_DRIVER);
     }
 
     #[test]

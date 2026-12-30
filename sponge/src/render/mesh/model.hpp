@@ -12,6 +12,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -142,7 +143,7 @@ public:
     // pose at rest.
     bool meshAnimated(const size_t index) const {
         return meshes[index]->getDriverNode().has_value() ||
-               meshes[index]->isSkinned();
+               meshes[index]->isSkinned() || meshes[index]->isMorphed();
     }
 
     // Instanced meshes: the group bounds are the union of the instances, and
@@ -177,21 +178,27 @@ private:
     // the meshes' CPU copies.
     void packMeshes();
 
-    // Binds the instance buffer and the skin buffer for a draw.
+    // Binds the instance buffer, the skin buffer and the morph buffer for a
+    // draw.
     void bindBuffers() const;
 
     std::unique_ptr<gpu::VertexBuffer> vbo;
     std::unique_ptr<gpu::IndexBuffer>  ebo;
     std::unique_ptr<gpu::VertexArray>  vao;
     // The model matrix of every instance of every mesh, after one identity
-    // matrix that the meshes with no instances draw with, and then the matrix
-    // of every joint.
+    // matrix that the meshes with no instances draw with, then the matrix of
+    // every joint, then one matrix for each set of morph weights.
     std::unique_ptr<gpu::SSBO> instanceBuffer;
     // For a skinned model: the buffer the vertex shaders read the joints and
     // weights of a vertex from, by vertex index, after a header that tells
     // where the joint matrices start in the instance buffer. Null for a model
     // no joint moves.
     std::unique_ptr<gpu::SSBO> skinBuffer;
+    // For a model with morph targets: the buffer the vertex shaders read the
+    // offsets of each target of a vertex from, by vertex index, after a header
+    // that tells the block size and where the weights start in the instance
+    // buffer. Null for a model with none.
+    std::unique_ptr<gpu::SSBO> morphBuffer;
 
     // Grows the bounds of each moving or skinned mesh over every pose of every
     // clip.
@@ -211,16 +218,27 @@ private:
         size_t                                       mesh = 0;
         std::vector<std::pair<uint32_t, math::AABB>> boxes;
     };
+    // A set of morph weights: one matrix in the instance buffer after the
+    // joints, whose first column holds them. Every mesh of the node shares it.
+    struct MorphSet {
+        uint32_t                                          node    = 0;
+        uint32_t                                          targets = 0;
+        std::array<float, sponge::asset::maxMorphTargets> rest{};
+    };
     std::unique_ptr<Animator> animator;
     std::vector<Skinned>      skinnedMeshes;
     // Where the joint matrices start in the instance buffer, and how many.
-    uint32_t               jointFirst = 0;
-    uint32_t               jointCount = 0;
+    uint32_t jointFirst = 0;
+    uint32_t jointCount = 0;
+    // Where the weight matrices start in the instance buffer.
+    uint32_t               morphFirst = 0;
+    std::vector<MorphSet>  morphSets;
     std::vector<Moving>    moving;
     std::vector<uint32_t>  movingNodes;
     std::vector<glm::mat4> poses;
-    // When the model moves, the instance buffer holds the matrices and the
-    // joints of the current pose and, after them, those of the previous pose.
+    // When the model moves, the instance buffer holds the matrices, the joints
+    // and the weights of the current pose and, after them, those of the
+    // previous pose.
     // matrixCount is the length of one pose.
     std::vector<glm::mat4> matrixHistory;
     uint32_t               matrixCount = 0;

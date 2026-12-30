@@ -37,6 +37,8 @@ constexpr static const uint32_t CHANNEL_ROTATION = 1;
 
 constexpr static const uint32_t CHANNEL_SCALE = 2;
 
+constexpr static const uint32_t CHANNEL_WEIGHTS = 3;
+
 /// `ChannelEntry::interpolation` values.
 constexpr static const uint32_t INTERPOLATION_STEP = 0;
 
@@ -44,8 +46,13 @@ constexpr static const uint32_t INTERPOLATION_LINEAR = 1;
 
 constexpr static const uint32_t INTERPOLATION_CUBIC_SPLINE = 2;
 
-/// `MeshEntry::driver_node` of a mesh that no animated node moves.
+/// `MeshEntry::driver_node` of a mesh that no animated node moves, and
+/// `MeshEntry::morph_node` of a mesh that no channel gives weights.
 constexpr static const int32_t NO_DRIVER = -1;
+
+/// The most morph targets a mesh has. The baker keeps the offsets in its
+/// vertex, and the mesh optimizer takes vertices of 256 bytes at most.
+constexpr static const size_t MAX_MORPH_TARGETS = 4;
 
 /// Model container version.
 /// A vertex color that leaves the albedo as it is.
@@ -58,7 +65,7 @@ constexpr static const uint8_t WRAP_MIRRORED_REPEAT = 1;
 
 constexpr static const uint8_t WRAP_CLAMP_TO_EDGE = 2;
 
-constexpr static const uint32_t ASSET_VERSION = 20;
+constexpr static const uint32_t ASSET_VERSION = 21;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -206,6 +213,15 @@ struct MeshEntry {
   /// vertices are in the space the joints work in, there is one instance, the
   /// identity, and the node of the mesh does not place it.
   uint32_t skinOffset;
+  /// `MorphDelta[vertex_count * morph_target_count]`, the targets of one
+  /// vertex together, or 0 when a channel gives the mesh no weights. The
+  /// vertices are in node space.
+  uint32_t morphOffset;
+  uint32_t morphTargetCount;
+  /// The node whose weights the channels animate, or `NO_DRIVER`.
+  int32_t morphNode;
+  /// The weights at rest. The first `morph_target_count` count.
+  float morphWeights[MAX_MORPH_TARGETS];
   /// Index into the texture table, or -1 when the slot is empty.
   int32_t textureIndex[TEXTURE_SLOTS];
   float metallicFactor;
@@ -297,10 +313,13 @@ struct ChannelEntry {
   uint32_t keyCount;
   /// `f32[key_count]`, seconds, rising.
   uint32_t timesOffset;
-  /// `f32[key_count * N]`, with N 3 for a translation or a scale and 4 for a
-  /// rotation. A cubic spline has three values per key: the in tangent, the
-  /// value and the out tangent, so `key_count * 3 * N`.
+  /// `f32[key_count * N]`, with N the `width`. A cubic spline has three
+  /// values per key: the in tangent, the value and the out tangent, so
+  /// `key_count * 3 * N`.
   uint32_t valuesOffset;
+  /// Floats of one value: 3 for a translation or a scale, 4 for a rotation,
+  /// and for weights the number of morph targets of the node.
+  uint32_t width;
 };
 
 /// What a skinned mesh stores per vertex, in the order of its `PackedVertex`
@@ -312,6 +331,14 @@ struct SkinVertex {
   /// The four weights as unsigned normalized bytes, the first joint in the
   /// lowest. They add up to 255, or all are 0 for a vertex no joint moves.
   uint32_t weights;
+};
+
+/// How one morph target moves one vertex. The vertex is `weight` times this
+/// further along, where the weight is that of the target.
+struct MorphDelta {
+  float position[3];
+  /// Added to the normal, which is then normalized.
+  float normal[3];
 };
 
 /// A joint of a skin: the node that moves it, and the matrix that carries a

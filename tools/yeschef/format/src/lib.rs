@@ -43,14 +43,20 @@ pub const ANIMATION_NAME_BYTES: usize = 32;
 pub const CHANNEL_TRANSLATION: u32 = 0;
 pub const CHANNEL_ROTATION: u32 = 1;
 pub const CHANNEL_SCALE: u32 = 2;
+pub const CHANNEL_WEIGHTS: u32 = 3;
 
 /// `ChannelEntry::interpolation` values.
 pub const INTERPOLATION_STEP: u32 = 0;
 pub const INTERPOLATION_LINEAR: u32 = 1;
 pub const INTERPOLATION_CUBIC_SPLINE: u32 = 2;
 
-/// `MeshEntry::driver_node` of a mesh that no animated node moves.
+/// `MeshEntry::driver_node` of a mesh that no animated node moves, and
+/// `MeshEntry::morph_node` of a mesh that no channel gives weights.
 pub const NO_DRIVER: i32 = -1;
+
+/// The most morph targets a mesh has. The baker keeps the offsets in its
+/// vertex, and the mesh optimizer takes vertices of 256 bytes at most.
+pub const MAX_MORPH_TARGETS: usize = 4;
 
 /// Model container version.
 /// A vertex color that leaves the albedo as it is.
@@ -61,7 +67,7 @@ pub const WRAP_REPEAT: u8 = 0;
 pub const WRAP_MIRRORED_REPEAT: u8 = 1;
 pub const WRAP_CLAMP_TO_EDGE: u8 = 2;
 
-pub const ASSET_VERSION: u32 = 20;
+pub const ASSET_VERSION: u32 = 21;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -120,6 +126,16 @@ pub struct SkinVertex {
     /// The four weights as unsigned normalized bytes, the first joint in the
     /// lowest. They add up to 255, or all are 0 for a vertex no joint moves.
     pub weights: u32,
+}
+
+/// How one morph target moves one vertex. The vertex is `weight` times this
+/// further along, where the weight is that of the target.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct MorphDelta {
+    pub position: [f32; 3],
+    /// Added to the normal, which is then normalized.
+    pub normal: [f32; 3],
 }
 
 /// How a mesh samples one of its textures. KHR_texture_transform: the matrix is
@@ -249,10 +265,13 @@ pub struct ChannelEntry {
     pub key_count: u32,
     /// `f32[key_count]`, seconds, rising.
     pub times_offset: u32,
-    /// `f32[key_count * N]`, with N 3 for a translation or a scale and 4 for a
-    /// rotation. A cubic spline has three values per key: the in tangent, the
-    /// value and the out tangent, so `key_count * 3 * N`.
+    /// `f32[key_count * N]`, with N the `width`. A cubic spline has three
+    /// values per key: the in tangent, the value and the out tangent, so
+    /// `key_count * 3 * N`.
     pub values_offset: u32,
+    /// Floats of one value: 3 for a translation or a scale, 4 for a rotation,
+    /// and for weights the number of morph targets of the node.
+    pub width: u32,
 }
 
 /// A joint of a skin: the node that moves it, and the matrix that carries a
@@ -291,6 +310,15 @@ pub struct MeshEntry {
     /// vertices are in the space the joints work in, there is one instance, the
     /// identity, and the node of the mesh does not place it.
     pub skin_offset: u32,
+    /// `MorphDelta[vertex_count * morph_target_count]`, the targets of one
+    /// vertex together, or 0 when a channel gives the mesh no weights. The
+    /// vertices are in node space.
+    pub morph_offset: u32,
+    pub morph_target_count: u32,
+    /// The node whose weights the channels animate, or `NO_DRIVER`.
+    pub morph_node: i32,
+    /// The weights at rest. The first `morph_target_count` count.
+    pub morph_weights: [f32; MAX_MORPH_TARGETS],
     /// Index into the texture table, or -1 when the slot is empty.
     pub texture_index: [i32; TEXTURE_SLOTS],
     pub metallic_factor: f32,
@@ -341,10 +369,11 @@ const _: () = {
     assert!(size_of::<AssetHeader>() == 64);
     assert!(size_of::<PointEntry>() == 100);
     assert!(size_of::<LightEntry>() == 96);
-    assert!(size_of::<MeshEntry>() == 292);
+    assert!(size_of::<MeshEntry>() == 320);
     assert!(size_of::<NodeEntry>() == 44);
     assert!(size_of::<AnimationEntry>() == 44);
-    assert!(size_of::<ChannelEntry>() == 24);
+    assert!(size_of::<ChannelEntry>() == 28);
+    assert!(size_of::<MorphDelta>() == 24);
     assert!(size_of::<SkinVertex>() == 12);
     assert!(size_of::<JointEntry>() == 68);
     assert!(size_of::<TextureEntry>() == 8);

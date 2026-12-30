@@ -3,6 +3,7 @@
 // edge of its reach and the clear value reads as lit.
 #include "include/alphamask.slang"
 #include "include/meshinstance.slang"
+#include "include/morph.slang"
 #include "include/skin.slang"
 
 uniform float4x4 viewProj;
@@ -30,7 +31,7 @@ struct VSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput output;
-    float4   world  = mul(model, mul(meshInstances[input.firstInstance + input.instance], mul(skinMatrix(input.vertex, 0), float4(input.position, 1.0))));
+    float4   world  = mul(model, mul(meshInstances[input.firstInstance + input.instance], mul(skinMatrix(input.vertex, 0), float4(morphPosition(input.vertex, 0, input.position), 1.0))));
     output.pos      = mul(viewProj, world);
     output.texCoord = input.texCoord;
     output.worldPos = world.xyz;

@@ -9,6 +9,7 @@
 #include "logging/log.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -40,10 +41,14 @@ constexpr uint32_t normalLoc   = 2;
 constexpr uint32_t tangentLoc  = 3;
 constexpr uint32_t colorLoc    = 4;
 
-// Binding of the instance matrices in the mesh vertex shaders, and of the
-// skin data.
+// Binding of the instance matrices in the mesh vertex shaders, of the skin
+// data and of the morph data.
 constexpr uint32_t instanceBinding = 11;
 constexpr uint32_t skinBinding     = 16;
+constexpr uint32_t morphBinding    = 17;
+
+// The weights of a set fill the first column of a matrix.
+static_assert(sponge::asset::maxMorphTargets == 4);
 
 // The weight of a joint in SkinVertex::weights: one byte each.
 constexpr uint32_t weightBits = 8;
@@ -130,9 +135,56 @@ void appendSkin(const Mesh& mesh, std::vector<glm::uvec4>& skin) {
     }
 }
 
-// The box around the vertices each joint of `mesh` has a weight on, by joint.
+// The morph buffer block of each vertex of `mesh`, `stride` entries, after the
+// ones in `morph`: 1 + the index of the set of weights, then the position and
+// the normal offset of each target. A mesh with no targets has blocks of zero:
+// no weights leave a vertex where it is.
+void appendMorph(const Mesh& mesh, const uint32_t set, const size_t stride,
+                 std::vector<glm::vec4>& morph) {
+    if (!mesh.isMorphed()) {
+        morph.insert(morph.end(), mesh.getNumVertices() * stride,
+                     glm::vec4(0.F));
+        return;
+    }
+    const auto targets = mesh.getMorphTargets();
+    const auto deltas  = mesh.getMorphDeltas();
+    for (size_t vertex = 0; vertex < mesh.getNumVertices(); vertex++) {
+        const auto first = morph.size();
+        morph.emplace_back(static_cast<float>(set + 1), 0.F, 0.F, 0.F);
+        for (uint32_t target = 0; target < targets; target++) {
+            const auto& delta = deltas[(vertex * targets) + target];
+            morph.emplace_back(delta.position, 0.F);
+            morph.emplace_back(delta.normal, 0.F);
+        }
+        morph.resize(first + stride, glm::vec4(0.F));
+    }
+}
+
+// How far the targets of `mesh` can move a vertex along each axis: for each
+// target the largest offset, times the largest weight it is given.
+glm::vec3 morphPadding(
+    const Mesh&                                              mesh,
+    const std::array<float, sponge::asset::maxMorphTargets>& weightBound) {
+    const auto targets = mesh.getMorphTargets();
+    const auto deltas  = mesh.getMorphDeltas();
+    glm::vec3  pad(0.F);
+    for (uint32_t target = 0; target < targets; target++) {
+        glm::vec3 reach(0.F);
+        for (size_t vertex = 0; vertex < mesh.getNumVertices(); vertex++) {
+            reach = glm::max(
+                reach, glm::abs(deltas[(vertex * targets) + target].position));
+        }
+        const auto weight = std::max(std::abs(mesh.getMorphWeights()[target]),
+                                     weightBound[target]);
+        pad += reach * weight;
+    }
+    return pad;
+}
+
+// The box around the vertices each joint of `mesh` has a weight on, by joint,
+// grown by `pad` on every side.
 std::vector<std::pair<uint32_t, sponge::math::AABB>>
-    jointBoxes(const Mesh& mesh) {
+    jointBoxes(const Mesh& mesh, const glm::vec3& pad) {
     std::map<uint32_t, sponge::math::AABB> boxes;
     const auto                             vertices = mesh.getVertices();
     const auto                             skin     = mesh.getSkinVertices();
@@ -153,7 +205,13 @@ std::vector<std::pair<uint32_t, sponge::math::AABB>>
             }
         }
     }
-    return { boxes.begin(), boxes.end() };
+    std::vector<std::pair<uint32_t, sponge::math::AABB>> grown(boxes.begin(),
+                                                               boxes.end());
+    for (auto& [joint, box] : grown) {
+        box.min -= pad;
+        box.max += pad;
+    }
+    return grown;
 }
 }  // namespace
 
@@ -192,6 +250,32 @@ void Model::packMeshes() {
         skin.reserve(numVertices + 1);
         skin.emplace_back(0U);
     }
+    // The morph buffer, the same way: a header, then a block of morphStride
+    // entries for each vertex. Only a model that has a morphed mesh gets one.
+    uint32_t morphTargets = 0;
+    for (const auto& mesh : meshes) {
+        if (animator && mesh->isMorphed()) {
+            morphTargets = std::max(morphTargets, mesh->getMorphTargets());
+        }
+    }
+    const bool   morphed     = morphTargets > 0;
+    const size_t morphStride = 1 + (2 * static_cast<size_t>(morphTargets));
+    const auto   morphSetOf  = [this](const Mesh& mesh) {
+        const auto found =
+            std::ranges::find(morphSets, mesh.getMorphNode(), &MorphSet::node);
+        if (found != morphSets.end()) {
+            return static_cast<uint32_t>(found - morphSets.begin());
+        }
+        morphSets.push_back({ .node    = mesh.getMorphNode(),
+                              .targets = mesh.getMorphTargets(),
+                              .rest    = mesh.getMorphWeights() });
+        return static_cast<uint32_t>(morphSets.size() - 1);
+    };
+    std::vector<glm::vec4> morph;
+    if (morphed) {
+        morph.reserve(1 + (numVertices * morphStride));
+        morph.emplace_back(0.F);
+    }
     std::vector<std::shared_ptr<Mesh>> packed;
     packed.reserve(meshes.size());
     for (const auto& mesh : meshes) {
@@ -205,11 +289,21 @@ void Model::packMeshes() {
         vertices.insert(vertices.end(), meshVertices.begin(),
                         meshVertices.end());
         indices.insert(indices.end(), meshIndices.begin(), meshIndices.end());
+        glm::vec3 pad(0.F);
+        if (morphed) {
+            if (mesh->isMorphed()) {
+                pad = morphPadding(
+                    *mesh, animator->morphWeightBound(mesh->getMorphNode()));
+                mesh->padLocalBounds(pad);
+            }
+            appendMorph(*mesh, mesh->isMorphed() ? morphSetOf(*mesh) : 0U,
+                        morphStride, morph);
+        }
         if (skinned) {
             appendSkin(*mesh, skin);
             if (mesh->isSkinned() && !mesh->isInstanced()) {
                 skinnedMeshes.push_back(
-                    { .mesh = packed.size(), .boxes = jointBoxes(*mesh) });
+                    { .mesh = packed.size(), .boxes = jointBoxes(*mesh, pad) });
             }
         }
         mesh->freeGeometry();
@@ -262,8 +356,22 @@ void Model::packMeshes() {
         skin.front().x = jointFirst;
         skinBuffer->update(skin.data(), skin.size() * sizeof(glm::uvec4));
     }
+    if (morphed) {
+        morphFirst = static_cast<uint32_t>(matrices.size());
+        matrices.resize(matrices.size() + morphSets.size(), glm::mat4(0.F));
+        for (size_t i = 0; i < morphSets.size(); i++) {
+            const auto& rest = morphSets[i].rest;
+            matrices[morphFirst + i][0] =
+                glm::vec4(rest[0], rest[1], rest[2], rest[3]);
+        }
+        morph.front() = glm::vec4(static_cast<float>(morphStride),
+                                  static_cast<float>(morphFirst), 0.F, 0.F);
+        morphBuffer =
+            std::make_unique<gpu::SSBO>(morph.size() * sizeof(glm::vec4));
+        morphBuffer->update(morph.data(), morph.size() * sizeof(glm::vec4));
+    }
     matrixCount = static_cast<uint32_t>(matrices.size());
-    if (!moving.empty() || skinned) {
+    if (!moving.empty() || skinned || morphed) {
         for (const auto& mover : moving) {
             movingNodes.push_back(mover.node);
         }
@@ -350,6 +458,13 @@ void Model::poseAt(const uint32_t clip, const float time) {
     if (jointCount > 0) {
         animator->jointPose(clip, time,
                             { matrixHistory.data() + jointFirst, jointCount });
+    }
+    for (size_t i = 0; i < morphSets.size(); i++) {
+        auto weights = morphSets[i].rest;
+        animator->morphWeights(clip, time, morphSets[i].node,
+                               { weights.data(), morphSets[i].targets });
+        matrixHistory[morphFirst + i][0] =
+            glm::vec4(weights[0], weights[1], weights[2], weights[3]);
     }
     poseMoved = !std::equal(current, previous, previous);
 }
@@ -453,6 +568,11 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
     if (!parsedMesh.skinVertices.empty()) {
         mesh->setSkin(std::move(parsedMesh.skinVertices));
     }
+    if (parsedMesh.morphNode) {
+        mesh->setMorph(*parsedMesh.morphNode, parsedMesh.morphTargets,
+                       parsedMesh.morphWeights,
+                       std::move(parsedMesh.morphDeltas));
+    }
     return mesh;
 }
 
@@ -494,9 +614,14 @@ void Model::bindBuffers() const {
     // skin has to clear it.
     if (skinBuffer) {
         skinBuffer->bindBase(skinBinding);
-        return;
+    } else {
+        gpu::SSBO::unbind(skinBinding);
     }
-    gpu::SSBO::unbind(skinBinding);
+    if (morphBuffer) {
+        morphBuffer->bindBase(morphBinding);
+    } else {
+        gpu::SSBO::unbind(morphBinding);
+    }
 }
 
 size_t Model::render(const std::shared_ptr<gpu::Shader>& shader,

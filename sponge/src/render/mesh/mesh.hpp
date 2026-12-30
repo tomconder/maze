@@ -9,6 +9,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -110,6 +111,7 @@ public:
         std::vector<sponge::asset::PackedVertex>().swap(vertices);
         std::vector<uint32_t>().swap(indices);
         std::vector<sponge::asset::SkinVertex>().swap(skinVertices);
+        std::vector<sponge::asset::MorphDelta>().swap(morphDeltas);
     }
 
     // Makes this mesh skinned: one entry for each vertex, which Model packs
@@ -123,6 +125,39 @@ public:
     }
     std::span<const sponge::asset::SkinVertex> getSkinVertices() const {
         return skinVertices;
+    }
+    // Gives this mesh morph targets: the node whose weights the clips animate,
+    // the weights at rest, and `targets` offsets for each vertex, which Model
+    // packs into its morph buffer. Before Model packs it.
+    void setMorph(const uint32_t node, const uint32_t targets,
+                  const std::array<float, sponge::asset::maxMorphTargets>& rest,
+                  std::vector<sponge::asset::MorphDelta>&& deltas) {
+        morphNode    = node;
+        morphTargets = targets;
+        morphWeights = rest;
+        morphDeltas  = std::move(deltas);
+    }
+    bool isMorphed() const {
+        return morphNode.has_value();
+    }
+    uint32_t getMorphNode() const {
+        return *morphNode;
+    }
+    uint32_t getMorphTargets() const {
+        return morphTargets;
+    }
+    const std::array<float, sponge::asset::maxMorphTargets>&
+        getMorphWeights() const {
+        return morphWeights;
+    }
+    std::span<const sponge::asset::MorphDelta> getMorphDeltas() const {
+        return morphDeltas;
+    }
+    // Grows the box a driven mesh is placed from by `pad` on every side, for
+    // vertices that a morph target moves.
+    void padLocalBounds(const glm::vec3& pad) {
+        localBounds.min -= pad;
+        localBounds.max += pad;
     }
     // Grows the bounds to hold `box`, which the skin moved some vertices to.
     void growBounds(const sponge::math::AABB& box) {
@@ -199,12 +234,16 @@ public:
     }
 
 private:
-    std::vector<sponge::asset::PackedVertex> vertices;
-    std::vector<sponge::asset::SkinVertex>   skinVertices;
-    bool                                     skinned = false;
-    std::vector<uint32_t>                    indices;
-    size_t                                   numIndices  = 0;
-    size_t                                   numVertices = 0;
+    std::vector<sponge::asset::PackedVertex>          vertices;
+    std::vector<sponge::asset::SkinVertex>            skinVertices;
+    bool                                              skinned = false;
+    std::optional<uint32_t>                           morphNode;
+    uint32_t                                          morphTargets = 0;
+    std::array<float, sponge::asset::maxMorphTargets> morphWeights{};
+    std::vector<sponge::asset::MorphDelta>            morphDeltas;
+    std::vector<uint32_t>                             indices;
+    size_t                                            numIndices  = 0;
+    size_t                                            numVertices = 0;
 
     std::vector<sponge::asset::MeshCluster> clusters;
     uint32_t                                lod0IndexCount = 0;

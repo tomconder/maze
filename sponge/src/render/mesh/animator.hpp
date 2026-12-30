@@ -4,6 +4,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -41,6 +42,16 @@ public:
     void jointPose(uint32_t clip, float time, std::span<glm::mat4> out) const;
     // The same with every node at rest.
     void jointRest(std::span<glm::mat4> out) const;
+
+    // Sets the weights of the morph targets of `node` that a channel of `clip`
+    // drives, at `time` seconds in. The weights no channel drives stay as they
+    // are in `weights`, which has one entry for each target.
+    void morphWeights(uint32_t clip, float time, uint32_t node,
+                      std::span<float> weights) const;
+    // For each target, the largest magnitude a channel of any clip gives the
+    // weights of `node`. 0 for a target none drives.
+    std::array<float, sponge::asset::maxMorphTargets>
+        morphWeightBound(uint32_t node) const;
 
 private:
     // The local transform of each node: at rest, then as the clip sets it.

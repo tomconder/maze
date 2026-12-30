@@ -5,6 +5,8 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -19,27 +21,27 @@ using sponge::asset::AnimationChannel;
 using sponge::asset::ChannelPath;
 using sponge::asset::Interpolation;
 
-constexpr size_t vectorWidth   = 3;
-constexpr size_t rotationWidth = 4;
 // A cubic spline key holds the in tangent, the value and the out tangent.
 constexpr size_t splineInTangent  = 0;
 constexpr size_t splineValue      = 1;
 constexpr size_t splineOutTangent = 2;
 constexpr size_t splineParts      = 3;
 
-size_t width(const ChannelPath path) {
-    return path == ChannelPath::Rotation ? rotationWidth : vectorWidth;
-}
-
-// Four floats of a key part: x y z w for a rotation, x y z and 0 else.
+// Four floats of a key part: x y z w for a rotation, x y z for a translation
+// or a scale, one to four weights. The floats past the width of the value are
+// 0.
 glm::vec4 read(const AnimationChannel& channel, const size_t key,
                const size_t part) {
-    const auto  w     = width(channel.path);
-    const auto  parts = channel.interpolation == Interpolation::CubicSpline ?
-                            splineParts :
-                            size_t{ 1 };
-    const auto* at    = channel.values.data() + (((key * parts) + part) * w);
-    return { at[0], at[1], at[2], w == rotationWidth ? at[3] : 0.F };
+    const size_t w     = channel.width;
+    const auto   parts = channel.interpolation == Interpolation::CubicSpline ?
+                             splineParts :
+                             size_t{ 1 };
+    const auto*  at    = channel.values.data() + (((key * parts) + part) * w);
+    glm::vec4    value(0.F);
+    for (size_t i = 0; i < w; i++) {
+        value[static_cast<glm::length_t>(i)] = at[i];
+    }
+    return value;
 }
 
 // The value of a channel at `time`, as four floats.
@@ -148,6 +150,8 @@ Animator::Locals Animator::localsAt(const uint32_t clip,
             case ChannelPath::Scale:
                 locals.scales[channel.node] = glm::vec3(value);
                 break;
+            case ChannelPath::Weights:
+                break;
         }
     }
     return locals;
@@ -191,6 +195,46 @@ void Animator::jointRest(const std::span<glm::mat4> out) const {
         const auto& joint = animation.joints[i];
         out[i] = glm::inverse(restInverse[joint.node]) * joint.inverseBind;
     }
+}
+
+void Animator::morphWeights(const uint32_t clip, const float time,
+                            const uint32_t         node,
+                            const std::span<float> weights) const {
+    for (const auto& channel : animation.clips[clip].channels) {
+        if (channel.path != ChannelPath::Weights || channel.node != node) {
+            continue;
+        }
+        const auto value = sample(channel, time);
+        for (size_t i = 0; i < std::min<size_t>(channel.width, weights.size());
+             i++) {
+            weights[i] = value[static_cast<glm::length_t>(i)];
+        }
+    }
+}
+
+std::array<float, sponge::asset::maxMorphTargets>
+    Animator::morphWeightBound(const uint32_t node) const {
+    std::array<float, sponge::asset::maxMorphTargets> bound{};
+    for (const auto& clip : animation.clips) {
+        for (const auto& channel : clip.channels) {
+            if (channel.path != ChannelPath::Weights || channel.node != node) {
+                continue;
+            }
+            for (size_t key = 0; key < channel.times.size(); key++) {
+                const auto value =
+                    read(channel, key,
+                         channel.interpolation == Interpolation::CubicSpline ?
+                             splineValue :
+                             0);
+                for (size_t i = 0; i < channel.width; i++) {
+                    bound[i] = std::max(
+                        bound[i],
+                        std::abs(value[static_cast<glm::length_t>(i)]));
+                }
+            }
+        }
+    }
+    return bound;
 }
 
 }  // namespace sponge::render
