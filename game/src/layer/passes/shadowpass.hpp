@@ -21,9 +21,9 @@ namespace game::layer::passes {
 // frame snapshot. Render thread only.
 //
 // A cascade or a cube is drawn again only when its matrix, cut, light or range
-// changes, or the map is rebuilt. This assumes the shadow casters never move,
-// which holds while the object matrices are static after load; animated
-// casters must invalidate the caches too.
+// changes, when a model moves a mesh, or when the map is rebuilt. The object
+// matrices are static after load; the meshes of an animated model are the
+// only casters that move.
 class Shadowpass {
 public:
     explicit Shadowpass(uint32_t resolution);

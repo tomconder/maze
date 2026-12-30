@@ -10,6 +10,9 @@ uniform float4x4 mvpNoJitter;      // this frame, unjittered
 uniform float4x4 prevMvpNoJitter;  // last frame, unjittered
 uniform float4x4 normalMatrix;     // transpose(inverse(view * model))
 uniform float    reflectivity;     // 0 = no reflection; read by ssr.slang
+// Where the matrices of the previous pose start in meshInstances, counted from
+// the current ones. 0 for a model that does not move.
+uniform uint previousInstanceOffset;
 
 // Same VSInput layout as pbr.slang (position/texCoord/normal/tangent), so
 // slangc assigns the same attribute locations the mesh VAO was built
@@ -45,10 +48,11 @@ VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput o;
     float4x4 instance = meshInstances[input.firstInstance + input.instance];
+    float4x4 previous = meshInstances[input.firstInstance + input.instance + previousInstanceOffset];
     float4   position = mul(instance, float4(input.position, 1.0));
     o.pos             = mul(mvp, position);
     o.currClip        = mul(mvpNoJitter, position);
-    o.prevClip        = mul(prevMvpNoJitter, position);
+    o.prevClip        = mul(prevMvpNoJitter, mul(previous, float4(input.position, 1.0)));
     o.viewNormal      = mul((float3x3)normalMatrix, instanceNormal(instance, input.normal));
     o.texCoord        = input.texCoord;
     return o;
