@@ -25,8 +25,15 @@ use std::mem::{offset_of, size_of};
 /// occlusion, emissive, metallic-roughness, diffuse transmission.
 pub const TEXTURE_SLOTS: usize = 6;
 
+/// Bytes of a point name. A shorter name is padded with zeros.
+pub const POINT_NAME_BYTES: usize = 32;
+
+/// `PointEntry::kind` values.
+pub const POINT_SPAWN: u32 = 0;
+pub const POINT_TRIGGER: u32 = 1;
+
 /// Model container version.
-pub const ASSET_VERSION: u32 = 9;
+pub const ASSET_VERSION: u32 = 10;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -101,6 +108,26 @@ pub struct AssetHeader {
     pub vertex_size: u32,
     pub mesh_count: u32,
     pub texture_count: u32,
+    /// `PointEntry[point_count]` follow the texture entries.
+    pub point_count: u32,
+    /// `[f32; 3][collision_vertex_count]`, in world space. Empty when the
+    /// model has no collision.
+    pub collision_vertex_offset: u32,
+    pub collision_vertex_count: u32,
+    /// `u32[collision_index_count]`, three per triangle.
+    pub collision_index_offset: u32,
+    pub collision_index_count: u32,
+}
+
+/// A named point of the model: a spawn point or a trigger.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct PointEntry {
+    /// `POINT_SPAWN` or `POINT_TRIGGER`.
+    pub kind: u32,
+    pub name: [u8; POINT_NAME_BYTES],
+    /// World transform, column major.
+    pub world: [f32; 16],
 }
 
 /// One mesh. The `mesh_count` entries follow the header. Vertex, index and
@@ -154,7 +181,8 @@ const _: () = {
     assert!(size_of::<MeshCluster>() == 52);
     assert!(size_of::<UvTransform>() == 16);
     assert!(size_of::<MeshUvTransforms>() == 96);
-    assert!(size_of::<AssetHeader>() == 24);
+    assert!(size_of::<AssetHeader>() == 44);
+    assert!(size_of::<PointEntry>() == 100);
     assert!(size_of::<MeshEntry>() == 204);
     assert!(size_of::<TextureEntry>() == 8);
 };

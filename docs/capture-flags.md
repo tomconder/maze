@@ -26,7 +26,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
   each scene-stage speck) and `capture_<stage>_first_hit.pfm`. N defaults to
   600 when `--capture-frames` is not given.
 * `--capture-walk=D`: with `--capture-frames`, move the camera D world units
-  per update along +X and keep its yaw fixed, instead of turning it. A turn
+  per update along +X and keep its yaw fixed, instead of turning it. The
+  camera stops at the scene's collision meshes. A turn
   never redraws a shadow cascade, so a walk is the way to count redraws:
   `gpu shadow calls` in `capture_timing.txt` is one per cascade redraw. A
   near cascade redraws when the camera has moved `ShadowMap::snapTexels`
@@ -43,7 +44,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
 * `--capture-vsync`: run with vsync on, which a capture run has off by default. Do not combine it with `--capture-hidden`: a hidden window may not wait for the display.
 * `--capture-hidden`: never show the window, so a capture run does not flash a window or take focus. `render_check.py` passes it.
 * `--capture-scene=<name>`: load `assets/scenes/<name>.yaml` in place of
-  `maze.yaml`. `lodtest` is the mesh LOD test scene.
+  `maze.yaml`. `lodtest` is the mesh LOD test scene. `worlddata` is the glTF world
+  data test: the camera starts at the model's spawn point.
 * `--capture-menu=intro|exit|display|keyboard|audio|confirm|reset|splash`: skip the splash, show that
   menu screen for two seconds, write the back buffer as
   `capture_menu_<name>.png` (8-bit RGB) and exit. The window has no frame, so

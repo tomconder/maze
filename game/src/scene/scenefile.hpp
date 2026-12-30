@@ -30,9 +30,13 @@ struct SceneObject {
     bool planar{ false };
 };
 
+inline constexpr glm::vec3 defaultCameraPosition{ -16.F, 4.F, 0.F };
+
 struct SceneCamera {
-    glm::vec3 position{ -16.F, 4.F, 0.F };
-    float     fov{ 60.F };
+    // Unset: the camera starts at the first spawn point of the scene's
+    // models, or at defaultCameraPosition when there is none.
+    std::optional<glm::vec3> position;
+    float                    fov{ 60.F };
     // Degrees, like the camera itself. Yaw 0 looks down +X; pitch clamps to
     // the poles.
     float yaw{ 0.F };

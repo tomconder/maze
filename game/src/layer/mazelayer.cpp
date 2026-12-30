@@ -32,6 +32,10 @@
 namespace {
 constexpr std::string_view cameraName = "maze";
 
+// The camera is a sphere of this radius for collision. It stays above the
+// near plane, or a wall would clip.
+constexpr float cameraRadius = 0.3F;
+
 constexpr int32_t maxPointLights = sponge::render::ClusteredLights::maxLights;
 
 // Largest on-screen error a cluster may have, in pixels.
@@ -145,6 +149,38 @@ std::vector<ModelCreateInfo> MazeLayer::getModelLoadRequests() const {
     return requests;
 }
 
+void MazeLayer::buildCollision() {
+    std::vector<glm::vec3> positions;
+    std::vector<uint32_t>  indices;
+    for (size_t i = 0; i < objectModels.size(); i++) {
+        const auto& world = objectModels[i]->getWorld();
+        const auto  first = static_cast<uint32_t>(positions.size());
+        for (const auto& position : world.collisionPositions) {
+            positions.emplace_back(objectModelMatrices[i] *
+                                   glm::vec4(position, 1.F));
+        }
+        for (const auto index : world.collisionIndices) {
+            indices.push_back(first + index);
+        }
+    }
+    if (indices.empty()) {
+        return;
+    }
+    collision.emplace(positions, indices);
+}
+
+std::optional<glm::vec3> MazeLayer::findSpawnPoint() const {
+    for (size_t i = 0; i < objectModels.size(); i++) {
+        for (const auto& point : objectModels[i]->getWorld().points) {
+            if (point.kind != sponge::asset::PointKind::Spawn) {
+                continue;
+            }
+            return glm::vec3(objectModelMatrices[i] * point.world[3]);
+        }
+    }
+    return std::nullopt;
+}
+
 void MazeLayer::computeWorldBounds() {
     objectMeshWorldBounds.reserve(objectModels.size());
     for (size_t i = 0; i < objectModels.size(); i++) {
@@ -254,6 +290,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     }
     objectModels = std::move(builtModels);
 
+    buildCollision();
     computeWorldBounds();
 
     const auto width  = Maze::get().getWindow()->getWidth();
@@ -265,7 +302,8 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     camera->setViewportSize(width, height);
     camera->setFov(sceneDesc.camera.fov);
     camera->setOrientation(sceneDesc.camera.yaw, sceneDesc.camera.pitch);
-    camera->setPosition(sceneDesc.camera.position);
+    camera->setPosition(sceneDesc.camera.position.value_or(
+        findSpawnPoint().value_or(scene::defaultCameraPosition)));
 
     // A scene with no models has built no Mesh, so the shader may not exist.
     Mesh::initShader();
@@ -1068,8 +1106,18 @@ size_t
     return drawn;
 }
 
+void MazeLayer::collideCamera(const glm::vec3& from) const {
+    if (!collision) {
+        return;
+    }
+    const auto to = camera->getPosition();
+    camera->setPosition(collision->moveSphere(from, to - from, cameraRadius));
+}
+
 void MazeLayer::updateCamera(const InputSnapshot& snap,
                              const double         elapsedTime) const {
+    const auto from = camera->getPosition();
+
     camera->moveForward(elapsedTime * static_cast<double>(snap.getAxis(
                                           GameAction::MoveForward)));
     camera->moveBackward(
@@ -1094,6 +1142,8 @@ void MazeLayer::updateCamera(const InputSnapshot& snap,
             camera->mouseMove({ lookH, lookV });
         }
     }
+
+    collideCamera(from);
 }
 
 void MazeLayer::setAntiAliasing(const AntiAliasing val) {

@@ -29,6 +29,7 @@ static_assert(std::endian::native == std::endian::little);
 using Header       = layout::AssetHeader;
 using MeshEntry    = layout::MeshEntry;
 using TextureEntry = layout::TextureEntry;
+using PointEntry   = layout::PointEntry;
 
 // The magic is eight bytes rather than a packed integer in the file: the tag
 // is five characters, and it reads as itself in a hex dump.
@@ -91,6 +92,11 @@ static_assert(offsetof(MeshUVTransforms, diffuseTransmission) ==
               offsetof(layout::MeshUvTransforms, diffuseTransmission));
 
 static_assert(sizeof(glm::vec4) == sizeof(float[4]));
+static_assert(sizeof(glm::vec3) == sizeof(float[3]));
+static_assert(sizeof(glm::mat4) == sizeof(float[16]));
+static_assert(layout::POINT_SPAWN == static_cast<uint32_t>(PointKind::Spawn));
+static_assert(layout::POINT_TRIGGER ==
+              static_cast<uint32_t>(PointKind::Trigger));
 
 // Reads the bytes of a .spnga file into the same ModelData form the importers
 // produce, so buildMesh() does not care which path a model came from. `name` is

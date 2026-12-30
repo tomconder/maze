@@ -198,10 +198,13 @@ void LoadingLayer::buildStep() {
         return;
     }
 
+    auto world = std::move(data.world);
+
     // The textures are on the GPU now, so the parsed copy can go.
     data = {};
 
-    auto model = std::make_shared<Model>(std::move(buildingMeshes));
+    auto model =
+        std::make_shared<Model>(std::move(buildingMeshes), std::move(world));
     AssetManager::registerModel(requests[buildModelIndex].name, model);
     builtModels.emplace_back(std::move(model));
     buildingMeshes.clear();

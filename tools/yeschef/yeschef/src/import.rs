@@ -32,6 +32,13 @@ const TEXTURE_TRANSFORM: &str = "KHR_texture_transform";
 const CLEARCOAT: &str = "KHR_materials_clearcoat";
 const DIFFUSE_TRANSMISSION: &str = "KHR_materials_diffuse_transmission";
 
+/// A mesh node whose name ends in this is collision, not scenery.
+const COLLISION_SUFFIX: &str = "_col";
+/// The `extras` key of a node that marks a point, and its values.
+const POINT_TYPE_KEY: &str = "type";
+const SPAWN_TYPE: &str = "spawn";
+const TRIGGER_TYPE: &str = "trigger";
+
 /// Plain floats with no padding, so the mesh optimizer can compare vertices
 /// byte by byte.
 #[repr(C)]
@@ -147,10 +154,33 @@ pub struct Image {
     pub rgba: Rgba,
 }
 
+/// All the `_col` meshes of a model in world space, as one triangle list.
+#[derive(Debug, Default)]
+pub struct CollisionMesh {
+    pub positions: Vec<[f32; 3]>,
+    pub indices: Vec<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointKind {
+    Spawn,
+    Trigger,
+}
+
+/// An empty node that the file marks with `extras: { "type": ... }`.
+#[derive(Debug)]
+pub struct NamedPoint {
+    pub kind: PointKind,
+    pub name: String,
+    pub world: Mat4,
+}
+
 #[derive(Default)]
 pub struct Model {
     pub images: Vec<Image>,
     pub meshes: Vec<Mesh>,
+    pub collision: CollisionMesh,
+    pub points: Vec<NamedPoint>,
 }
 
 const IDENTITY: UvTransform = UvTransform {
@@ -241,19 +271,77 @@ pub fn load(path: &Path) -> Result<Model> {
     // authored Z-up (or otherwise offset) render as their node hierarchy
     // intends.
     let world = world_matrices(&gltf)?;
-    let primitives: Vec<_> = gltf
-        .nodes()
-        .filter_map(|node| node.mesh().map(|mesh| (world[node.index()], mesh)))
-        .flat_map(|(world, mesh)| mesh.primitives().map(move |primitive| (world, primitive)))
-        .collect();
-    let parsed = primitives
-        .par_iter()
-        .map(|(world, primitive)| parse_primitive(primitive, world, &gltf, &buffers, path))
-        .collect::<Result<Vec<_>>>()?;
-    let mut meshes: Vec<Mesh> = parsed.into_iter().flatten().collect();
+    let read_nodes = |collision: bool| -> Result<Vec<Mesh>> {
+        let primitives: Vec<_> = gltf
+            .nodes()
+            .filter(|node| is_collision(node) == collision)
+            .filter_map(|node| node.mesh().map(|mesh| (world[node.index()], mesh)))
+            .flat_map(|(world, mesh)| mesh.primitives().map(move |primitive| (world, primitive)))
+            .collect();
+        let parsed = primitives
+            .par_iter()
+            .map(|(world, primitive)| parse_primitive(primitive, world, &gltf, &buffers, path))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(parsed.into_iter().flatten().collect())
+    };
+    let mut meshes = read_nodes(false)?;
+    let collision = merge_collision(&read_nodes(true)?);
+    let points = named_points(&gltf, &world);
 
     let images = decode_images(&gltf, &buffers, base, path, &mut meshes);
-    Ok(Model { images, meshes })
+    Ok(Model {
+        images,
+        meshes,
+        collision,
+        points,
+    })
+}
+
+fn is_collision(node: &gltf::Node) -> bool {
+    node.name()
+        .is_some_and(|name| name.ends_with(COLLISION_SUFFIX))
+}
+
+fn merge_collision(meshes: &[Mesh]) -> CollisionMesh {
+    let mut merged = CollisionMesh::default();
+    for mesh in meshes {
+        let first = merged.positions.len() as u32;
+        merged
+            .positions
+            .extend(mesh.vertices.iter().map(|vertex| vertex.position));
+        merged
+            .indices
+            .extend(mesh.indices.iter().map(|index| first + index));
+    }
+    merged
+}
+
+/// The nodes with no mesh and a known `extras.type`. An unknown type is
+/// skipped with a message.
+fn named_points(gltf: &gltf::Document, world: &[Mat4]) -> Vec<NamedPoint> {
+    gltf.nodes()
+        .filter(|node| node.mesh().is_none())
+        .filter_map(|node| {
+            let extras = node.extras().as_ref()?;
+            let value: Value = gltf::json::deserialize::from_str(extras.get()).ok()?;
+            let name = node.name().unwrap_or_default().to_string();
+            let kind = match value.get(POINT_TYPE_KEY)?.as_str()? {
+                SPAWN_TYPE => PointKind::Spawn,
+                TRIGGER_TYPE => PointKind::Trigger,
+                other => {
+                    eprintln!(
+                        "yeschef: node {name:?} has the unknown point type {other:?}; ignoring"
+                    );
+                    return None;
+                }
+            };
+            Some(NamedPoint {
+                kind,
+                name,
+                world: world[node.index()],
+            })
+        })
+        .collect()
 }
 
 /// World matrix of every node, by node index.
@@ -972,6 +1060,64 @@ mod tests {
             "extensionsRequired":["EXT_meshopt_compression"]}"#;
         let error = parse(json.as_bytes()).err().unwrap();
         assert!(error.to_string().contains("EXT_meshopt_compression"));
+    }
+
+    /// A wall, a collision copy of it and a spawn and a trigger point.
+    fn world_data_json(buffer_uri: &str, nodes: &str) -> String {
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":36,"uri":"{buffer_uri}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,0]}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
+            "nodes":[{nodes}]}}"#
+        )
+    }
+
+    #[test]
+    fn collision_nodes_are_not_drawn() {
+        let dir = tempfile::tempdir().unwrap();
+        let nodes = r#"{"name":"wall","mesh":0},
+            {"name":"wall_col","mesh":0,"translation":[1,2,3]}"#;
+        let json = world_data_json(&data_uri(&floats(&TRIANGLE)), nodes);
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        assert_eq!(model.meshes.len(), 1);
+        assert_eq!(model.collision.indices, [0, 1, 2]);
+        assert_eq!(model.collision.positions[1], [2.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn collision_meshes_merge_with_offset_indices() {
+        let dir = tempfile::tempdir().unwrap();
+        let nodes = r#"{"name":"a_col","mesh":0},{"name":"b_col","mesh":0}"#;
+        let json = world_data_json(&data_uri(&floats(&TRIANGLE)), nodes);
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        assert!(model.meshes.is_empty());
+        assert_eq!(model.collision.positions.len(), 6);
+        assert_eq!(model.collision.indices, [0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn typed_empty_nodes_become_points() {
+        let dir = tempfile::tempdir().unwrap();
+        let nodes = r#"{"name":"start","translation":[1,2,3],"extras":{"type":"spawn"}},
+            {"name":"door","extras":{"type":"trigger"}},
+            {"name":"note","extras":{"type":"comment"}},
+            {"name":"plain"}"#;
+        let json = world_data_json(&data_uri(&floats(&TRIANGLE)), nodes);
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        assert_eq!(model.points.len(), 2);
+        assert_eq!(model.points[0].kind, PointKind::Spawn);
+        assert_eq!(model.points[0].name, "start");
+        assert_eq!(
+            model.points[0].world.w_axis.truncate().to_array(),
+            [1.0, 2.0, 3.0]
+        );
+        assert_eq!(model.points[1].kind, PointKind::Trigger);
     }
 
     #[test]

@@ -104,6 +104,24 @@ struct ParsedMesh {
     MeshUVTransforms uvTransforms;
 };
 
+// What a named point of a model marks.
+enum class PointKind : uint32_t { Spawn, Trigger };
+
+// An empty glTF node the author marked as a spawn point or a trigger.
+struct ModelPoint {
+    PointKind   kind{ PointKind::Spawn };
+    std::string name;
+    glm::mat4   world{ 1.F };
+};
+
+// What a model has besides meshes, in model space.
+struct ModelWorld {
+    // The `_col` meshes as one triangle list. Empty when the model has none.
+    std::vector<glm::vec3>  collisionPositions;
+    std::vector<uint32_t>   collisionIndices;
+    std::vector<ModelPoint> points;
+};
+
 // CPU-only parse result for a whole model. Model::buildMesh() turns it into
 // GPU objects on the render thread. Materials share images, so each image is
 // held once and meshes refer to it by index: sponza has 307 texture slots over
@@ -111,6 +129,7 @@ struct ParsedMesh {
 struct ModelData {
     std::vector<ParsedImage> images;
     std::vector<ParsedMesh>  meshes;
+    ModelWorld               world;
 };
 
 }  // namespace sponge::asset

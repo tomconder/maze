@@ -39,7 +39,9 @@ constexpr uint32_t tangentLoc  = 3;
 namespace sponge::render {
 using gpu::AssetManager;
 
-Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes) {
+Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes,
+             sponge::asset::ModelWorld            modelWorld) :
+    world(std::move(modelWorld)) {
     for (const auto& mesh : builtMeshes) {
         numIndices += mesh->getNumIndices();
         numVertices += mesh->getNumVertices();

@@ -14,6 +14,7 @@
 #include "layer/passes/reflectionpass.hpp"
 #include "layer/passes/shadowpass.hpp"
 #include "math/clustercut.hpp"
+#include "math/collisionmesh.hpp"
 #include "math/frustum.hpp"
 #include "render/light/clusteredlights.hpp"
 #include "render/light/pointshadowmap.hpp"
@@ -202,15 +203,23 @@ private:
     // per-mesh and per-object world bounds and the world-space clusters, and
     // the static data both snapshot slots start with.
     void computeWorldBounds();
+    // The first spawn point of any scene object, in world space.
+    std::optional<glm::vec3> findSpawnPoint() const;
+    // Merges the collision meshes of the scene objects into `collision`.
+    void buildCollision();
+    // Moves the camera from `from` to where it is now, stopping at collision.
+    void collideCamera(const glm::vec3& from) const;
     void seedRenderFrame();
 
     // Loaded in the constructor, before any other member reads it.
     const scene::Scene sceneDesc;
 
     std::shared_ptr<scene::GameCamera> camera;
-    std::vector<glm::mat4>             objectModelMatrices;
-    std::vector<glm::vec3>             objectEmissives;
-    std::vector<float>                 objectReflectivity;
+    // Empty when no model has a collision mesh.
+    std::optional<sponge::math::CollisionMesh> collision;
+    std::vector<glm::mat4>                     objectModelMatrices;
+    std::vector<glm::vec3>                     objectEmissives;
+    std::vector<float>                         objectReflectivity;
     // Index of the one object drawn with planar reflection, if any.
     std::optional<size_t>                               planarObject;
     std::vector<std::shared_ptr<sponge::render::Model>> objectModels;

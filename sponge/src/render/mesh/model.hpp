@@ -35,7 +35,8 @@ public:
     // Assembles a model from meshes already built (via buildMesh(), e.g. over
     // several frames on the render thread). Must be called on the render
     // thread.
-    explicit Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes);
+    explicit Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes,
+                   sponge::asset::ModelWorld            world = {});
 
     // CPU-only parse, no GPU/AssetManager touch — safe on any thread.
     static ModelData parse(const ModelCreateInfo& createInfo);
@@ -84,6 +85,11 @@ public:
         return meshes.size();
     }
 
+    // The collision mesh and the named points of the model file.
+    const sponge::asset::ModelWorld& getWorld() const {
+        return world;
+    }
+
     // Model-space; the caller transforms by its own model matrix.
     const sponge::math::AABB& getMeshBounds(size_t index) const {
         return meshes[index]->getBounds();
@@ -110,6 +116,8 @@ private:
     std::unique_ptr<gpu::VertexBuffer> vbo;
     std::unique_ptr<gpu::IndexBuffer>  ebo;
     std::unique_ptr<gpu::VertexArray>  vao;
+
+    sponge::asset::ModelWorld world;
 
     size_t numIndices   = 0;
     size_t numVertices  = 0;

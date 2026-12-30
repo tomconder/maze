@@ -1,0 +1,26 @@
+# World data test scene. Load it with --capture-scene=worlddata (debug builds).
+# The model has a spawn point and no camera position is set here, so the
+# camera starts at the spawn point, 6 units before the wall.
+
+camera:
+  fov: 60.0
+  yaw: 0.0
+  pitch: 0.0
+
+lighting:
+  ambient:
+    strength: 0.5
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-1.0, -2.0, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: world
+    path: /models/world.spnga
