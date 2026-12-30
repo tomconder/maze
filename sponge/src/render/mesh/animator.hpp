@@ -12,9 +12,9 @@
 
 namespace sponge::render {
 
-// Plays the clips of one model. It holds the node tree and the keys, and turns
-// a clip and a time into matrices. It touches no GPU object, so any thread may
-// call it.
+// Plays the clips of one model. It holds the node tree, the keys and the
+// joints of the skins, and turns a clip and a time into matrices. It touches no
+// GPU object, so any thread may call it.
 class Animator {
 public:
     explicit Animator(sponge::asset::ModelAnimation animation);
@@ -23,7 +23,10 @@ public:
     uint32_t                clipCount() const {
         return static_cast<uint32_t>(animation.clips.size());
     }
-    float duration(uint32_t clip) const;
+    float    duration(uint32_t clip) const;
+    uint32_t jointCount() const {
+        return static_cast<uint32_t>(animation.joints.size());
+    }
 
     // For each node in `nodes`, the matrix that carries a point from the pose
     // of the node at rest to its pose at `time` seconds into `clip`. A node no
@@ -32,10 +35,23 @@ public:
     void pose(uint32_t clip, float time, std::span<const uint32_t> nodes,
               std::span<glm::mat4> out) const;
 
+    // For each joint, the matrix that carries a point of a skinned mesh to its
+    // place at `time` seconds into `clip`: the world matrix of the joint node
+    // times the inverse bind matrix. `out` has jointCount() entries.
+    void jointPose(uint32_t clip, float time, std::span<glm::mat4> out) const;
+    // The same with every node at rest.
+    void jointRest(std::span<glm::mat4> out) const;
+
 private:
-    glm::mat4 world(uint32_t node, std::span<const glm::vec3> translations,
-                    std::span<const glm::quat> rotations,
-                    std::span<const glm::vec3> scales) const;
+    // The local transform of each node: at rest, then as the clip sets it.
+    struct Locals {
+        std::vector<glm::vec3> translations;
+        std::vector<glm::quat> rotations;
+        std::vector<glm::vec3> scales;
+    };
+    Locals    restLocals() const;
+    Locals    localsAt(uint32_t clip, float time) const;
+    glm::mat4 world(uint32_t node, const Locals& locals) const;
 
     sponge::asset::ModelAnimation animation;
     // The inverse of the world matrix of each node at rest.

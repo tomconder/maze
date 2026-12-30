@@ -26,4 +26,11 @@ void SSBO::bindBase(const uint32_t binding) const {
     }
 }
 
+void SSBO::unbind(const uint32_t binding) {
+    auto& storage = vulkan::drawState().storage;
+    if (binding < storage.size()) {
+        storage[binding] = 0;
+    }
+}
+
 }  // namespace sponge::gpu

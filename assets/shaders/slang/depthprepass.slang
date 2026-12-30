@@ -4,6 +4,7 @@
 #include "include/alphamask.slang"
 #include "include/instance.slang"
 #include "include/meshinstance.slang"
+#include "include/skin.slang"
 
 uniform float4x4 mvp;              // jittered; must match the scene pass
 uniform float4x4 mvpNoJitter;      // this frame, unjittered
@@ -27,6 +28,7 @@ struct VSInput {
     float4 tangent : TANGENT;
     uint   instance : SV_InstanceID;
     uint   firstInstance : SV_StartInstanceLocation;
+    uint   vertex : SV_VertexID;
 };
 struct VSOutput {
     float4 pos : SV_Position;
@@ -47,8 +49,8 @@ struct FSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput o;
-    float4x4 instance = meshInstances[input.firstInstance + input.instance];
-    float4x4 previous = meshInstances[input.firstInstance + input.instance + previousInstanceOffset];
+    float4x4 instance = mul(meshInstances[input.firstInstance + input.instance], skinMatrix(input.vertex, 0));
+    float4x4 previous = mul(meshInstances[input.firstInstance + input.instance + previousInstanceOffset], skinMatrix(input.vertex, previousInstanceOffset));
     float4   position = mul(instance, float4(input.position, 1.0));
     o.pos             = mul(mvp, position);
     o.currClip        = mul(mvpNoJitter, position);

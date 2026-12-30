@@ -9,6 +9,10 @@
 //! - A node that an animation moves, or that has such a node above it, keeps
 //!   its mesh in node space. Each placement is its own mesh with one matrix and
 //!   the index of the node that drives it.
+//! - A mesh node with a skin keeps its vertices as the file has them: the
+//!   joints place the mesh, and the transform of the node does not. It has one
+//!   instance, the identity. The joints of every skin go in one table, and the
+//!   joint indices of a vertex point into it.
 //! - Only triangle lists are read, and only `TEXCOORD_0`.
 //! - Authored tangents are kept when the primitive has normals. Otherwise
 //!   `needs_tangents` is set and the tangent stage makes them.
@@ -64,6 +68,10 @@ pub struct Vertex {
     pub tex_coords: [f32; 2],
     /// Linear RGBA, `COLOR_0`. White when the primitive has none.
     pub color: [f32; 4],
+    /// Indices into `Model::joints`. Zero for a mesh that no skin moves.
+    pub joints: [u16; 4],
+    /// Add up to 1, or all 0 for a vertex no joint moves.
+    pub weights: [f32; 4],
 }
 
 impl Default for Vertex {
@@ -74,6 +82,8 @@ impl Default for Vertex {
             tangent: [0.0; 4],
             tex_coords: [0.0; 2],
             color: [1.0; 4],
+            joints: [0; 4],
+            weights: [0.0; 4],
         }
     }
 }
@@ -167,6 +177,9 @@ pub struct Mesh {
     /// The node an animation moves this mesh with. It has one instance, its
     /// matrix at rest.
     pub driver: Option<u32>,
+    /// The vertices carry joints and weights. They are in the space the joints
+    /// work in, with one instance, the identity.
+    pub skinned: bool,
 }
 
 impl Default for Mesh {
@@ -199,6 +212,7 @@ impl Default for Mesh {
             },
             instances: Vec::new(),
             driver: None,
+            skinned: false,
         }
     }
 }
@@ -299,6 +313,23 @@ pub struct Animation {
     pub channels: Vec<Channel>,
 }
 
+/// A joint of a skin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Joint {
+    /// The node that moves it.
+    pub node: u32,
+    /// Column major: mesh space to the space of the joint at rest.
+    pub inverse_bind: [f32; 16],
+}
+
+/// Where the joints of the skin a mesh uses start in `Model::joints`, and how
+/// many it has.
+#[derive(Clone, Copy, Debug)]
+struct SkinRange {
+    first: u32,
+    count: u32,
+}
+
 #[derive(Default)]
 pub struct Model {
     pub images: Vec<Image>,
@@ -306,9 +337,11 @@ pub struct Model {
     pub collision: CollisionMesh,
     pub points: Vec<NamedPoint>,
     pub lights: Vec<Light>,
-    /// Every node of the file, when it has animations. Else empty.
+    /// Every node of the file, when it has animations or skins. Else empty.
     pub nodes: Vec<Node>,
     pub animations: Vec<Animation>,
+    /// The joints of every skin, the skins one after the other.
+    pub joints: Vec<Joint>,
 }
 
 const IDENTITY: UvTransform = UvTransform {
@@ -417,6 +450,7 @@ pub fn load(path: &Path) -> Result<Model> {
     let world = world_matrices(&gltf, &parent)?;
     let animations = read_animations(&gltf, &buffers, path)?;
     let driven = driven_nodes(&animations, &parent);
+    let (joints, skins) = read_skins(&gltf, &buffers)?;
     let read_collision = || -> Result<Vec<Mesh>> {
         let primitives: Vec<_> = gltf
             .nodes()
@@ -426,11 +460,13 @@ pub fn load(path: &Path) -> Result<Model> {
             .collect();
         let parsed = primitives
             .par_iter()
-            .map(|(world, primitive)| parse_primitive(primitive, world, &gltf, &buffers, path))
+            .map(|(world, primitive)| {
+                parse_primitive(primitive, world, None, &gltf, &buffers, path)
+            })
             .collect::<Result<Vec<_>>>()?;
         Ok(parsed.into_iter().flatten().collect())
     };
-    let mut meshes = read_drawn(&gltf, &world, &driven, &buffers, path)?;
+    let mut meshes = read_drawn(&gltf, &world, &driven, &skins, &buffers, path)?;
     let collision = merge_collision(&read_collision()?);
     let points = named_points(&gltf, &world);
     let lights = punctual_lights(&gltf, &world, path);
@@ -446,7 +482,7 @@ pub fn load(path: &Path) -> Result<Model> {
     }
 
     let images = decode_images(&gltf, &buffers, base, path, &mut meshes);
-    let nodes = if animations.is_empty() {
+    let nodes = if animations.is_empty() && joints.is_empty() {
         Vec::new()
     } else {
         node_table(&gltf, &parent)
@@ -459,6 +495,7 @@ pub fn load(path: &Path) -> Result<Model> {
         lights,
         nodes,
         animations,
+        joints,
     })
 }
 
@@ -652,20 +689,27 @@ fn placements(
 /// instances, is read once in model space with one matrix per placement. The
 /// matrices that mirror get their own copy with the winding flipped, so every
 /// instance of a mesh agrees on the winding. A mesh with one placement has its
-/// world matrix baked into the vertices.
+/// world matrix baked into the vertices. A mesh with a skin is read once per
+/// node and is not placed at all.
 fn read_drawn(
     document: &gltf::Document,
     world: &[Mat4],
     driven: &[bool],
+    skins: &[SkinRange],
     buffers: &[Vec<u8>],
     path: &Path,
 ) -> Result<Vec<Mesh>> {
     let mut by_mesh: IndexMap<usize, Vec<Mat4>> = IndexMap::new();
     let mut moving: Vec<(usize, Mat4, u32)> = Vec::new();
+    let mut skinned: Vec<(usize, SkinRange)> = Vec::new();
     for node in document.nodes().filter(|node| !is_collision(node)) {
         let Some(mesh) = node.mesh() else {
             continue;
         };
+        if let Some(skin) = node.skin() {
+            skinned.push((mesh.index(), skins[skin.index()]));
+            continue;
+        }
         let matrices = placements(&node, &world[node.index()], document, buffers)?;
         if driven[node.index()] {
             let driver = node.index() as u32;
@@ -679,13 +723,20 @@ fn read_drawn(
         by_mesh.entry(mesh.index()).or_default().extend(matrices);
     }
 
-    let mut jobs: Vec<(gltf::Primitive, Mat4, Vec<Mat4>, Option<u32>)> = Vec::new();
+    type Job<'a> = (
+        gltf::Primitive<'a>,
+        Mat4,
+        Vec<Mat4>,
+        Option<u32>,
+        Option<SkinRange>,
+    );
+    let mut jobs: Vec<Job> = Vec::new();
     for (index, matrices) in by_mesh {
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         if let [only] = matrices[..] {
             jobs.extend(
                 mesh.primitives()
-                    .map(|primitive| (primitive, only, Vec::new(), None)),
+                    .map(|primitive| (primitive, only, Vec::new(), None, None)),
             );
             continue;
         }
@@ -706,7 +757,7 @@ fn read_drawn(
             }
             jobs.extend(
                 mesh.primitives()
-                    .map(|primitive| (primitive, bake, instances.clone(), None)),
+                    .map(|primitive| (primitive, bake, instances.clone(), None, None)),
             );
         }
     }
@@ -722,13 +773,20 @@ fn read_drawn(
         };
         jobs.extend(
             mesh.primitives()
-                .map(|primitive| (primitive, bake, vec![matrix], Some(driver))),
+                .map(|primitive| (primitive, bake, vec![matrix], Some(driver), None)),
+        );
+    }
+    for (index, skin) in skinned {
+        let mesh = document.meshes().nth(index).expect("a node names a mesh");
+        jobs.extend(
+            mesh.primitives()
+                .map(|primitive| (primitive, Mat4::IDENTITY, Vec::new(), None, Some(skin))),
         );
     }
     let parsed = jobs
         .par_iter()
-        .map(|(primitive, bake, instances, driver)| {
-            let mesh = parse_primitive(primitive, bake, document, buffers, path)?;
+        .map(|(primitive, bake, instances, driver, skin)| {
+            let mesh = parse_primitive(primitive, bake, *skin, document, buffers, path)?;
             Ok(mesh.map(|mesh| Mesh {
                 instances: instances.clone(),
                 driver: *driver,
@@ -737,6 +795,47 @@ fn read_drawn(
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(parsed.into_iter().flatten().collect())
+}
+
+/// The joints of every skin in one table, and where each skin's run starts.
+fn read_skins(
+    document: &gltf::Document,
+    buffers: &[Vec<u8>],
+) -> Result<(Vec<Joint>, Vec<SkinRange>)> {
+    let mut joints = Vec::new();
+    let mut ranges = Vec::new();
+    for skin in document.skins() {
+        let nodes: Vec<u32> = skin.joints().map(|node| node.index() as u32).collect();
+        let reader = skin.reader(|buffer| buffers.get(buffer.index()).map(Vec::as_slice));
+        let matrices: Vec<Mat4> = match reader.read_inverse_bind_matrices() {
+            Some(matrices) => matrices.map(|m| Mat4::from_cols_array_2d(&m)).collect(),
+            None => vec![Mat4::IDENTITY; nodes.len()],
+        };
+        if matrices.len() != nodes.len() {
+            bail!(
+                "skin {} has {} joints and {} inverse bind matrices",
+                skin.index(),
+                nodes.len(),
+                matrices.len()
+            );
+        }
+        ranges.push(SkinRange {
+            first: u32::try_from(joints.len()).context("too many joints")?,
+            count: nodes.len() as u32,
+        });
+        joints.extend(nodes.into_iter().zip(matrices).map(|(node, matrix)| Joint {
+            node,
+            inverse_bind: matrix.to_cols_array(),
+        }));
+    }
+    // A vertex stores a joint as 16 bits.
+    if joints.len() > usize::from(u16::MAX) + 1 {
+        bail!(
+            "the file has {} joints, and 65536 is the most",
+            joints.len()
+        );
+    }
+    Ok((joints, ranges))
 }
 
 /// The parent of every node, by node index.
@@ -1077,9 +1176,57 @@ fn attribute<T>(values: Option<Vec<T>>, count: usize, what: &str) -> Result<Opti
     }
 }
 
+/// Reads the joints and weights of a primitive that a skin moves. The joint
+/// indices become indices into the model's table, and the weights add up to 1.
+fn apply_skin(
+    vertices: &mut [Vertex],
+    joints: Option<Vec<[u16; 4]>>,
+    weights: Option<Vec<[f32; 4]>>,
+    skin: SkinRange,
+    path: &Path,
+) -> Result<()> {
+    let (Some(joints), Some(weights)) = (joints, weights) else {
+        // No joints or no weights: nothing moves the vertices.
+        return Ok(());
+    };
+    if joints.len() != vertices.len() || weights.len() != vertices.len() {
+        bail!(
+            "{}: JOINTS_0 has {} entries and WEIGHTS_0 {} for {} vertices",
+            path.display(),
+            joints.len(),
+            weights.len(),
+            vertices.len()
+        );
+    }
+    for ((vertex, joints), weights) in vertices.iter_mut().zip(joints).zip(weights) {
+        let sum: f32 = weights.iter().sum();
+        if sum.is_nan() || sum <= 0.0 {
+            continue;
+        }
+        for i in 0..4 {
+            let weight = weights[i] / sum;
+            if weight.is_nan() || weight <= 0.0 {
+                continue;
+            }
+            if u32::from(joints[i]) >= skin.count {
+                bail!(
+                    "{}: a vertex uses joint {} of a skin with {}",
+                    path.display(),
+                    joints[i],
+                    skin.count
+                );
+            }
+            vertex.joints[i] = (skin.first + u32::from(joints[i])) as u16;
+            vertex.weights[i] = weight;
+        }
+    }
+    Ok(())
+}
+
 fn parse_primitive(
     primitive: &gltf::Primitive,
     world: &Mat4,
+    skin: Option<SkinRange>,
     document: &gltf::Document,
     buffers: &[Vec<u8>],
     path: &Path,
@@ -1169,6 +1316,22 @@ fn parse_primitive(
         })
         .collect();
 
+    if let Some(skin) = skin {
+        let joints = reader
+            .read_joints(0)
+            .map(|joints| joints.into_u16().collect());
+        let weights = reader
+            .read_weights(0)
+            .map(|weights| weights.into_f32().collect());
+        apply_skin(&mut vertices, joints, weights, skin, path)?;
+        if primitive.get(&Semantic::Joints(1)).is_some() {
+            eprintln!(
+                "yeschef: {}: JOINTS_1 is dropped, at most 4 joints move a vertex",
+                path.display()
+            );
+        }
+    }
+
     if normals.is_none() {
         // A flat normal per corner, which needs the vertices unwelded.
         vertices = indices.iter().map(|&i| vertices[i as usize]).collect();
@@ -1190,6 +1353,7 @@ fn parse_primitive(
         vertices,
         indices,
         needs_tangents: tangents.is_none() || normals.is_none(),
+        skinned: skin.is_some(),
         ..Mesh::default()
     };
     apply_material(&mut mesh, &primitive.material(), document);
@@ -2210,5 +2374,129 @@ mod tests {
         assert!(model.nodes.is_empty());
         assert!(model.animations.is_empty());
         assert_eq!(model.meshes[0].driver, None);
+    }
+
+    /// A skinned triangle: a mesh node at x = 7 with a skin of two joints, the
+    /// second a child of the first, whose inverse bind matrix moves by -1 in y.
+    fn skinned_json(joints: [u8; 12], weights: [f32; 12]) -> String {
+        skinned_indexed_json(joints, weights, &[])
+    }
+
+    /// The same with `indices` as an index buffer, or none when empty.
+    fn skinned_indexed_json(joints: [u8; 12], weights: [f32; 12], indices: &[u16]) -> String {
+        let mut bin = floats(&TRIANGLE);
+        bin.extend(joints);
+        bin.extend(floats(&weights));
+        let mut identity = glam::Mat4::IDENTITY.to_cols_array();
+        bin.extend(floats(&identity));
+        identity[13] = -1.0;
+        bin.extend(floats(&identity));
+        for index in indices {
+            bin.extend(index.to_le_bytes());
+        }
+        let (index_view, index_accessor, index_attribute) = if indices.is_empty() {
+            (String::new(), String::new(), String::new())
+        } else {
+            (
+                format!(
+                    r#",{{"buffer":0,"byteOffset":224,"byteLength":{}}}"#,
+                    indices.len() * 2
+                ),
+                format!(
+                    r#",{{"bufferView":4,"componentType":5123,"count":{},"type":"SCALAR"}}"#,
+                    indices.len()
+                ),
+                r#","indices":4"#.to_string(),
+            )
+        };
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":{length},"uri":"{uri}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}},
+              {{"buffer":0,"byteOffset":36,"byteLength":12}},
+              {{"buffer":0,"byteOffset":48,"byteLength":48}},
+              {{"buffer":0,"byteOffset":96,"byteLength":128}}{index_view}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":1,"componentType":5121,"count":3,"type":"VEC4"}},
+              {{"bufferView":2,"componentType":5126,"count":3,"type":"VEC4"}},
+              {{"bufferView":3,"componentType":5126,"count":2,"type":"MAT4"}}{index_accessor}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2}}{index_attribute}}}]}}],
+            "nodes":[{{"mesh":0,"skin":0,"translation":[7,0,0]}},{{"children":[2]}},{{"translation":[0,1,0]}}],
+            "skins":[{{"joints":[1,2],"inverseBindMatrices":3}}]}}"#,
+            length = bin.len(),
+            uri = data_uri(&bin),
+        )
+    }
+
+    #[test]
+    fn a_skinned_mesh_keeps_the_space_of_its_joints() {
+        let model = load_json(&skinned_json(
+            [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            [0.75, 0.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0],
+        ));
+
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        assert!(mesh.skinned);
+        assert!(mesh.instances.is_empty());
+        assert_eq!(mesh.driver, None);
+        // The mesh node is at x = 7, and the joints ignore it.
+        assert_eq!(mesh.vertices[1].position, [1.0, 0.0, 0.0]);
+        assert_eq!(mesh.vertices[0].joints, [0, 1, 0, 0]);
+        assert_eq!(mesh.vertices[0].weights, [0.75, 0.25, 0.0, 0.0]);
+
+        let nodes: Vec<u32> = model.joints.iter().map(|joint| joint.node).collect();
+        assert_eq!(nodes, [1, 2]);
+        assert_eq!(model.joints[1].inverse_bind[13], -1.0);
+        // The joints need the node table, with no clip in the file.
+        assert_eq!(model.nodes.len(), 3);
+        assert!(model.animations.is_empty());
+    }
+
+    #[test]
+    fn the_weights_of_a_vertex_add_up_to_one() {
+        let model = load_json(&skinned_json(
+            [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        ));
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        let [a, b, ..] = mesh.vertices[0].weights;
+        assert!((a - 2.0 / 3.0).abs() < 1e-6 && (b - 1.0 / 3.0).abs() < 1e-6);
+        // No weight at all: nothing moves the vertex.
+        assert_eq!(mesh.vertices[1].weights, [0.0; 4]);
+    }
+
+    #[test]
+    fn skin_data_follows_the_vertices_through_flat_normals() {
+        // No normals, so the vertices are unwelded to one for each corner. The
+        // corners of the second triangle have to keep their own weights.
+        let json = skinned_indexed_json(
+            [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            [0.75, 0.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0],
+            &[0, 1, 2, 2, 1, 0],
+        );
+        let model = load_json(&json);
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        assert_eq!(mesh.vertices.len(), 6);
+        assert_eq!(mesh.vertices[3].weights, [0.5, 0.5, 0.0, 0.0]);
+        assert_eq!(mesh.vertices[4].weights, [1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(mesh.vertices[5].joints, [0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn a_joint_past_the_skin_is_an_error() {
+        let json = skinned_json(
+            [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        assert!(load(&path).is_err());
     }
 }

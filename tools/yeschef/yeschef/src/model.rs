@@ -29,9 +29,9 @@ use yeschef_format::model::{
     self as container, Animation as FileAnimation, Channel as FileChannel, Mesh as FileMesh, World,
 };
 use yeschef_format::{
-    ANIMATION_NAME_BYTES, ChannelEntry, ClusterBounds, LIGHT_POINT, LIGHT_SPOT, LightEntry,
-    MeshCluster, MeshEntry, NO_DRIVER, NodeEntry, POINT_NAME_BYTES, POINT_SPAWN, POINT_TRIGGER,
-    PackedVertex, PointEntry,
+    ANIMATION_NAME_BYTES, ChannelEntry, ClusterBounds, JointEntry, LIGHT_POINT, LIGHT_SPOT,
+    LightEntry, MeshCluster, MeshEntry, NO_DRIVER, NodeEntry, POINT_NAME_BYTES, POINT_SPAWN,
+    POINT_TRIGGER, PackedVertex, PointEntry, SkinVertex,
 };
 
 /// Triangles per cluster, the `clusterlod` default for rasterization.
@@ -62,6 +62,8 @@ struct Baked {
     indices: Vec<u32>,
     /// Empty when the mesh is one LOD0 range.
     clusters: Vec<MeshCluster>,
+    /// One per vertex for a skinned mesh, else empty.
+    skin: Vec<SkinVertex>,
 }
 
 /// Replaces the vertices by one per triangle corner, each with its tangent.
@@ -238,6 +240,24 @@ fn pack_unorm8x4(v: [f32; 4]) -> u32 {
     byte(v[0]) | byte(v[1]) << 8 | byte(v[2]) << 16 | byte(v[3]) << 24
 }
 
+/// Four weights as unsigned normalized bytes that add up to 255, the first in
+/// the lowest. The weights are scaled to add up to 1 first. A vertex that no
+/// joint moves is 0.
+fn pack_weights(weights: [f32; 4]) -> u32 {
+    let sum: f32 = weights.iter().sum();
+    if sum.is_nan() || sum <= 0.0 {
+        return 0;
+    }
+    let mut bytes = weights.map(|w| (w / sum * 255.0).round() as i32);
+    // Rounding can miss 255 by a byte or two. The largest weight absorbs it.
+    let largest = (0..4).max_by_key(|&i| bytes[i]).unwrap_or(0);
+    bytes[largest] += 255 - bytes.iter().sum::<i32>();
+    bytes
+        .iter()
+        .enumerate()
+        .fold(0, |packed, (i, &byte)| packed | (byte as u32) << (8 * i))
+}
+
 /// x, y, z in 10 bits each and w in 2, in packed 2_10_10_10 bit order.
 fn pack_snorm_1010102(v: [f32; 4]) -> u32 {
     let bits = |f: f32, n: u32| (quantize_snorm(f, n) as u32) & ((1 << n) - 1);
@@ -254,12 +274,25 @@ fn prepare(mesh: &Mesh) -> Baked {
 
     // A cutout surface changes shape through its texture alpha when
     // simplified, so those meshes keep LOD0 only.
-    let clusters = if mesh.alpha_mode == AlphaMode::Opaque && !indices.is_empty() {
+    // A skinned mesh keeps LOD0 only: simplifying it would have to move the
+    // joint weights as well, and the cluster bounds are for one pose.
+    let clusters = if mesh.alpha_mode == AlphaMode::Opaque && !indices.is_empty() && !mesh.skinned {
         build_clusters(&mut vertices, &mut indices)
     } else {
         Vec::new()
     };
 
+    let skin = if mesh.skinned {
+        vertices
+            .iter()
+            .map(|v| SkinVertex {
+                joints: v.joints,
+                weights: pack_weights(v.weights),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let vertices = vertices
         .iter()
         .map(|v| PackedVertex {
@@ -274,6 +307,7 @@ fn prepare(mesh: &Mesh) -> Baked {
         vertices,
         indices,
         clusters,
+        skin,
     }
 }
 
@@ -384,6 +418,7 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
             indices: &baked.indices,
             clusters: &baked.clusters,
             instances,
+            skin: &baked.skin,
             entry: MeshEntry {
                 texture_index,
                 metallic_factor: mesh.metallic_factor,
@@ -413,6 +448,14 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
         .collect::<Result<Vec<_>>>()?;
     let lights: Vec<LightEntry> = model.lights.iter().map(light_entry).collect();
     let nodes: Vec<NodeEntry> = model.nodes.iter().map(node_entry).collect();
+    let joints: Vec<JointEntry> = model
+        .joints
+        .iter()
+        .map(|joint| JointEntry {
+            node: joint.node,
+            inverse_bind: joint.inverse_bind,
+        })
+        .collect();
     let channels: Vec<Vec<FileChannel>> = model
         .animations
         .iter()
@@ -437,6 +480,7 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
         lights: &lights,
         nodes: &nodes,
         animations: &animations,
+        joints: &joints,
     };
     let bytes = container::write(&meshes, &files, &world).map_err(anyhow::Error::msg)?;
     Ok(bytes)
@@ -769,5 +813,69 @@ mod tests {
         std::fs::write(&from, r#"{"asset":{"version":"2.0"}}"#).unwrap();
         let error = convert(&from, &dir.path().join("a.spnga")).unwrap_err();
         assert!(error.to_string().contains("no meshes"));
+    }
+
+    #[test]
+    fn weights_pack_to_bytes_that_add_up_to_255() {
+        assert_eq!(pack_weights([0.0; 4]), 0);
+        assert_eq!(pack_weights([1.0, 0.0, 0.0, 0.0]), 255);
+        // Thirds round to 85, 85 and 85, and the sum is exact.
+        let packed = pack_weights([1.0, 1.0, 1.0, 0.0]);
+        let bytes = packed.to_le_bytes();
+        assert_eq!(bytes.iter().map(|&b| u32::from(b)).sum::<u32>(), 255);
+        // Four equal weights round to 64 each, which is 256: one byte gives.
+        let bytes = pack_weights([0.25; 4]).to_le_bytes();
+        assert_eq!(bytes.iter().map(|&b| u32::from(b)).sum::<u32>(), 255);
+        // Weights that need scaling.
+        assert_eq!(pack_weights([2.0, 0.0, 0.0, 0.0]), 255);
+    }
+
+    #[test]
+    fn a_skinned_mesh_keeps_its_vertices_apart_and_has_no_lod() {
+        // Two vertices at the same place and the same normal, with different
+        // weights, must not weld into one.
+        let at = |weights: [f32; 4]| Vertex {
+            position: [0.0, 0.0, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            weights,
+            ..Vertex::default()
+        };
+        let mut mesh = grid(40);
+        mesh.vertices[0] = at([1.0, 0.0, 0.0, 0.0]);
+        mesh.vertices[1] = at([0.0, 1.0, 0.0, 0.0]);
+        mesh.vertices[1].joints = [1, 0, 0, 0];
+        mesh.skinned = true;
+        let model = Model {
+            meshes: vec![mesh],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        let entry = entry(&bytes, 0);
+
+        // One LOD0 range, though 3200 triangles would have a hierarchy.
+        assert_eq!(entry.cluster_count, 1);
+        assert_ne!(entry.skin_offset, 0);
+        let skin: Vec<SkinVertex> = (0..entry.vertex_count as usize)
+            .map(|i| {
+                let at = entry.skin_offset as usize + i * size_of::<SkinVertex>();
+                read(&bytes[at..at + size_of::<SkinVertex>()])
+            })
+            .collect();
+        assert!(skin.iter().any(|v| v.weights == 255 && v.joints[0] == 0));
+        assert!(
+            skin.iter()
+                .any(|v| v.weights == 255 << 8 && v.joints[0] == 1)
+        );
+        assert!(skin.iter().any(|v| v.weights == 0));
+    }
+
+    #[test]
+    fn a_mesh_with_no_skin_has_no_skin_table() {
+        let model = Model {
+            meshes: vec![grid(2)],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        assert_eq!(entry(&bytes, 0).skin_offset, 0);
     }
 }

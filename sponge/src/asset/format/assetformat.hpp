@@ -34,6 +34,7 @@ using LightEntry     = layout::LightEntry;
 using NodeEntry      = layout::NodeEntry;
 using AnimationEntry = layout::AnimationEntry;
 using ChannelEntry   = layout::ChannelEntry;
+using JointEntry     = layout::JointEntry;
 
 // The magic is eight bytes rather than a packed integer in the file: the tag
 // is five characters, and it reads as itself in a hex dump.
@@ -56,6 +57,12 @@ static_assert(offsetof(PackedVertex, tangent) ==
               offsetof(layout::PackedVertex, tangent));
 static_assert(offsetof(PackedVertex, color) ==
               offsetof(layout::PackedVertex, color));
+
+static_assert(sizeof(SkinVertex) == sizeof(layout::SkinVertex));
+static_assert(offsetof(SkinVertex, joints) ==
+              offsetof(layout::SkinVertex, joints));
+static_assert(offsetof(SkinVertex, weights) ==
+              offsetof(layout::SkinVertex, weights));
 
 static_assert(sizeof(ClusterBounds) == sizeof(layout::ClusterBounds));
 static_assert(offsetof(ClusterBounds, center) ==

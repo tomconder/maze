@@ -1,7 +1,7 @@
 //! Writing the model container, `.spnga`.
 //!
 //! Layout: the header, the mesh entries, the texture entries, the point and
-//! light entries, the node, animation and channel entries, then the collision
+//! light entries, the node, animation, channel and joint entries, then the collision
 //! and the key times and values of the channels, then each mesh's
 //! vertices, indices and clusters, then the textures. Every blob starts on a
 //! 16 byte boundary, so a reader can view the buffer in place. Offsets count
@@ -10,8 +10,8 @@
 
 use crate::{
     ANIMATION_NAME_BYTES, ASSET_MAGIC, ASSET_VERSION, AnimationEntry, AssetHeader, ChannelEntry,
-    ClusterBounds, LightEntry, MeshCluster, MeshEntry, NodeEntry, PackedVertex, PointEntry,
-    TextureEntry,
+    ClusterBounds, JointEntry, LightEntry, MeshCluster, MeshEntry, NodeEntry, PackedVertex,
+    PointEntry, SkinVertex, TextureEntry,
 };
 
 const BLOB_ALIGNMENT: usize = 16;
@@ -26,6 +26,8 @@ pub struct Mesh<'a> {
     /// Column major model matrices. Empty means the vertices are already in
     /// world space.
     pub instances: &'a [[f32; 16]],
+    /// One per vertex, or empty for a mesh no joint moves.
+    pub skin: &'a [SkinVertex],
     pub entry: MeshEntry,
 }
 
@@ -45,7 +47,8 @@ pub struct Animation<'a> {
 }
 
 /// What a model has besides meshes: a triangle list for collision, in world
-/// space, its named points and its lights, and its nodes and animation clips.
+/// space, its named points and its lights, its nodes and animation clips, and
+/// the joints of its skins.
 #[derive(Default)]
 pub struct World<'a> {
     pub collision_positions: &'a [[f32; 3]],
@@ -54,6 +57,7 @@ pub struct World<'a> {
     pub lights: &'a [LightEntry],
     pub nodes: &'a [NodeEntry],
     pub animations: &'a [Animation<'a>],
+    pub joints: &'a [JointEntry],
 }
 
 fn align(out: &mut Vec<u8>) {
@@ -91,6 +95,7 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
         node_count: count(world.nodes.len())?,
         animation_count: count(world.animations.len())?,
         channel_count: count(channel_total)?,
+        joint_count: count(world.joints.len())?,
         ..AssetHeader::default()
     };
     let tables = size_of::<AssetHeader>()
@@ -100,7 +105,8 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
         + size_of_val(world.lights)
         + size_of_val(world.nodes)
         + size_of::<AnimationEntry>() * world.animations.len()
-        + size_of::<ChannelEntry>() * channel_total;
+        + size_of::<ChannelEntry>() * channel_total
+        + size_of_val(world.joints);
     let mut out = vec![0u8; tables];
     header.collision_vertex_offset =
         blob(&mut out, bytemuck::cast_slice(world.collision_positions))?;
@@ -157,6 +163,11 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
                 blob(&mut out, bytemuck::cast_slice(mesh.instances))?
             },
             instance_count: count(mesh.instances.len())?,
+            skin_offset: if mesh.skin.is_empty() {
+                0
+            } else {
+                blob(&mut out, bytemuck::cast_slice(mesh.skin))?
+            },
             ..mesh.entry
         });
     }
@@ -181,7 +192,9 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
     out[nodes_at..animations_at].copy_from_slice(bytemuck::cast_slice(world.nodes));
     let channels_at = animations_at + size_of::<AnimationEntry>() * animation_entries.len();
     out[animations_at..channels_at].copy_from_slice(bytemuck::cast_slice(&animation_entries));
-    out[channels_at..tables].copy_from_slice(bytemuck::cast_slice(&channel_entries));
+    let joints_at = channels_at + size_of::<ChannelEntry>() * channel_entries.len();
+    out[channels_at..joints_at].copy_from_slice(bytemuck::cast_slice(&channel_entries));
+    out[joints_at..tables].copy_from_slice(bytemuck::cast_slice(world.joints));
     Ok(out)
 }
 
@@ -326,6 +339,7 @@ mod tests {
             indices: &indices,
             clusters: &[],
             instances: &[],
+            skin: &[],
             entry: MeshEntry {
                 texture_index: [0, -1, -1, -1, -1, -1],
                 roughness_factor: 0.25,
@@ -378,5 +392,59 @@ mod tests {
             &bytes[entry.offset as usize..][..entry.size as usize],
             texture
         );
+    }
+
+    #[test]
+    fn skin_vertices_and_joints_are_stored() {
+        let vertices = [vertex(1.0), vertex(2.0)];
+        let indices = [0u32, 1, 0];
+        let skin = [
+            SkinVertex {
+                joints: [1, 2, 0, 0],
+                weights: 0x0000_80FF,
+            },
+            SkinVertex::default(),
+        ];
+        let mesh = Mesh {
+            vertices: &vertices,
+            indices: &indices,
+            clusters: &[],
+            instances: &[],
+            skin: &skin,
+            entry: MeshEntry::default(),
+        };
+        let joints = [
+            JointEntry {
+                node: 4,
+                inverse_bind: [1.0; 16],
+            },
+            JointEntry {
+                node: 5,
+                inverse_bind: [2.0; 16],
+            },
+        ];
+        let world = World {
+            joints: &joints,
+            ..World::default()
+        };
+        let bytes = write(&[mesh], &[], &world).unwrap();
+
+        let header: AssetHeader = bytemuck::pod_read_unaligned(&bytes[..size_of::<AssetHeader>()]);
+        assert_eq!(header.joint_count, 2);
+        let at = size_of::<AssetHeader>() + size_of::<MeshEntry>();
+        let second: JointEntry = bytemuck::pod_read_unaligned(
+            &bytes[at + size_of::<JointEntry>()..][..size_of::<JointEntry>()],
+        );
+        assert_eq!(second, joints[1]);
+
+        let entry: MeshEntry = bytemuck::pod_read_unaligned(
+            &bytes[size_of::<AssetHeader>()..][..size_of::<MeshEntry>()],
+        );
+        assert_ne!(entry.skin_offset, 0);
+        assert_eq!(entry.skin_offset % 16, 0);
+        let read: SkinVertex = bytemuck::pod_read_unaligned(
+            &bytes[entry.skin_offset as usize..][..size_of::<SkinVertex>()],
+        );
+        assert_eq!(read, skin[0]);
     }
 }

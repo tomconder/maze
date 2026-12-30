@@ -1,0 +1,33 @@
+# Khronos Fox: a skinned fox with 24 joints and the clips Survey, Walk and Run. The file is about 100 times too big, so the object is scaled down. Load it with --capture-scene=gltffox (debug builds).
+
+camera:
+  position: [0.0, 1.5, 6.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: -6.0
+
+lighting:
+  ambient:
+    strength: 0.4
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.4, -1.0, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: floor
+    path: /models/floor.spnga
+    scale: [0.2, 1.0, 0.2]
+
+  - name: gltffox
+    path: /models/fox.spnga
+    scale: [0.03, 0.03, 0.03]
+    animation:
+      clip: Run
+      mode: loop

@@ -1,0 +1,33 @@
+# Khronos SimpleSkin: a tube of ten vertices with two joints, the second bends it. Load it with --capture-scene=gltfsimpleskin (debug builds).
+
+camera:
+  position: [0.0, 1.0, 6.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: 0.0
+
+lighting:
+  ambient:
+    strength: 0.4
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.4, -1.0, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: floor
+    path: /models/floor.spnga
+    scale: [0.2, 1.0, 0.2]
+
+  - name: gltfsimpleskin
+    path: /models/simpleskin.spnga
+    scale: [1.0, 1.0, 1.0]
+    animation:
+      clip: animation0
+      mode: loop
