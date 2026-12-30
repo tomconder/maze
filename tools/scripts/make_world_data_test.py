@@ -1,7 +1,7 @@
 """Writes the glTF binary used by assets/scenes/worlddata.yaml.
 
 It holds what a game world needs besides drawn meshes, named by the
-conventions in docs/gltf-plan.md:
+conventions of the glTF importer (tools/yeschef/yeschef/src/import.rs):
   floor, wall    drawn scenery.
   floor_col      collision for the floor, the same mesh as floor.
   wall_col       collision for the wall, a bigger box than the wall, so a

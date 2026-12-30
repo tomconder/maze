@@ -25,7 +25,7 @@ models:
   - source: models/gltf/worlddata/world.glb
     output: models/world.spnga
     debug: true
-  # glTF Sample Assets, for the checks in docs/gltf-plan.md. Each has a
+  # glTF Sample Assets, for the glTF importer checks. Each has a
   # scene: gltfemissive, gltfnormal and gltfnegativescale.
   - source: models/gltf/emissivestrengthtest/EmissiveStrengthTest.glb
     output: models/emissivestrengthtest.spnga
