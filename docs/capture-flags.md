@@ -19,7 +19,8 @@ maze.exe --capture-frames=600 --dump-nan-stats
   `bloom` stages hold radiance and are float `capture_<stage>_last.pfm`; the
   0 to 1 stages (`tonemap`, `taa`, `backbuffer`) are 8-bit
   `capture_<stage>_last.png`. A missing, zero or non-numeric N leaves the
-  normal start.
+  normal start. Animations advance by a fixed 1/60 s each update, so frame N
+  shows the same pose on every run.
 * `--dump-nan-stats`: scans every stage on every frame and writes
   `capture_stats.txt` (NaN, Inf, values over 1000, bright and dark specks,
   highest finite value, first hit), `capture_specks.txt` (frame and pixel of

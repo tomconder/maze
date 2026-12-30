@@ -329,6 +329,19 @@ private:
     std::vector<sponge::render::ClusteredLights::LightSource> modelLights;
     void collectModelLights();
 
+    // A clip that plays on one object, from the start of the scene.
+    struct ObjectAnimation {
+        size_t               object = 0;
+        uint32_t             clip   = 0;
+        scene::AnimationMode mode   = scene::AnimationMode::Loop;
+        float                time   = 0.F;
+    };
+    std::vector<ObjectAnimation> animations;
+    // Finds the clip of each animated object in its model.
+    void resolveAnimations();
+    // Moves each clip on by `seconds` and poses its model. No GPU call.
+    void updateAnimations(double seconds);
+
     std::atomic<int32_t> screenWidth{ 0 };
     std::atomic<int32_t> screenHeight{ 0 };
 

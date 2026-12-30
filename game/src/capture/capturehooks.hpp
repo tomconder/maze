@@ -62,6 +62,10 @@ public:
     // Start of onUpdate(): moves the camera whatever the UI holds, so the run
     // does not measure a still camera.
     void beforeUpdate(layer::MazeLayer& layer) const;
+    // The time an animation advances by in one update. A frame capture uses a
+    // fixed step, so the pose of each captured frame does not depend on how
+    // fast the run goes.
+    double animationStep(double elapsed) const;
     // Render thread, start of a frame.
     bool wantsGpuTimer() const;
     // The render scale a capture run forces, in percent. 0 keeps the setting.

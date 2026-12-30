@@ -51,9 +51,12 @@ public:
         return {};
     }
 
-    void setUp(Maze&) {}
-    void startLoad(Maze&) {}
-    void beforeUpdate(layer::MazeLayer&) {}
+    void   setUp(Maze&) {}
+    void   startLoad(Maze&) {}
+    void   beforeUpdate(layer::MazeLayer&) {}
+    double animationStep(const double elapsed) const {
+        return elapsed;
+    }
     bool wantsGpuTimer() const {
         return false;
     }

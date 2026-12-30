@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -40,6 +41,11 @@ constexpr uint32_t colorLoc    = 4;
 
 // Binding of the instance matrices in the mesh vertex shaders.
 constexpr uint32_t instanceBinding = 11;
+
+// A clip is sampled this often to find the space its meshes move through, and
+// no more than maxSweepSamples times.
+constexpr float    sweepStep       = 1.F / 30.F;
+constexpr uint32_t maxSweepSamples = 600;
 
 // The most instances in one tile. A tile has one bounds box, one frustum and
 // occlusion test and one LOD cut, so smaller tiles cull and cut finer and
@@ -99,13 +105,17 @@ namespace sponge::render {
 using gpu::AssetManager;
 
 Model::Model(std::vector<std::shared_ptr<Mesh>>&& builtMeshes,
-             sponge::asset::ModelWorld            modelWorld) :
+             sponge::asset::ModelWorld            modelWorld,
+             sponge::asset::ModelAnimation        modelAnimation) :
     world(std::move(modelWorld)) {
     for (const auto& mesh : builtMeshes) {
         numIndices += mesh->getNumIndices();
         numVertices += mesh->getNumVertices();
     }
     meshes = std::move(builtMeshes);
+    if (!modelAnimation.clips.empty()) {
+        animator = std::make_unique<Animator>(std::move(modelAnimation));
+    }
     packMeshes();
 }
 
@@ -159,8 +169,28 @@ void Model::packMeshes() {
         const auto instances = mesh->getInstances();
         mesh->setInstanceRange(static_cast<uint32_t>(matrices.size()),
                                static_cast<uint32_t>(instances.size()));
+        if (animator && mesh->getDriverNode() && instances.size() == 1) {
+            moving.push_back(
+                { .mesh = static_cast<size_t>(&mesh - meshes.data()),
+                  .node = *mesh->getDriverNode(),
+                  .slot = mesh->getFirstInstance(),
+                  .rest = instances[0] });
+        }
         matrices.insert(matrices.end(), instances.begin(), instances.end());
         mesh->freeInstances();
+    }
+    matrixCount = static_cast<uint32_t>(matrices.size());
+    if (!moving.empty()) {
+        for (const auto& mover : moving) {
+            movingNodes.push_back(mover.node);
+        }
+        poses.resize(moving.size());
+        // The previous pose is the pose at rest until the first poseAt().
+        matrixHistory = matrices;
+        matrixHistory.insert(matrixHistory.end(), matrices.begin(),
+                             matrices.end());
+        matrices = matrixHistory;
+        sweepMovingBounds();
     }
     instanceBuffer =
         std::make_unique<gpu::SSBO>(matrices.size() * sizeof(glm::mat4));
@@ -180,6 +210,46 @@ void Model::packMeshes() {
                             offsetof(sponge::asset::PackedVertex, tangent));
     vao->addColorAttribute(colorLoc,
                            offsetof(sponge::asset::PackedVertex, color));
+}
+
+void Model::sweepMovingBounds() {
+    for (uint32_t clip = 0; clip < animator->clipCount(); clip++) {
+        const auto duration = animator->duration(clip);
+        const auto samples  = std::clamp(
+            static_cast<uint32_t>(std::ceil(duration / sweepStep)) + 1U, 2U,
+            maxSweepSamples);
+        for (uint32_t sample = 0; sample < samples; sample++) {
+            const auto time = duration * static_cast<float>(sample) /
+                              static_cast<float>(samples - 1);
+            animator->pose(clip, time, movingNodes, poses);
+            for (size_t i = 0; i < moving.size(); i++) {
+                const glm::mat4 placed = poses[i] * moving[i].rest;
+                meshes[moving[i].mesh]->sweepInstances({ &placed, 1 });
+            }
+        }
+    }
+}
+
+void Model::poseAt(const uint32_t clip, const float time) {
+    if (moving.empty()) {
+        return;
+    }
+    animator->pose(clip, time, movingNodes, poses);
+    const auto current  = matrixHistory.begin();
+    const auto previous = current + matrixCount;
+    std::copy(current, previous, previous);
+    for (size_t i = 0; i < moving.size(); i++) {
+        matrixHistory[moving[i].slot] = poses[i] * moving[i].rest;
+    }
+    poseMoved = !std::equal(current, previous, previous);
+}
+
+void Model::uploadPose() const {
+    if (moving.empty()) {
+        return;
+    }
+    instanceBuffer->update(matrixHistory.data(),
+                           matrixHistory.size() * sizeof(glm::mat4));
 }
 
 ModelData Model::parse(const ModelCreateInfo& createInfo) {
@@ -266,6 +336,9 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
     mesh->setClusters(std::move(clusters));
     if (!parsedMesh.instances.empty()) {
         mesh->setInstances(std::move(parsedMesh.instances));
+    }
+    if (parsedMesh.driverNode) {
+        mesh->setDriverNode(*parsedMesh.driverNode);
     }
     return mesh;
 }

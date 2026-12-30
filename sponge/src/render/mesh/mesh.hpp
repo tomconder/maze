@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -146,6 +147,20 @@ public:
         firstInstance = first;
         instanceCount = count;
     }
+    uint32_t getFirstInstance() const {
+        return firstInstance;
+    }
+    // The animation node that moves this mesh. The mesh has one instance, its
+    // matrix at rest.
+    void setDriverNode(const uint32_t node) {
+        driverNode = node;
+    }
+    std::optional<uint32_t> getDriverNode() const {
+        return driverNode;
+    }
+    // Grows the bounds and the scale to hold the mesh placed by each of
+    // `placements`, so culling keeps the mesh while it moves.
+    void sweepInstances(std::span<const glm::mat4> placements);
     void freeInstances() {
         std::vector<glm::mat4>().swap(instances);
     }
@@ -177,6 +192,7 @@ private:
     uint32_t                                instanceCount = 1;
     bool                                    instanced     = false;
     float                                   instanceScale = 1.F;
+    std::optional<uint32_t>                 driverNode;
 
     static constexpr std::string_view   shaderName = "mesh";
     static uint32_t                     meshProgramId;

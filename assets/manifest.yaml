@@ -58,6 +58,9 @@ models:
   - source: models/gltf/texturetransformtest/TextureTransformTest.gltf
     output: models/texturetransformtest.spnga
     debug: true
+  - source: models/gltf/animationtest/AnimationTest.gltf
+    output: models/animationtest.spnga
+    debug: true
   - source: models/gltf/texturesettingstest/TextureSettingsTest.glb
     output: models/texturesettingstest.spnga
     debug: true
@@ -107,6 +110,9 @@ scenes:
     debug: true
   - source: scenes/gltfalphablend.yaml
     output: scenes/gltfalphablend.yaml
+    debug: true
+  - source: scenes/gltfanimation.yaml
+    output: scenes/gltfanimation.yaml
     debug: true
   - source: scenes/gltftexturetransform.yaml
     output: scenes/gltftexturetransform.yaml

@@ -1,0 +1,183 @@
+#include "render/mesh/animator.hpp"
+
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+using sponge::asset::AnimationChannel;
+using sponge::asset::ChannelPath;
+using sponge::asset::Interpolation;
+
+constexpr size_t vectorWidth   = 3;
+constexpr size_t rotationWidth = 4;
+// A cubic spline key holds the in tangent, the value and the out tangent.
+constexpr size_t splineInTangent  = 0;
+constexpr size_t splineValue      = 1;
+constexpr size_t splineOutTangent = 2;
+constexpr size_t splineParts      = 3;
+
+size_t width(const ChannelPath path) {
+    return path == ChannelPath::Rotation ? rotationWidth : vectorWidth;
+}
+
+// Four floats of a key part: x y z w for a rotation, x y z and 0 else.
+glm::vec4 read(const AnimationChannel& channel, const size_t key,
+               const size_t part) {
+    const auto  w     = width(channel.path);
+    const auto  parts = channel.interpolation == Interpolation::CubicSpline ?
+                            splineParts :
+                            size_t{ 1 };
+    const auto* at    = channel.values.data() + (((key * parts) + part) * w);
+    return { at[0], at[1], at[2], w == rotationWidth ? at[3] : 0.F };
+}
+
+// The value of a channel at `time`, as four floats.
+glm::vec4 sample(const AnimationChannel& channel, const float time) {
+    const auto&  times = channel.times;
+    const bool   cubic = channel.interpolation == Interpolation::CubicSpline;
+    const size_t value = cubic ? splineValue : 0;
+    if (times.size() == 1 || time <= times.front()) {
+        return read(channel, 0, value);
+    }
+    if (time >= times.back()) {
+        return read(channel, times.size() - 1, value);
+    }
+
+    const auto next = static_cast<size_t>(
+        std::distance(times.begin(), std::ranges::upper_bound(times, time)));
+    const auto first = next - 1;
+    const auto span  = times[next] - times[first];
+    if (channel.interpolation == Interpolation::Step || span <= 0.F) {
+        return read(channel, first, value);
+    }
+    const auto u = (time - times[first]) / span;
+
+    const bool rotation = channel.path == ChannelPath::Rotation;
+    if (channel.interpolation == Interpolation::Linear) {
+        const auto a = read(channel, first, value);
+        const auto b = read(channel, next, value);
+        if (!rotation) {
+            return glm::mix(a, b, u);
+        }
+        const auto q = glm::slerp(glm::quat(a.w, a.x, a.y, a.z),
+                                  glm::quat(b.w, b.x, b.y, b.z), u);
+        return { q.x, q.y, q.z, q.w };
+    }
+
+    // The Hermite spline of the glTF specification. The tangents are per
+    // second, so they scale by the time between the keys.
+    const auto p0 = read(channel, first, splineValue);
+    const auto m0 = read(channel, first, splineOutTangent) * span;
+    const auto p1 = read(channel, next, splineValue);
+    const auto m1 = read(channel, next, splineInTangent) * span;
+    const auto u2 = u * u;
+    const auto u3 = u2 * u;
+    const auto v  = (((2.F * u3) - (3.F * u2) + 1.F) * p0) +
+                    ((u3 - (2.F * u2) + u) * m0) +
+                    (((-2.F * u3) + (3.F * u2)) * p1) + ((u3 - u2) * m1);
+    if (!rotation) {
+        return v;
+    }
+    const auto q = glm::normalize(glm::quat(v.w, v.x, v.y, v.z));
+    return { q.x, q.y, q.z, q.w };
+}
+}  // namespace
+
+namespace sponge::render {
+
+Animator::Animator(sponge::asset::ModelAnimation modelAnimation) :
+    animation(std::move(modelAnimation)) {
+    std::vector<glm::vec3> translations;
+    std::vector<glm::quat> rotations;
+    std::vector<glm::vec3> scales;
+    for (const auto& node : animation.nodes) {
+        translations.push_back(node.translation);
+        rotations.push_back(node.rotation);
+        scales.push_back(node.scale);
+    }
+    restInverse.reserve(animation.nodes.size());
+    for (uint32_t i = 0; i < animation.nodes.size(); i++) {
+        restInverse.push_back(
+            glm::inverse(world(i, translations, rotations, scales)));
+    }
+}
+
+std::optional<uint32_t> Animator::findClip(const std::string_view name) const {
+    for (uint32_t i = 0; i < animation.clips.size(); i++) {
+        if (animation.clips[i].name == name) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+float Animator::duration(const uint32_t clip) const {
+    return animation.clips[clip].duration;
+}
+
+glm::mat4 Animator::world(const uint32_t                   node,
+                          const std::span<const glm::vec3> translations,
+                          const std::span<const glm::quat> rotations,
+                          const std::span<const glm::vec3> scales) const {
+    auto matrix = glm::mat4(1.F);
+    // The parent chain has no loop: the reader checked it.
+    for (auto at = static_cast<int32_t>(node); at >= 0;
+         at      = animation.nodes[static_cast<size_t>(at)].parent) {
+        const auto i     = static_cast<size_t>(at);
+        const auto local = glm::translate(glm::mat4(1.F), translations[i]) *
+                           glm::mat4_cast(rotations[i]) *
+                           glm::scale(glm::mat4(1.F), scales[i]);
+        matrix           = local * matrix;
+    }
+    return matrix;
+}
+
+void Animator::pose(const uint32_t clip, const float time,
+                    const std::span<const uint32_t> nodes,
+                    const std::span<glm::mat4>      out) const {
+    std::vector<glm::vec3> translations;
+    std::vector<glm::quat> rotations;
+    std::vector<glm::vec3> scales;
+    translations.reserve(animation.nodes.size());
+    rotations.reserve(animation.nodes.size());
+    scales.reserve(animation.nodes.size());
+    for (const auto& node : animation.nodes) {
+        translations.push_back(node.translation);
+        rotations.push_back(node.rotation);
+        scales.push_back(node.scale);
+    }
+
+    for (const auto& channel : animation.clips[clip].channels) {
+        const auto value = sample(channel, time);
+        switch (channel.path) {
+            case ChannelPath::Translation:
+                translations[channel.node] = glm::vec3(value);
+                break;
+            case ChannelPath::Rotation:
+                rotations[channel.node] =
+                    glm::quat(value.w, value.x, value.y, value.z);
+                break;
+            case ChannelPath::Scale:
+                scales[channel.node] = glm::vec3(value);
+                break;
+        }
+    }
+
+    for (size_t i = 0; i < nodes.size(); i++) {
+        out[i] = world(nodes[i], translations, rotations, scales) *
+                 restInverse[nodes[i]];
+    }
+}
+
+}  // namespace sponge::render
