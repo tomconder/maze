@@ -61,6 +61,9 @@ models:
   - source: models/gltf/animationtest/AnimationTest.gltf
     output: models/animationtest.spnga
     debug: true
+  - source: models/gltf/interpolationtest/InterpolationTest.gltf
+    output: models/interpolationtest.spnga
+    debug: true
   - source: models/gltf/texturesettingstest/TextureSettingsTest.glb
     output: models/texturesettingstest.spnga
     debug: true
@@ -113,6 +116,9 @@ scenes:
     debug: true
   - source: scenes/gltfanimation.yaml
     output: scenes/gltfanimation.yaml
+    debug: true
+  - source: scenes/gltfinterpolation.yaml
+    output: scenes/gltfinterpolation.yaml
     debug: true
   - source: scenes/gltftexturetransform.yaml
     output: scenes/gltftexturetransform.yaml
@@ -186,6 +192,8 @@ licenses:
     files: [models/gltf/texturetransformtest/LICENSE.md]
   - name: Texture Settings Test
     files: [models/gltf/texturesettingstest/LICENSE.md]
+  - name: Interpolation Test
+    files: [models/gltf/interpolationtest/LICENSE.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts

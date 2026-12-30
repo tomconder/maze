@@ -123,6 +123,8 @@ Node animation, as built:
 
 Done when: `InterpolationTest`, `SimpleSkin` and `Fox` play correctly, with no TAA ghosting and no stale shadows.
 
+`InterpolationTest` is in (`--capture-scene=gltfinterpolation`). A scene object plays one clip, so it shows one of the nine clips. `SimpleSkin` and `Fox` wait for skinning.
+
 ## Not planned
 
 * `KHR_texture_basisu`: textures are already baked to BC7 and BC5 in KTX2. Basis Universal would only make the source files smaller, and it would compress each texture twice.
