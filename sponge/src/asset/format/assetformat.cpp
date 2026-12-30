@@ -80,10 +80,19 @@ const Header* validate(const std::span<const uint8_t> bytes,
     return header;
 }
 
-// The floats of one channel value: 3 for a translation or a scale, 4 for a
-// rotation.
-size_t channelWidth(const uint32_t path) {
-    return path == sponge::asset::layout::CHANNEL_ROTATION ? 4 : 3;
+// Whether a channel of this path may have this many floats in a value: 3 for
+// a translation or a scale, 4 for a rotation, and for weights one to the most
+// targets a mesh has.
+bool channelWidthFits(const uint32_t path, const uint32_t width) {
+    namespace layout = sponge::asset::layout;
+    switch (path) {
+        case layout::CHANNEL_ROTATION:
+            return width == 4;
+        case layout::CHANNEL_WEIGHTS:
+            return width >= 1 && width <= layout::MAX_MORPH_TARGETS;
+        default:
+            return width == 3;
+    }
 }
 
 // Copies `count` floats at `offset` out of the file. False when they run
@@ -169,7 +178,8 @@ bool readAnimation(
         for (uint32_t c = 0; c < entry.channelCount; c++) {
             const auto& channelEntry = channels[entry.firstChannel + c];
             if (channelEntry.node >= nodes.size() ||
-                channelEntry.path > layout::CHANNEL_SCALE ||
+                channelEntry.path > layout::CHANNEL_WEIGHTS ||
+                !channelWidthFits(channelEntry.path, channelEntry.width) ||
                 channelEntry.interpolation >
                     layout::INTERPOLATION_CUBIC_SPLINE ||
                 channelEntry.keyCount == 0) {
@@ -177,13 +187,13 @@ bool readAnimation(
                                     i, path);
                 return false;
             }
-            const bool cubic = channelEntry.interpolation ==
-                               layout::INTERPOLATION_CUBIC_SPLINE;
-            const auto valuesPerKey =
-                channelWidth(channelEntry.path) * (cubic ? 3U : 1U);
-            auto& channel = clip.channels[c];
-            channel.node  = channelEntry.node;
+            const bool cubic        = channelEntry.interpolation ==
+                                      layout::INTERPOLATION_CUBIC_SPLINE;
+            const auto valuesPerKey = channelEntry.width * (cubic ? 3U : 1U);
+            auto&      channel      = clip.channels[c];
+            channel.node            = channelEntry.node;
             channel.path  = static_cast<ChannelPath>(channelEntry.path);
+            channel.width = channelEntry.width;
             channel.interpolation =
                 static_cast<Interpolation>(channelEntry.interpolation);
             if ((cubic && channelEntry.keyCount < 2) ||
@@ -433,6 +443,27 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
                     fmt::format("Baked mesh {} has a bad joint: {}", i, path);
                 return {};
             }
+        }
+
+        if (entry.morphOffset != 0) {
+            const auto targets = entry.morphTargetCount;
+            const auto morphBytes =
+                uint64_t{ entry.vertexCount } * targets * sizeof(MorphDelta);
+            if (targets == 0 || targets > sponge::asset::maxMorphTargets ||
+                entry.morphOffset + morphBytes > bytes.size() ||
+                entry.morphNode < 0 ||
+                std::cmp_greater_equal(entry.morphNode, header->nodeCount)) {
+                error =
+                    fmt::format("Baked mesh {} has a bad morph: {}", i, path);
+                return {};
+            }
+            mesh.morphNode    = static_cast<uint32_t>(entry.morphNode);
+            mesh.morphTargets = targets;
+            std::copy_n(entry.morphWeights, sponge::asset::maxMorphTargets,
+                        mesh.morphWeights.begin());
+            mesh.morphDeltas.resize(uint64_t{ entry.vertexCount } * targets);
+            std::memcpy(mesh.morphDeltas.data(),
+                        bytes.data() + entry.morphOffset, morphBytes);
         }
 
         if (entry.driverNode == layout::NO_DRIVER) {

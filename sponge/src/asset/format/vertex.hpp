@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace sponge::asset {
@@ -27,5 +28,17 @@ struct PackedVertex {
 struct SkinVertex {
     std::array<uint16_t, 4> joints;
     uint32_t                weights;
+};
+
+// The most morph targets a mesh has.
+inline constexpr size_t maxMorphTargets = 4;
+
+// How one morph target moves one vertex: the vertex is weight times this
+// further along. A mesh with morph targets stores one of these for each target
+// of each vertex, the targets of one vertex together, in the order of its
+// PackedVertex array. normal is added to the normal, which is then normalized.
+struct MorphDelta {
+    glm::vec3 position;
+    glm::vec3 normal;
 };
 }  // namespace sponge::asset

@@ -37,7 +37,8 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use yeschef_format::{
-    MeshUvTransforms, UvTransform, WRAP_CLAMP_TO_EDGE, WRAP_MIRRORED_REPEAT, WRAP_REPEAT,
+    MAX_MORPH_TARGETS, MeshUvTransforms, MorphDelta, UvTransform, WRAP_CLAMP_TO_EDGE,
+    WRAP_MIRRORED_REPEAT, WRAP_REPEAT,
 };
 
 const TEXTURE_TRANSFORM: &str = "KHR_texture_transform";
@@ -72,6 +73,9 @@ pub struct Vertex {
     pub joints: [u16; 4],
     /// Add up to 1, or all 0 for a vertex no joint moves.
     pub weights: [f32; 4],
+    /// What each morph target of the mesh adds, in the space of the vertex. All
+    /// 0 for a mesh whose weights no channel animates.
+    pub morph: [MorphDelta; MAX_MORPH_TARGETS],
 }
 
 impl Default for Vertex {
@@ -84,6 +88,7 @@ impl Default for Vertex {
             color: [1.0; 4],
             joints: [0; 4],
             weights: [0.0; 4],
+            morph: [MorphDelta::default(); MAX_MORPH_TARGETS],
         }
     }
 }
@@ -180,6 +185,11 @@ pub struct Mesh {
     /// The vertices carry joints and weights. They are in the space the joints
     /// work in, with one instance, the identity.
     pub skinned: bool,
+    /// The node whose weights the animations drive. The vertices carry one
+    /// offset per weight. Unlike `driver` it is set for a skinned mesh too.
+    pub morph_node: Option<u32>,
+    /// The weights at rest, one per morph target.
+    pub morph_weights: Vec<f32>,
 }
 
 impl Default for Mesh {
@@ -213,6 +223,8 @@ impl Default for Mesh {
             instances: Vec::new(),
             driver: None,
             skinned: false,
+            morph_node: None,
+            morph_weights: Vec::new(),
         }
     }
 }
@@ -280,6 +292,7 @@ pub enum ChannelPath {
     Translation = 0,
     Rotation = 1,
     Scale = 2,
+    Weights = 3,
 }
 
 /// How a channel goes between keys. The values are the format's
@@ -299,9 +312,12 @@ pub struct Channel {
     pub interpolation: Interpolation,
     /// Seconds, rising.
     pub times: Vec<f32>,
-    /// Three floats a key for a translation or a scale, four for a rotation.
-    /// A cubic spline has three of those a key: in tangent, value, out tangent.
+    /// `width` floats a key. A cubic spline has three of those a key: in
+    /// tangent, value, out tangent.
     pub values: Vec<f32>,
+    /// 3 for a translation or a scale, 4 for a rotation, and for weights the
+    /// number of morph targets of the node's mesh.
+    pub width: u32,
 }
 
 /// A clip: channels that play together.
@@ -451,7 +467,9 @@ pub fn load(path: &Path) -> Result<Model> {
     let animations = read_animations(&gltf, &buffers, path)?;
     let driven = driven_nodes(&animations, &parent);
     let (joints, skins) = read_skins(&gltf, &buffers)?;
+    let weighted = weighted_nodes(&animations, parent.len());
     let read_collision = || -> Result<Vec<Mesh>> {
+        let fixed = MorphWeights::Fixed(Vec::new());
         let primitives: Vec<_> = gltf
             .nodes()
             .filter(is_collision)
@@ -461,12 +479,12 @@ pub fn load(path: &Path) -> Result<Model> {
         let parsed = primitives
             .par_iter()
             .map(|(world, primitive)| {
-                parse_primitive(primitive, world, None, &[], &gltf, &buffers, path)
+                parse_primitive(primitive, world, None, &fixed, &gltf, &buffers, path)
             })
             .collect::<Result<Vec<_>>>()?;
         Ok(parsed.into_iter().flatten().collect())
     };
-    let mut meshes = read_drawn(&gltf, &world, &driven, &skins, &buffers, path)?;
+    let mut meshes = read_drawn(&gltf, &world, &driven, &weighted, &skins, &buffers, path)?;
     let collision = merge_collision(&read_collision()?);
     let points = named_points(&gltf, &world);
     let lights = punctual_lights(&gltf, &world, path);
@@ -685,6 +703,34 @@ fn placements(
         .collect())
 }
 
+/// What a primitive does with the weights of its morph targets.
+#[derive(Clone, Debug)]
+enum MorphWeights {
+    /// No animation changes the weights. The targets are added to the
+    /// attributes once, here.
+    Fixed(Vec<f32>),
+    /// A channel drives the weights of `node`. The vertices carry the
+    /// offsets, and the weights given are those at rest.
+    Animated { node: u32, weights: Vec<f32> },
+}
+
+/// The weights of the morph targets that `node` gives its mesh.
+fn morph_weights(node: &gltf::Node, mesh: &gltf::Mesh, weighted: &[bool]) -> MorphWeights {
+    let mut weights = node
+        .weights()
+        .or(mesh.weights())
+        .unwrap_or_default()
+        .to_vec();
+    if !weighted[node.index()] {
+        return MorphWeights::Fixed(weights);
+    }
+    weights.resize(morph_target_count(node), 0.0);
+    MorphWeights::Animated {
+        node: node.index() as u32,
+        weights,
+    }
+}
+
 /// Every drawn mesh. A glTF mesh that several nodes use, or that a node
 /// instances, is read once in model space with one matrix per placement. The
 /// matrices that mirror get their own copy with the winding flipped, so every
@@ -695,20 +741,21 @@ fn read_drawn(
     document: &gltf::Document,
     world: &[Mat4],
     driven: &[bool],
+    weighted: &[bool],
     skins: &[SkinRange],
     buffers: &[Vec<u8>],
     path: &Path,
 ) -> Result<Vec<Mesh>> {
     let mut by_mesh: IndexMap<(usize, Vec<u32>), Vec<Mat4>> = IndexMap::new();
-    let mut moving: Vec<(usize, Mat4, u32, Vec<f32>)> = Vec::new();
-    let mut skinned: Vec<(usize, SkinRange, Vec<f32>)> = Vec::new();
+    let mut moving: Vec<(usize, Mat4, u32, MorphWeights)> = Vec::new();
+    let mut skinned: Vec<(usize, SkinRange, MorphWeights)> = Vec::new();
     for node in document.nodes().filter(|node| !is_collision(node)) {
         let Some(mesh) = node.mesh() else {
             continue;
         };
-        let weights = node.weights().or(mesh.weights()).unwrap_or_default();
+        let morph = morph_weights(&node, &mesh, weighted);
         if let Some(skin) = node.skin() {
-            skinned.push((mesh.index(), skins[skin.index()], weights.to_vec()));
+            skinned.push((mesh.index(), skins[skin.index()], morph));
             continue;
         }
         let matrices = placements(&node, &world[node.index()], document, buffers)?;
@@ -717,11 +764,14 @@ fn read_drawn(
             moving.extend(
                 matrices
                     .into_iter()
-                    .map(|matrix| (mesh.index(), matrix, driver, weights.to_vec())),
+                    .map(|matrix| (mesh.index(), matrix, driver, morph.clone())),
             );
             continue;
         }
         // Nodes that share a mesh share a draw only with the same weights.
+        let MorphWeights::Fixed(weights) = morph else {
+            unreachable!("a node whose weights a channel drives is driven")
+        };
         let key = (mesh.index(), weights.iter().map(|w| w.to_bits()).collect());
         by_mesh.entry(key).or_default().extend(matrices);
     }
@@ -732,16 +782,16 @@ fn read_drawn(
         Vec<Mat4>,
         Option<u32>,
         Option<SkinRange>,
-        Vec<f32>,
+        MorphWeights,
     );
     let mut jobs: Vec<Job> = Vec::new();
     for ((index, weights), matrices) in by_mesh {
-        let weights: Vec<f32> = weights.into_iter().map(f32::from_bits).collect();
+        let morph = MorphWeights::Fixed(weights.into_iter().map(f32::from_bits).collect());
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         if let [only] = matrices[..] {
             jobs.extend(
                 mesh.primitives()
-                    .map(|primitive| (primitive, only, Vec::new(), None, None, weights.clone())),
+                    .map(|primitive| (primitive, only, Vec::new(), None, None, morph.clone())),
             );
             continue;
         }
@@ -767,7 +817,7 @@ fn read_drawn(
                     instances.clone(),
                     None,
                     None,
-                    weights.clone(),
+                    morph.clone(),
                 )
             }));
         }
@@ -775,7 +825,7 @@ fn read_drawn(
     // A placement an animation moves is its own mesh, so the engine can find
     // its matrix by the mesh. It keeps the winding the same way as above.
     let flip = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
-    for (index, matrix, driver, weights) in moving {
+    for (index, matrix, driver, morph) in moving {
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         let (bake, matrix) = if matrix.determinant() < 0.0 {
             (flip, matrix * flip)
@@ -789,11 +839,11 @@ fn read_drawn(
                 vec![matrix],
                 Some(driver),
                 None,
-                weights.clone(),
+                morph.clone(),
             )
         }));
     }
-    for (index, skin, weights) in skinned {
+    for (index, skin, morph) in skinned {
         let mesh = document.meshes().nth(index).expect("a node names a mesh");
         jobs.extend(mesh.primitives().map(|primitive| {
             (
@@ -802,14 +852,14 @@ fn read_drawn(
                 Vec::new(),
                 None,
                 Some(skin),
-                weights.clone(),
+                morph.clone(),
             )
         }));
     }
     let parsed = jobs
         .par_iter()
-        .map(|(primitive, bake, instances, driver, skin, weights)| {
-            let mesh = parse_primitive(primitive, bake, *skin, weights, document, buffers, path)?;
+        .map(|(primitive, bake, instances, driver, skin, morph)| {
+            let mesh = parse_primitive(primitive, bake, *skin, morph, document, buffers, path)?;
             Ok(mesh.map(|mesh| Mesh {
                 instances: instances.clone(),
                 driver: *driver,
@@ -859,6 +909,17 @@ fn read_skins(
         );
     }
     Ok((joints, ranges))
+}
+
+/// Whether a channel drives the morph weights of each node.
+fn weighted_nodes(animations: &[Animation], count: usize) -> Vec<bool> {
+    let mut weighted = vec![false; count];
+    for channel in animations.iter().flat_map(|animation| &animation.channels) {
+        if channel.path == ChannelPath::Weights {
+            weighted[channel.node as usize] = true;
+        }
+    }
+    weighted
 }
 
 /// The parent of every node, by node index.
@@ -938,8 +999,16 @@ fn driven_nodes(animations: &[Animation], parent: &[Option<usize>]) -> Vec<bool>
         .collect()
 }
 
+/// The number of morph targets of the mesh of a node, 0 for none.
+fn morph_target_count(node: &gltf::Node) -> usize {
+    node.mesh()
+        .and_then(|mesh| mesh.primitives().next())
+        .map_or(0, |primitive| primitive.morph_targets().len())
+}
+
 /// The clips of the file. A channel for morph target weights is dropped with a
-/// message, and so is a clip that has none left.
+/// message when its mesh has no targets or more than `MAX_MORPH_TARGETS`, and
+/// so is a clip that has no channel left.
 fn read_animations(
     gltf: &gltf::Document,
     buffers: &[Vec<u8>],
@@ -958,24 +1027,36 @@ fn read_animations(
                 .read_inputs()
                 .with_context(|| format!("animation {name:?}: a channel has no times"))?
                 .collect();
-            let (path_kind, values) = match reader.read_outputs() {
+            let (path_kind, values, width) = match reader.read_outputs() {
                 Some(ReadOutputs::Translations(values)) => (
                     ChannelPath::Translation,
                     values.flatten().collect::<Vec<f32>>(),
+                    3,
                 ),
                 Some(ReadOutputs::Rotations(values)) => (
                     ChannelPath::Rotation,
                     values.into_f32().flatten().collect::<Vec<f32>>(),
+                    4,
                 ),
-                Some(ReadOutputs::Scales(values)) => {
-                    (ChannelPath::Scale, values.flatten().collect::<Vec<f32>>())
-                }
-                Some(ReadOutputs::MorphTargetWeights(_)) => {
-                    eprintln!(
-                        "yeschef: {}: animation {name:?}: morph target weights are not supported; ignoring",
-                        path.display()
-                    );
-                    continue;
+                Some(ReadOutputs::Scales(values)) => (
+                    ChannelPath::Scale,
+                    values.flatten().collect::<Vec<f32>>(),
+                    3,
+                ),
+                Some(ReadOutputs::MorphTargetWeights(values)) => {
+                    let targets = morph_target_count(&channel.target().node());
+                    if targets == 0 || targets > MAX_MORPH_TARGETS {
+                        eprintln!(
+                            "yeschef: {}: animation {name:?}: weights for {targets} morph targets are not supported, the most is {MAX_MORPH_TARGETS}; ignoring",
+                            path.display()
+                        );
+                        continue;
+                    }
+                    (
+                        ChannelPath::Weights,
+                        values.into_f32().collect::<Vec<f32>>(),
+                        targets,
+                    )
                 }
                 None => bail!("animation {name:?}: a channel has no values"),
             };
@@ -983,11 +1064,6 @@ fn read_animations(
                 gltf::animation::Interpolation::Step => Interpolation::Step,
                 gltf::animation::Interpolation::Linear => Interpolation::Linear,
                 gltf::animation::Interpolation::CubicSpline => Interpolation::CubicSpline,
-            };
-            let width = if path_kind == ChannelPath::Rotation {
-                4
-            } else {
-                3
             };
             let per_key = match interpolation {
                 Interpolation::CubicSpline => 3 * width,
@@ -1009,6 +1085,7 @@ fn read_animations(
                 interpolation,
                 times,
                 values,
+                width: width as u32,
             });
         }
         if channels.is_empty() {
@@ -1250,7 +1327,7 @@ fn parse_primitive(
     primitive: &gltf::Primitive,
     world: &Mat4,
     skin: Option<SkinRange>,
-    morph_weights: &[f32],
+    morph: &MorphWeights,
     document: &gltf::Document,
     buffers: &[Vec<u8>],
     path: &Path,
@@ -1292,14 +1369,16 @@ fn parse_primitive(
     let mut normals = attribute(normals, count, "NORMAL")?;
     let colors = attribute(colors, count, "COLOR_0")?;
     let mut tangents = attribute(tangents, count, "TANGENT")?;
-    apply_morph_weights(
-        primitive,
-        morph_weights,
-        &mut positions,
-        normals.as_deref_mut(),
-        tangents.as_deref_mut(),
-        buffers,
-    )?;
+    if let MorphWeights::Fixed(weights) = morph {
+        apply_morph_weights(
+            primitive,
+            weights,
+            &mut positions,
+            normals.as_deref_mut(),
+            tangents.as_deref_mut(),
+            buffers,
+        )?;
+    }
     let tex_coords = attribute(tex_coords, count, "TEXCOORD_0")?;
 
     let mut indices: Vec<u32> = match reader.read_indices() {
@@ -1348,6 +1427,19 @@ fn parse_primitive(
         })
         .collect();
 
+    if let MorphWeights::Animated { weights, .. } = morph {
+        let has_normals = normals.is_some();
+        apply_morph_offsets(
+            primitive,
+            weights.len(),
+            (world, &normal_matrix),
+            has_normals,
+            &mut vertices,
+            buffers,
+            path,
+        )?;
+    }
+
     if let Some(skin) = skin {
         let joints = reader
             .read_joints(0)
@@ -1388,6 +1480,10 @@ fn parse_primitive(
         skinned: skin.is_some(),
         ..Mesh::default()
     };
+    if let MorphWeights::Animated { node, weights } = morph {
+        mesh.morph_node = Some(*node);
+        mesh.morph_weights.clone_from(weights);
+    }
     apply_material(&mut mesh, &primitive.material(), document);
     Ok(Some(mesh))
 }
@@ -1449,6 +1545,47 @@ fn apply_morph_weights(
                     tangent[axis] += delta[axis] * weight;
                 }
             }
+        }
+    }
+    Ok(())
+}
+
+/// Stores what each morph target adds to each vertex, in the space the
+/// vertices are in. The targets move the tangents too, but the tangent offsets
+/// are not kept: the shader keeps the tangent as it is.
+fn apply_morph_offsets(
+    primitive: &gltf::Primitive,
+    weights: usize,
+    (world, normal_matrix): (&Mat4, &Mat3),
+    has_normals: bool,
+    vertices: &mut [Vertex],
+    buffers: &[Vec<u8>],
+    path: &Path,
+) -> Result<()> {
+    let count = vertices.len();
+    if primitive.morph_targets().len() != weights {
+        bail!(
+            "{}: a primitive has {} morph targets and its mesh {weights} weights",
+            path.display(),
+            primitive.morph_targets().len()
+        );
+    }
+    for (index, target) in primitive.morph_targets().enumerate() {
+        let moves = read_morph_deltas(target.positions(), count, "positions", buffers)?;
+        for (vertex, delta) in vertices.iter_mut().zip(moves.iter().flatten()) {
+            vertex.morph[index].position = world.transform_vector3(Vec3::from(*delta)).to_array();
+        }
+        if has_normals {
+            let moves = read_morph_deltas(target.normals(), count, "normals", buffers)?;
+            for (vertex, delta) in vertices.iter_mut().zip(moves.iter().flatten()) {
+                vertex.morph[index].normal = (*normal_matrix * Vec3::from(*delta)).to_array();
+            }
+        }
+        if target.tangents().is_some() {
+            eprintln!(
+                "yeschef: {}: a morph target's tangent offsets are ignored while its weights are animated",
+                path.display()
+            );
         }
     }
     Ok(())
@@ -2076,6 +2213,104 @@ mod tests {
         // Lifted by 0.5 * 2, then scaled by 2 and moved by 7.
         assert_eq!(mesh.vertices[0].position, [7.0, 2.0, 0.0]);
         assert_eq!(mesh.vertices[1].position, [9.0, 2.0, 0.0]);
+    }
+
+    /// A quad, indexed, with a target that lifts vertex `i` by `i`, and a
+    /// channel that plays the weight from 0 to 1 over a second. With
+    /// `normals` it has a normal for each vertex.
+    fn morph_animation_json(normals: bool) -> String {
+        let quad = [
+            0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0,
+        ];
+        let mut bin = floats(&quad);
+        bin.extend(floats(&[
+            0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 3.0, 0.0,
+        ]));
+        bin.extend(floats(&[0.0, 1.0, 0.0, 1.0]));
+        for index in [0u16, 1, 2, 2, 1, 3] {
+            bin.extend(index.to_le_bytes());
+        }
+        let normal_attribute = if normals {
+            bin.extend(floats(&[0.0, 0.0, 1.0].repeat(4)));
+            r#","NORMAL":4"#
+        } else {
+            ""
+        };
+        let normal_accessor = if normals {
+            r#",{"bufferView":4,"componentType":5126,"count":4,"type":"VEC3"}"#
+        } else {
+            ""
+        };
+        let normal_view = if normals {
+            format!(
+                r#",{{"buffer":0,"byteOffset":{},"byteLength":48}}"#,
+                bin.len() - 48
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":{length},"uri":"{uri}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":48}},
+              {{"buffer":0,"byteOffset":48,"byteLength":48}},
+              {{"buffer":0,"byteOffset":96,"byteLength":16}},
+              {{"buffer":0,"byteOffset":112,"byteLength":12}}{normal_view}],
+            "accessors":[
+              {{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+              {{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"}},
+              {{"bufferView":2,"componentType":5126,"count":2,"type":"SCALAR","min":[0],"max":[1]}},
+              {{"bufferView":3,"componentType":5123,"count":6,"type":"SCALAR"}}{normal_accessor}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0{normal_attribute}}},"indices":3,
+              "targets":[{{"POSITION":1}}]}}],"weights":[0.25]}}],
+            "nodes":[{{"mesh":0,"translation":[1,0,0]}}],
+            "animations":[{{"name":"lift","channels":[{{"sampler":0,"target":{{"node":0,"path":"weights"}}}}],
+              "samplers":[{{"input":2,"output":2,"interpolation":"LINEAR"}}]}}],
+            "scenes":[{{"nodes":[0]}}],"scene":0}}"#,
+            length = bin.len(),
+            uri = data_uri(&bin),
+        )
+    }
+
+    #[test]
+    fn a_weights_channel_keeps_the_offsets_on_the_vertices() {
+        let model = load_json(&morph_animation_json(true));
+
+        let [mesh] = &model.meshes[..] else {
+            panic!("one mesh")
+        };
+        assert_eq!(mesh.morph_node, Some(0));
+        assert_eq!(mesh.morph_weights, [0.25]);
+        // The node is driven, so the mesh is in node space and unlifted.
+        assert_eq!(mesh.driver, Some(0));
+        assert_eq!(mesh.vertices[0].position, [0.0, 0.0, 0.0]);
+        let lifts: Vec<f32> = mesh
+            .vertices
+            .iter()
+            .map(|v| v.morph[0].position[1])
+            .collect();
+        assert_eq!(lifts, [0.0, 1.0, 2.0, 3.0]);
+        let channel = &model.animations[0].channels[0];
+        assert_eq!(channel.path, ChannelPath::Weights);
+        assert_eq!(channel.width, 1);
+    }
+
+    #[test]
+    fn morph_offsets_follow_the_vertices_through_flat_normals() {
+        let model = load_json(&morph_animation_json(false));
+
+        let mesh = &model.meshes[0];
+        // Six corners now, each with the lift of the vertex it came from.
+        assert_eq!(mesh.vertices.len(), 6);
+        for vertex in &mesh.vertices {
+            let lift = match vertex.position {
+                [0.0, 0.0, 0.0] => 0.0,
+                [1.0, 0.0, 0.0] => 1.0,
+                [0.0, 1.0, 0.0] => 2.0,
+                _ => 3.0,
+            };
+            assert_eq!(vertex.morph[0].position[1], lift);
+        }
     }
 
     #[test]

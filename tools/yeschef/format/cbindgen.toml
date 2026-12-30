@@ -33,6 +33,7 @@ include = [
     "AnimationEntry",
     "ChannelEntry",
     "SkinVertex",
+    "MorphDelta",
     "JointEntry",
     "ShaderPackHeader",
     "ShaderPackEntry",

@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -93,11 +94,18 @@ struct ParsedMesh {
     // vertices are in the space the joints work in, the mesh has no instances,
     // and the model's joints place it.
     std::vector<SkinVertex> skinVertices;
-    std::optional<uint32_t> albedo;
-    std::optional<uint32_t> normal;
-    std::optional<uint32_t> occlusion;
-    std::optional<uint32_t> emissive;
-    std::optional<uint32_t> metallicRoughness;
+    // The ModelAnimation node whose weights the clips animate, for a mesh with
+    // morph targets. morphDeltas has morphTargets entries for each vertex, in
+    // the space the vertices are in. morphWeights are the weights at rest.
+    std::optional<uint32_t>            morphNode;
+    uint32_t                           morphTargets{ 0 };
+    std::array<float, maxMorphTargets> morphWeights{};
+    std::vector<MorphDelta>            morphDeltas;
+    std::optional<uint32_t>            albedo;
+    std::optional<uint32_t>            normal;
+    std::optional<uint32_t>            occlusion;
+    std::optional<uint32_t>            emissive;
+    std::optional<uint32_t>            metallicRoughness;
     // KHR_materials_diffuse_transmission strength map; its alpha scales the
     // factor below.
     std::optional<uint32_t> diffuseTransmissionMap;
@@ -179,19 +187,21 @@ struct ModelNode {
 };
 
 // The node property a channel drives.
-enum class ChannelPath : uint32_t { Translation, Rotation, Scale };
+enum class ChannelPath : uint32_t { Translation, Rotation, Scale, Weights };
 
 // How a channel goes between keys. A cubic spline has three values per key:
 // the in tangent, the value and the out tangent.
 enum class Interpolation : uint32_t { Step, Linear, CubicSpline };
 
 // One property of one node over time. times has one entry per key. values has
-// 3 floats per key for a translation or a scale and 4 (x y z w) for a
-// rotation, three times that for a cubic spline.
+// `width` floats per key, three times that for a cubic spline: 3 for a
+// translation or a scale, 4 (x y z w) for a rotation, and for weights one for
+// each morph target of the mesh of the node.
 struct AnimationChannel {
     uint32_t           node{ 0 };
     ChannelPath        path{ ChannelPath::Translation };
     Interpolation      interpolation{ Interpolation::Linear };
+    uint32_t           width{ 3 };
     std::vector<float> times;
     std::vector<float> values;
 };

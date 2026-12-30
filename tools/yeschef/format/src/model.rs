@@ -10,8 +10,8 @@
 
 use crate::{
     ANIMATION_NAME_BYTES, ASSET_MAGIC, ASSET_VERSION, AnimationEntry, AssetHeader, ChannelEntry,
-    ClusterBounds, JointEntry, LightEntry, MeshCluster, MeshEntry, NodeEntry, PackedVertex,
-    PointEntry, SkinVertex, TextureEntry,
+    ClusterBounds, JointEntry, LightEntry, MeshCluster, MeshEntry, MorphDelta, NodeEntry,
+    PackedVertex, PointEntry, SkinVertex, TextureEntry,
 };
 
 const BLOB_ALIGNMENT: usize = 16;
@@ -28,6 +28,9 @@ pub struct Mesh<'a> {
     pub instances: &'a [[f32; 16]],
     /// One per vertex, or empty for a mesh no joint moves.
     pub skin: &'a [SkinVertex],
+    /// `entry.morph_target_count` for each vertex, or empty for a mesh no
+    /// channel gives weights.
+    pub morph: &'a [MorphDelta],
     pub entry: MeshEntry,
 }
 
@@ -168,6 +171,11 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
             } else {
                 blob(&mut out, bytemuck::cast_slice(mesh.skin))?
             },
+            morph_offset: if mesh.morph.is_empty() {
+                0
+            } else {
+                blob(&mut out, bytemuck::cast_slice(mesh.morph))?
+            },
             ..mesh.entry
         });
     }
@@ -272,6 +280,7 @@ mod tests {
                 node,
                 path: crate::CHANNEL_TRANSLATION,
                 interpolation: crate::INTERPOLATION_LINEAR,
+                width: 3,
                 ..ChannelEntry::default()
             },
             times: &times,
@@ -340,6 +349,7 @@ mod tests {
             clusters: &[],
             instances: &[],
             skin: &[],
+            morph: &[],
             entry: MeshEntry {
                 texture_index: [0, -1, -1, -1, -1, -1],
                 roughness_factor: 0.25,
@@ -395,6 +405,52 @@ mod tests {
     }
 
     #[test]
+    fn morph_deltas_are_stored() {
+        let vertices = [vertex(1.0), vertex(2.0)];
+        let indices = [0u32, 1, 0];
+        let morph = [
+            MorphDelta {
+                position: [1.0, 2.0, 3.0],
+                normal: [0.0, 1.0, 0.0],
+            },
+            MorphDelta::default(),
+            MorphDelta::default(),
+            MorphDelta {
+                position: [4.0, 5.0, 6.0],
+                normal: [1.0, 0.0, 0.0],
+            },
+        ];
+        let mesh = Mesh {
+            vertices: &vertices,
+            indices: &indices,
+            clusters: &[],
+            instances: &[],
+            skin: &[],
+            morph: &morph,
+            entry: MeshEntry {
+                morph_target_count: 2,
+                morph_node: 3,
+                ..MeshEntry::default()
+            },
+        };
+        let bytes = write(&[mesh], &[], &World::default()).unwrap();
+
+        let at = size_of::<AssetHeader>();
+        let entry: MeshEntry = bytemuck::pod_read_unaligned(&bytes[at..][..size_of::<MeshEntry>()]);
+        assert_ne!(entry.morph_offset, 0);
+        assert_eq!(entry.morph_offset % 16, 0);
+        assert_eq!(entry.morph_target_count, 2);
+        assert_eq!(entry.morph_node, 3);
+        let read: Vec<MorphDelta> = (0..morph.len())
+            .map(|i| {
+                let at = entry.morph_offset as usize + i * size_of::<MorphDelta>();
+                bytemuck::pod_read_unaligned(&bytes[at..][..size_of::<MorphDelta>()])
+            })
+            .collect();
+        assert_eq!(read, morph);
+    }
+
+    #[test]
     fn skin_vertices_and_joints_are_stored() {
         let vertices = [vertex(1.0), vertex(2.0)];
         let indices = [0u32, 1, 0];
@@ -411,6 +467,7 @@ mod tests {
             clusters: &[],
             instances: &[],
             skin: &skin,
+            morph: &[],
             entry: MeshEntry::default(),
         };
         let joints = [
