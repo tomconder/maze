@@ -32,8 +32,12 @@ pub const POINT_NAME_BYTES: usize = 32;
 pub const POINT_SPAWN: u32 = 0;
 pub const POINT_TRIGGER: u32 = 1;
 
+/// `LightEntry::kind` values.
+pub const LIGHT_POINT: u32 = 0;
+pub const LIGHT_SPOT: u32 = 1;
+
 /// Model container version.
-pub const ASSET_VERSION: u32 = 11;
+pub const ASSET_VERSION: u32 = 12;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -110,6 +114,8 @@ pub struct AssetHeader {
     pub texture_count: u32,
     /// `PointEntry[point_count]` follow the texture entries.
     pub point_count: u32,
+    /// `LightEntry[light_count]` follow the point entries.
+    pub light_count: u32,
     /// `[f32; 3][collision_vertex_count]`, in world space. Empty when the
     /// model has no collision.
     pub collision_vertex_offset: u32,
@@ -127,6 +133,24 @@ pub struct PointEntry {
     pub kind: u32,
     pub name: [u8; POINT_NAME_BYTES],
     /// World transform, column major.
+    pub world: [f32; 16],
+}
+
+/// A `KHR_lights_punctual` point or spot light, in world space.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct LightEntry {
+    /// `LIGHT_POINT` or `LIGHT_SPOT`.
+    pub kind: u32,
+    pub color: [f32; 3],
+    /// Candela, as the file gives it.
+    pub intensity: f32,
+    /// World units. 0 means the file gives no range.
+    pub range: f32,
+    /// Radians. Both are 0 for a point light.
+    pub inner_cone_angle: f32,
+    pub outer_cone_angle: f32,
+    /// World transform, column major. A spot light shines along -Z.
     pub world: [f32; 16],
 }
 
@@ -187,8 +211,9 @@ const _: () = {
     assert!(size_of::<MeshCluster>() == 52);
     assert!(size_of::<UvTransform>() == 16);
     assert!(size_of::<MeshUvTransforms>() == 96);
-    assert!(size_of::<AssetHeader>() == 44);
+    assert!(size_of::<AssetHeader>() == 48);
     assert!(size_of::<PointEntry>() == 100);
+    assert!(size_of::<LightEntry>() == 96);
     assert!(size_of::<MeshEntry>() == 224);
     assert!(size_of::<TextureEntry>() == 8);
 };

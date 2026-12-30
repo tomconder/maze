@@ -66,10 +66,10 @@ struct MazeRenderFrame {
     static constexpr size_t maxLights =
         static_cast<size_t>(sponge::render::ClusteredLights::maxLights);
 
-    // Point lights (one attenuation index shared by all)
-    std::array<glm::vec3, maxLights> lightPositions{};
+    // Point lights
+    std::array<sponge::render::ClusteredLights::LightSource, maxLights>
+                                     lights{};
     std::array<glm::vec3, maxLights> prevLightPositions{};
-    std::array<glm::vec3, maxLights> lightColors{};
 
     // Game objects: model matrices and resolved model handles. Handles are
     // resolved once at load; no per-frame name lookup.

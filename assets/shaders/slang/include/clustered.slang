@@ -15,13 +15,16 @@ static const int MAX_LIGHTS_PER_CLUSTER = 128;
 // float3 takes a 16-byte slot, as std430 lays it out.
 struct PointLightGPU {
     float3 color;
+    int    falloff;    // FALLOFF_TABLE or FALLOFF_INVERSE_SQUARE
+    float3 position;   // world-space
+    float  range;      // culling radius, also where the radiance window ends
+    float3 direction;  // the way a spot light points
+    float  spotScale;  // cone: saturate(cos * scale + offset), squared
+    float  spotOffset;
     float  pad0;
-    float3 position;  // world-space
     float  pad1;
+    float  pad2;
 };
-
-// Culling radii live in lighting.slang (attenuationRadius), shared with the
-// radiance window so culled lights are exactly zero at the boundary.
 
 // Returns the 1-D cluster index for the given fragment.
 // viewZ: positive view-space depth = dot(worldPos - cameraPos, cameraForward).

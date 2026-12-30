@@ -4,7 +4,6 @@
 #include "layer/passes/gpupass.hpp"
 #include "math/frustum.hpp"
 #include "render/mesh/mesh.hpp"
-#include "scene/light.hpp"
 
 #include <algorithm>
 #include <span>
@@ -80,20 +79,16 @@ void Shadowpass::drawCascades(const thread::MazeRenderFrame& frame,
 
 void Shadowpass::drawCubes(const thread::MazeRenderFrame& frame,
                            std::optional<GpuTimer>&       timer) {
-    // One attenuation index for every light, so one range for every cube.
-    const auto range =
-        scene::Light::getAttenuationDistance(frame.settings.attenuationIndex);
-    if (range != cachedRange) {
-        pointCached.fill(false);
-        cachedRange = range;
-    }
     for (uint32_t l = 0; l < pointCount(frame); l++) {
+        const auto range = frame.lights[l].range;
         if (cacheOff || !pointCached[l] ||
-            frame.lightPositions[l] != cachedPositions[l]) {
+            frame.lights[l].position != cachedPositions[l] ||
+            range != cachedRanges[l]) {
             gpuBegin(timer, "pointshadow");
             drawCube(frame, l, range);
             gpuEnd(timer);
-            cachedPositions[l] = frame.lightPositions[l];
+            cachedPositions[l] = frame.lights[l].position;
+            cachedRanges[l]    = range;
             pointCached[l]     = true;
         }
     }
@@ -156,7 +151,7 @@ void Shadowpass::cullFace(const thread::MazeRenderFrame& frame,
 void Shadowpass::drawCube(const thread::MazeRenderFrame& frame,
                           const uint32_t light, const float range) {
     SPONGE_PROFILE_SECTION("renderPointLightToCube");
-    const auto& position = frame.lightPositions[light];
+    const auto& position = frame.lights[light].position;
 
     for (uint32_t face = 0; face < 6; face++) {
         pointMap->bind(light, face);

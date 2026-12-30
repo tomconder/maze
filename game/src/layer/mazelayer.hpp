@@ -312,9 +312,15 @@ private:
 
     // The point lights, rebuilt from live.numLights when
     // that count changes. builtLights is the count they were built for.
-    std::array<scene::PointLight, thread::MazeRenderFrame::maxLights>
+    std::array<sponge::render::ClusteredLights::LightSource,
+               thread::MazeRenderFrame::maxLights>
             pointLights;
     int32_t builtLights = -1;
+
+    // The point lights of the models. When there are any, they take the place
+    // of the ellipse of lights the scene file describes.
+    std::vector<sponge::render::ClusteredLights::LightSource> modelLights;
+    void collectModelLights();
 
     std::atomic<int32_t> screenWidth{ 0 };
     std::atomic<int32_t> screenHeight{ 0 };

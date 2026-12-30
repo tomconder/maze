@@ -32,6 +32,7 @@ const TEXTURE_TRANSFORM: &str = "KHR_texture_transform";
 const CLEARCOAT: &str = "KHR_materials_clearcoat";
 const DIFFUSE_TRANSMISSION: &str = "KHR_materials_diffuse_transmission";
 const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
+const LIGHTS_PUNCTUAL: &str = "KHR_lights_punctual";
 
 /// A mesh node whose name ends in this is collision, not scenery.
 const COLLISION_SUFFIX: &str = "_col";
@@ -178,6 +179,25 @@ pub enum PointKind {
     Trigger,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LightKind {
+    Point,
+    Spot,
+}
+
+/// A `KHR_lights_punctual` point or spot light, with the world matrix of its
+/// node. Intensity and range are as the file gives them.
+#[derive(Debug)]
+pub struct Light {
+    pub kind: LightKind,
+    pub color: [f32; 3],
+    pub intensity: f32,
+    pub range: Option<f32>,
+    pub inner_cone_angle: f32,
+    pub outer_cone_angle: f32,
+    pub world: Mat4,
+}
+
 /// An empty node that the file marks with `extras: { "type": ... }`.
 #[derive(Debug)]
 pub struct NamedPoint {
@@ -192,6 +212,7 @@ pub struct Model {
     pub meshes: Vec<Mesh>,
     pub collision: CollisionMesh,
     pub points: Vec<NamedPoint>,
+    pub lights: Vec<Light>,
 }
 
 const IDENTITY: UvTransform = UvTransform {
@@ -236,6 +257,7 @@ fn supported(extension: &str) -> bool {
             | CLEARCOAT
             | DIFFUSE_TRANSMISSION
             | EMISSIVE_STRENGTH
+            | LIGHTS_PUNCTUAL
     )
 }
 
@@ -306,6 +328,7 @@ pub fn load(path: &Path) -> Result<Model> {
     let mut meshes = read_nodes(false)?;
     let collision = merge_collision(&read_nodes(true)?);
     let points = named_points(&gltf, &world);
+    let lights = punctual_lights(&gltf, &world, path);
 
     for material in gltf.materials() {
         for dropped in dropped_material_features(&material) {
@@ -323,6 +346,7 @@ pub fn load(path: &Path) -> Result<Model> {
         meshes,
         collision,
         points,
+        lights,
     })
 }
 
@@ -410,6 +434,41 @@ fn named_points(gltf: &gltf::Document, world: &[Mat4]) -> Vec<NamedPoint> {
                 kind,
                 name,
                 world: world[node.index()],
+            })
+        })
+        .collect()
+}
+
+/// The point and spot lights of the nodes. A directional light is skipped
+/// with a message, since a scene has one sun and its YAML sets it.
+fn punctual_lights(gltf: &gltf::Document, world: &[Mat4], path: &Path) -> Vec<Light> {
+    use gltf::khr_lights_punctual::Kind;
+    gltf.nodes()
+        .filter_map(|node| node.light().map(|light| (node.index(), light)))
+        .filter_map(|(node, light)| {
+            let (kind, inner_cone_angle, outer_cone_angle) = match light.kind() {
+                Kind::Directional => {
+                    eprintln!(
+                        "yeschef: {}: light {:?}: a directional light is ignored; set the sun in the scene",
+                        path.display(),
+                        light.name().unwrap_or_default()
+                    );
+                    return None;
+                }
+                Kind::Point => (LightKind::Point, 0.0, 0.0),
+                Kind::Spot {
+                    inner_cone_angle,
+                    outer_cone_angle,
+                } => (LightKind::Spot, inner_cone_angle, outer_cone_angle),
+            };
+            Some(Light {
+                kind,
+                color: light.color(),
+                intensity: light.intensity(),
+                range: light.range(),
+                inner_cone_angle,
+                outer_cone_angle,
+                world: world[node],
             })
         })
         .collect()
@@ -1183,6 +1242,35 @@ mod tests {
         assert!(model.meshes.is_empty());
         assert_eq!(model.collision.positions.len(), 6);
         assert_eq!(model.collision.indices, [0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn point_and_spot_lights_are_read_and_a_sun_is_skipped() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = r#"{"asset":{"version":"2.0"},
+            "extensionsUsed":["KHR_lights_punctual"],
+            "extensionsRequired":["KHR_lights_punctual"],
+            "extensions":{"KHR_lights_punctual":{"lights":[
+                {"type":"point","color":[1,0.5,0],"intensity":20,"range":8},
+                {"type":"spot","intensity":5,"spot":{"innerConeAngle":0.2,"outerConeAngle":0.6}},
+                {"type":"directional","intensity":3}]}},
+            "nodes":[
+                {"translation":[1,2,3],"extensions":{"KHR_lights_punctual":{"light":0}}},
+                {"extensions":{"KHR_lights_punctual":{"light":1}}},
+                {"extensions":{"KHR_lights_punctual":{"light":2}}}]}"#;
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        assert_eq!(model.lights.len(), 2);
+        let point = &model.lights[0];
+        assert_eq!(point.kind, LightKind::Point);
+        assert_eq!(point.color, [1.0, 0.5, 0.0]);
+        assert_eq!((point.intensity, point.range), (20.0, Some(8.0)));
+        assert_eq!(point.world.w_axis.truncate().to_array(), [1.0, 2.0, 3.0]);
+        let spot = &model.lights[1];
+        assert_eq!(spot.kind, LightKind::Spot);
+        assert_eq!(spot.color, [1.0, 1.0, 1.0]);
+        assert_eq!(spot.range, None);
+        assert_eq!((spot.inner_cone_angle, spot.outer_cone_angle), (0.2, 0.6));
     }
 
     #[test]

@@ -1,0 +1,31 @@
+# glTF punctual light test: the lamp's five point lights stand in for the
+# ellipse of lights. Load it with --capture-scene=gltflights (debug builds).
+
+camera:
+  position: [0.0, 0.9, 4.0]
+  fov: 60.0
+  yaw: -90.0
+  pitch: -5.0
+
+lighting:
+  ambient:
+    strength: 0.05
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [0.0, 0.0, 0.0]
+    direction: [-0.3, -0.5, -1.0]
+
+  point:
+    count: 0
+    debugCubeScale: 0.01
+
+objects:
+  - name: floor
+    path: /models/floor.spnga
+    scale: [0.2, 1.0, 0.2]
+
+  - name: lamp
+    path: /models/lightspunctuallamp.spnga

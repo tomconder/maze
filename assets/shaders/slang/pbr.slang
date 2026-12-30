@@ -192,6 +192,11 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
             pl.color            = gpu.color;
             pl.position         = gpu.position;
             pl.attenuationIndex = params.attenuationIndex;
+            pl.falloff          = gpu.falloff;
+            pl.range            = gpu.range;
+            pl.direction        = gpu.direction;
+            pl.spotScale        = gpu.spotScale;
+            pl.spotOffset       = gpu.spotOffset;
             float3 contrib      = evaluatePBR(pl, input.worldPosition, albedo, N, V,
                                               metallic, roughness,
                                               Nc, params.clearcoatFactor, coatRoughness, transmission);
@@ -201,7 +206,7 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
             if (int(li) < params.pointShadowCount) {
                 visible = 1.0 - shadowPoint(pointShadowMap, int(li), gpu.position,
                                             input.worldPosition, N,
-                                            attenuationRadius[params.attenuationIndex]);
+                                            gpu.range);
             }
             Lo += contrib * visible;
             if (transmission > 0.0) {

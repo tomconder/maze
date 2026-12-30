@@ -121,12 +121,30 @@ struct ModelPoint {
     glm::mat4   world{ 1.F };
 };
 
+// What a KHR_lights_punctual light shines like.
+enum class LightKind : uint32_t { Point, Spot };
+
+// A point or spot light of the glTF file. Intensity is in candela and range is
+// in world units, both as the file gives them. A range of 0 means the file
+// sets none. A spot light shines along the -Z axis of `world`, and its cone
+// angles are in radians.
+struct ModelLight {
+    LightKind kind{ LightKind::Point };
+    glm::vec3 color{ 1.F };
+    float     intensity{ 1.F };
+    float     range{ 0.F };
+    float     innerConeAngle{ 0.F };
+    float     outerConeAngle{ 0.F };
+    glm::mat4 world{ 1.F };
+};
+
 // What a model has besides meshes, in model space.
 struct ModelWorld {
     // The `_col` meshes as one triangle list. Empty when the model has none.
     std::vector<glm::vec3>  collisionPositions;
     std::vector<uint32_t>   collisionIndices;
     std::vector<ModelPoint> points;
+    std::vector<ModelLight> lights;
 };
 
 // CPU-only parse result for a whole model. Model::buildMesh() turns it into

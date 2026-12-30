@@ -22,8 +22,13 @@ constexpr static const uint32_t POINT_SPAWN = 0;
 
 constexpr static const uint32_t POINT_TRIGGER = 1;
 
+/// `LightEntry::kind` values.
+constexpr static const uint32_t LIGHT_POINT = 0;
+
+constexpr static const uint32_t LIGHT_SPOT = 1;
+
 /// Model container version.
-constexpr static const uint32_t ASSET_VERSION = 11;
+constexpr static const uint32_t ASSET_VERSION = 12;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -117,6 +122,8 @@ struct AssetHeader {
   uint32_t textureCount;
   /// `PointEntry[point_count]` follow the texture entries.
   uint32_t pointCount;
+  /// `LightEntry[light_count]` follow the point entries.
+  uint32_t lightCount;
   /// `[f32; 3][collision_vertex_count]`, in world space. Empty when the
   /// model has no collision.
   uint32_t collisionVertexOffset;
@@ -175,6 +182,22 @@ struct PointEntry {
   uint32_t kind;
   uint8_t name[POINT_NAME_BYTES];
   /// World transform, column major.
+  float world[16];
+};
+
+/// A `KHR_lights_punctual` point or spot light, in world space.
+struct LightEntry {
+  /// `LIGHT_POINT` or `LIGHT_SPOT`.
+  uint32_t kind;
+  float color[3];
+  /// Candela, as the file gives it.
+  float intensity;
+  /// World units. 0 means the file gives no range.
+  float range;
+  /// Radians. Both are 0 for a point light.
+  float innerConeAngle;
+  float outerConeAngle;
+  /// World transform, column major. A spot light shines along -Z.
   float world[16];
 };
 

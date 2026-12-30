@@ -28,6 +28,7 @@ include = [
     "MeshEntry",
     "TextureEntry",
     "PointEntry",
+    "LightEntry",
     "ShaderPackHeader",
     "ShaderPackEntry",
     "FontHeader",

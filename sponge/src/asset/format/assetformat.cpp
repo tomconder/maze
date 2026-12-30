@@ -90,7 +90,8 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
     const auto tablesEnd = sizeof(Header) +
                            (sizeof(MeshEntry) * header->meshCount) +
                            (sizeof(TextureEntry) * header->textureCount) +
-                           (sizeof(PointEntry) * header->pointCount);
+                           (sizeof(PointEntry) * header->pointCount) +
+                           (sizeof(LightEntry) * header->lightCount);
     if (bytes.size() < tablesEnd) {
         error = fmt::format("Baked model entry tables are truncated: {}", path);
         return {};
@@ -106,6 +107,8 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         bytes.data() + sizeof(Header) +
         (sizeof(MeshEntry) * header->meshCount) +
         (sizeof(TextureEntry) * header->textureCount));
+    const auto* lightEntries =
+        reinterpret_cast<const LightEntry*>(pointEntries + header->pointCount);
 
     ModelData data;
 
@@ -139,6 +142,23 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
                           strnlen(reinterpret_cast<const char*>(entry.name),
                                   layout::POINT_NAME_BYTES));
         copyBytes(point.world, entry.world);
+    }
+
+    data.world.lights.resize(header->lightCount);
+    for (uint32_t i = 0; i < header->lightCount; i++) {
+        const auto& entry = lightEntries[i];
+        if (entry.kind > layout::LIGHT_SPOT) {
+            error = fmt::format("Baked light {} has a bad kind: {}", i, path);
+            return {};
+        }
+        auto& light = data.world.lights[i];
+        light.kind  = static_cast<LightKind>(entry.kind);
+        copyBytes(light.color, entry.color);
+        light.intensity      = entry.intensity;
+        light.range          = entry.range;
+        light.innerConeAngle = entry.innerConeAngle;
+        light.outerConeAngle = entry.outerConeAngle;
+        copyBytes(light.world, entry.world);
     }
 
     // One copy per unique texture, shared by index across the meshes below.

@@ -35,26 +35,55 @@ public:
     // occur. ~1.7 MB of index storage.
     static constexpr int maxLightsPerCluster = maxLights;
 
+    // How a point light falls off. Must match FALLOFF_* in lighting.slang.
+    enum class LightFalloff : int {
+        // The attenuation table row of the scene's attenuation index.
+        Table = 0,
+        // intensity / d^2, as KHR_lights_punctual defines it.
+        InverseSquare = 1,
+    };
+
+    // One point or spot light. A point light has spotScale 0 and spotOffset
+    // 1, which makes its cone factor 1. A spot light has
+    // spotScale = 1 / max(0.001, cosInner - cosOuter) and
+    // spotOffset = -cosOuter * spotScale, as KHR_lights_punctual gives them.
+    struct LightSource {
+        glm::vec3 color{ 1.F };
+        glm::vec3 position{ 0.F };
+        // World units: a light does not reach past its range.
+        float        range{ 0.F };
+        LightFalloff falloff{ LightFalloff::Table };
+        // The way a spot light points.
+        glm::vec3 direction{ 0.F, 0.F, -1.F };
+        float     spotScale{ 0.F };
+        float     spotOffset{ 1.F };
+    };
+
     ClusteredLights(float near, float far);
 
     // Rebuilds the grid if the projection changed and dispatches the
     // clustered light-culling compute shader.
-    void update(const glm::vec3* positions, const glm::vec3* colors,
-                int attenuationIndex, int numLights, const glm::mat4& view,
+    void update(const LightSource* lights, int numLights, const glm::mat4& view,
                 const glm::mat4& projection);
 
     void bindSSBOs() const;
 
 private:
-    // std430 layout, 32 bytes — must match PointLightGPU in
+    // std430 layout, 64 bytes — must match PointLightGPU in
     // cluster_assign.slang and pbr.slang
     struct PointLightGPU {
         glm::vec3 color;
-        float     pad0;
+        int       falloff;
         glm::vec3 position;
+        float     range;
+        glm::vec3 direction;
+        float     spotScale;
+        float     spotOffset;
+        float     pad0;
         float     pad1;
+        float     pad2;
     };
-    static_assert(sizeof(PointLightGPU) == 32);
+    static_assert(sizeof(PointLightGPU) == 64);
 
     // std430-compatible: explicit padding so vec3 → 16-byte slot.
     // Must match ClusterAABB in cluster_assign.slang.
@@ -78,8 +107,7 @@ private:
         float              far{ 0.F };
         int                numLights{ 0 };
         int                numClusters{ 0 };
-        int                attenuationIndex{ 0 };
-        std::array<int, 3> pad{};
+        std::array<int, 4> pad{};
     };
     static_assert(sizeof(ComputeParams) == 80);
 

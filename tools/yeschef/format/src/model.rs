@@ -7,8 +7,8 @@
 //! which is little endian on every platform the engine runs on.
 
 use crate::{
-    ASSET_MAGIC, ASSET_VERSION, AssetHeader, ClusterBounds, MeshCluster, MeshEntry, PackedVertex,
-    PointEntry, TextureEntry,
+    ASSET_MAGIC, ASSET_VERSION, AssetHeader, ClusterBounds, LightEntry, MeshCluster, MeshEntry,
+    PackedVertex, PointEntry, TextureEntry,
 };
 
 const BLOB_ALIGNMENT: usize = 16;
@@ -24,12 +24,13 @@ pub struct Mesh<'a> {
 }
 
 /// What a model has besides meshes: a triangle list for collision, in world
-/// space, and its named points.
+/// space, its named points and its lights.
 #[derive(Default)]
 pub struct World<'a> {
     pub collision_positions: &'a [[f32; 3]],
     pub collision_indices: &'a [u32],
     pub points: &'a [PointEntry],
+    pub lights: &'a [LightEntry],
 }
 
 fn align(out: &mut Vec<u8>) {
@@ -56,6 +57,7 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
         mesh_count: u32::try_from(meshes.len()).map_err(|_| "too many meshes")?,
         texture_count: u32::try_from(textures.len()).map_err(|_| "too many textures")?,
         point_count: count(world.points.len())?,
+        light_count: count(world.lights.len())?,
         collision_vertex_count: count(world.collision_positions.len())?,
         collision_index_count: count(world.collision_indices.len())?,
         ..AssetHeader::default()
@@ -63,7 +65,8 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
     let tables = size_of::<AssetHeader>()
         + size_of::<MeshEntry>() * meshes.len()
         + size_of::<TextureEntry>() * textures.len()
-        + size_of_val(world.points);
+        + size_of_val(world.points)
+        + size_of_val(world.lights);
     let mut out = vec![0u8; tables];
     header.collision_vertex_offset =
         blob(&mut out, bytemuck::cast_slice(world.collision_positions))?;
@@ -111,7 +114,9 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
     out[meshes_at..textures_at].copy_from_slice(bytemuck::cast_slice(&mesh_entries));
     let points_at = textures_at + size_of::<TextureEntry>() * textures.len();
     out[textures_at..points_at].copy_from_slice(bytemuck::cast_slice(&texture_entries));
-    out[points_at..tables].copy_from_slice(bytemuck::cast_slice(world.points));
+    let lights_at = points_at + size_of_val(world.points);
+    out[points_at..lights_at].copy_from_slice(bytemuck::cast_slice(world.points));
+    out[lights_at..tables].copy_from_slice(bytemuck::cast_slice(world.lights));
     Ok(out)
 }
 
@@ -141,6 +146,7 @@ mod tests {
             collision_positions: &positions,
             collision_indices: &indices,
             points: &[point],
+            lights: &[],
         };
         let bytes = write(&[], &[], &world).unwrap();
 

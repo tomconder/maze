@@ -30,6 +30,7 @@ using Header       = layout::AssetHeader;
 using MeshEntry    = layout::MeshEntry;
 using TextureEntry = layout::TextureEntry;
 using PointEntry   = layout::PointEntry;
+using LightEntry   = layout::LightEntry;
 
 // The magic is eight bytes rather than a packed integer in the file: the tag
 // is five characters, and it reads as itself in a hex dump.
@@ -97,6 +98,8 @@ static_assert(sizeof(glm::mat4) == sizeof(float[16]));
 static_assert(layout::POINT_SPAWN == static_cast<uint32_t>(PointKind::Spawn));
 static_assert(layout::POINT_TRIGGER ==
               static_cast<uint32_t>(PointKind::Trigger));
+static_assert(layout::LIGHT_POINT == static_cast<uint32_t>(LightKind::Point));
+static_assert(layout::LIGHT_SPOT == static_cast<uint32_t>(LightKind::Spot));
 
 // Reads the bytes of a .spnga file into the same ModelData form the importers
 // produce, so buildMesh() does not care which path a model came from. `name` is

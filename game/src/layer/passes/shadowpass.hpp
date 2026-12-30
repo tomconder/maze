@@ -93,8 +93,8 @@ private:
 
     std::array<glm::vec3, sponge::render::PointShadowMap::maxLights>
         cachedPositions{};
-    std::array<bool, sponge::render::PointShadowMap::maxLights> pointCached{};
-    float cachedRange = 0.F;
+    std::array<bool, sponge::render::PointShadowMap::maxLights>  pointCached{};
+    std::array<float, sponge::render::PointShadowMap::maxLights> cachedRanges{};
 
     // Scratch for cullFace(), kept to avoid an allocation per face. An empty
     // mask draws every mesh of that object.
