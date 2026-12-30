@@ -36,6 +36,7 @@ struct PbrParams {
     float    normalScale;          // scales the xy of the tangent space normal
     float    occlusionStrength;    // 0 ignores the occlusion texture, 1 uses it whole
     bool     unlit;                // KHR_materials_unlit: the albedo is the radiance
+    bool     alphaBlend;           // glTF BLEND: write the alpha, and skip the SSAO of the surface behind
     float    ao;
     bool     ssaoEnabled;
     int      lodLevel;             // debug: cluster depth of this draw, or -1 for no tint

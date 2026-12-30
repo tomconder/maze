@@ -370,6 +370,15 @@ private:
     // Returns the indices drawn for models, for the stale-cut check.
     size_t renderGameObjects(const thread::MazeRenderFrame& frame) const;
 
+    // Draws the glTF BLEND meshes over the opaque scene, farthest first.
+    // Returns the indices drawn.
+    size_t renderBlendedObjects(const thread::MazeRenderFrame& frame) const;
+
+    // The per-object uniforms of the lit program.
+    void setObjectUniforms(const std::shared_ptr<sponge::gpu::Shader>& shader,
+                           const thread::MazeRenderFrame&              frame,
+                           size_t object) const;
+
     // What a draw with the lit (PBR) program reads that is the same for the
     // whole frame: light grid, camera, shadow map, SSAO and probe. The program
     // must be bound.

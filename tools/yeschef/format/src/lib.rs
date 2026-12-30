@@ -45,7 +45,7 @@ pub const WRAP_REPEAT: u8 = 0;
 pub const WRAP_MIRRORED_REPEAT: u8 = 1;
 pub const WRAP_CLAMP_TO_EDGE: u8 = 2;
 
-pub const ASSET_VERSION: u32 = 17;
+pub const ASSET_VERSION: u32 = 18;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -195,7 +195,7 @@ pub struct MeshEntry {
     pub roughness_factor: f32,
     pub clearcoat_factor: f32,
     pub clearcoat_roughness_factor: f32,
-    /// 0 opaque, 1 mask.
+    /// 0 opaque, 1 mask, 2 blend.
     pub alpha_mode: u32,
     /// glTF MASK cutoff, else 0.
     pub alpha_cutoff: f32,

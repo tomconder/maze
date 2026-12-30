@@ -96,7 +96,7 @@ An instanced scene object does not place its model collision, lights or points p
 ## Phase 5: Materials
 
 * [x] `COLOR_0`, which low-poly art often uses in place of textures. It adds 4 bytes to `PackedVertex`, which is now 32 bytes. A separate stream for the meshes that have it would save 0.77 MB on Sponza (192,493 vertices, 14% of its vertex buffer). The maze scene shows no GPU time difference between 28 and 32 bytes (3 runs each, within the noise), so the stream is not worth a second vertex binding. The color alpha is stored but not used.
-* [ ] `BLEND`: a sorted pass after the opaque one. Blended surfaces stay out of the depth prepass, so check SSAO, SSR and TAA.
+* [x] `BLEND`: a sorted pass after the opaque one. Blended surfaces stay out of the depth prepass, cast no shadows and are not in probe or mirror renders. SSAO skips them. SSR and TAA see the surface behind them.
 * [x] `KHR_materials_unlit`, for signs and stylized art.
 * [x] `KHR_texture_transform` rotation.
 * [x] Sampler wrap modes. An image used with two different wrap pairs is uploaded twice.

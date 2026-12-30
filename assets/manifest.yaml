@@ -49,6 +49,9 @@ models:
   - source: models/gltf/vertexcolortest/VertexColorTest.glb
     output: models/vertexcolortest.spnga
     debug: true
+  - source: models/gltf/alphablendmodetest/AlphaBlendModeTest.glb
+    output: models/alphablendmodetest.spnga
+    debug: true
   - source: models/gltf/unlittest/UnlitTest.glb
     output: models/unlittest.spnga
     debug: true
@@ -101,6 +104,9 @@ scenes:
     debug: true
   - source: scenes/gltfunlit.yaml
     output: scenes/gltfunlit.yaml
+    debug: true
+  - source: scenes/gltfalphablend.yaml
+    output: scenes/gltfalphablend.yaml
     debug: true
   - source: scenes/gltftexturetransform.yaml
     output: scenes/gltftexturetransform.yaml
@@ -166,6 +172,8 @@ licenses:
     files: [models/gltf/simpleinstancing/LICENSE.md]
   - name: Vertex Color Test
     files: [models/gltf/vertexcolortest/LICENSE.md]
+  - name: Alpha Blend Mode Test
+    files: [models/gltf/alphablendmodetest/LICENSE.md]
   - name: Unlit Test
     files: [models/gltf/unlittest/LICENSE.md]
   - name: Texture Transform Test

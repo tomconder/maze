@@ -42,7 +42,7 @@ struct ParsedImage {
 
 // glTF alphaMode. Mask discards below ParsedMesh::alphaCutoff. glTF BLEND
 // is baked as Opaque.
-enum class AlphaMode : uint32_t { Opaque, Mask };
+enum class AlphaMode : uint32_t { Opaque, Mask, Blend };
 
 // Lit is the PBR model. Unlit (KHR_materials_unlit) draws the base color
 // as it is.

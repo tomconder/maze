@@ -79,6 +79,7 @@ pub enum AlphaMode {
     #[default]
     Opaque = 0,
     Mask = 1,
+    Blend = 2,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -407,9 +408,6 @@ fn dropped_material_features(material: &gltf::Material) -> Vec<String> {
         .chain(material.occlusion_texture().map(|t| t.tex_coord()));
 
     let mut dropped = Vec::new();
-    if material.alpha_mode() == gltf::material::AlphaMode::Blend {
-        dropped.push("alphaMode BLEND is drawn opaque".to_string());
-    }
     let mut sets: Vec<u32> = tex_coords.filter(|&set| set != 0).collect();
     sets.sort_unstable();
     sets.dedup();
@@ -1005,8 +1003,8 @@ fn apply_material(mesh: &mut Mesh, material: &gltf::Material, document: &gltf::D
             mesh.alpha_mode = AlphaMode::Mask;
             mesh.alpha_cutoff = material.alpha_cutoff().unwrap_or(0.5);
         }
-        // BLEND is not drawn blended: the mesh stays opaque.
-        gltf::material::AlphaMode::Blend | gltf::material::AlphaMode::Opaque => {}
+        gltf::material::AlphaMode::Blend => mesh.alpha_mode = AlphaMode::Blend,
+        gltf::material::AlphaMode::Opaque => {}
     }
 
     if let Some(coat) = material.extension_value(CLEARCOAT) {
@@ -1638,7 +1636,7 @@ mod tests {
             "images":[{"uri":"a.png"}],
             "textures":[{"source":0},{"source":0}],
             "materials":[
-              {"alphaMode":"BLEND",
+              {"alphaMode":"OPAQUE",
                "pbrMetallicRoughness":{"baseColorTexture":{"index":1,"texCoord":1}},
                "emissiveTexture":{"index":0}},
               {"alphaMode":"MASK"}]}"#;
@@ -1646,10 +1644,7 @@ mod tests {
         let materials: Vec<_> = gltf.materials().collect();
         assert_eq!(
             dropped_material_features(&materials[0]),
-            [
-                "alphaMode BLEND is drawn opaque",
-                "texCoord 1 is read as texCoord 0",
-            ]
+            ["texCoord 1 is read as texCoord 0"]
         );
         assert!(dropped_material_features(&materials[1]).is_empty());
     }
@@ -1742,6 +1737,35 @@ mod tests {
         );
         // No COLOR_0 leaves the albedo as it is.
         assert!(plain.vertices.iter().all(|v| v.color == [1.0; 4]));
+    }
+
+    #[test]
+    fn a_blend_material_is_blended() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},
+            "buffers":[{{"byteLength":36,"uri":"{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,0]}}],
+            "materials":[{{"alphaMode":"BLEND","alphaCutoff":0.25}},{{"alphaMode":"MASK"}},{{}}],
+            "meshes":[{{"primitives":[
+              {{"attributes":{{"POSITION":0}},"material":0}},
+              {{"attributes":{{"POSITION":0}},"material":1}},
+              {{"attributes":{{"POSITION":0}},"material":2}}]}}],
+            "nodes":[{{"mesh":0}}]}}"#,
+            data_uri(&floats(&TRIANGLE))
+        );
+        let path = write(dir.path(), "a.gltf", json.as_bytes());
+        let model = load(&path).unwrap();
+        let [blend, mask, opaque] = &model.meshes[..] else {
+            panic!("three meshes")
+        };
+        assert_eq!(blend.alpha_mode, AlphaMode::Blend);
+        // The cutoff only means something for MASK.
+        assert_eq!(blend.alpha_cutoff, 0.0);
+        assert_eq!(mask.alpha_mode, AlphaMode::Mask);
+        assert_eq!(opaque.alpha_mode, AlphaMode::Opaque);
     }
 
     #[test]

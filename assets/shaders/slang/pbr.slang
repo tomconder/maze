@@ -101,8 +101,12 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
 
     // KHR_materials_unlit: no light, shadow or occlusion, and no emission.
     // The debug tint still applies.
+    // glTF BLEND: the output alpha, with the vertex color alpha. Only the blended
+    // pass reads it; the depth passes, which cannot see the vertex color,
+    // run no test for BLEND.
+    float outAlpha = params.alphaBlend ? alpha * input.color.a : 1.0;
     if (params.unlit) {
-        return float4(albedo * lodTint(params.lodLevel), 1.0);
+        return float4(albedo * lodTint(params.lodLevel), outAlpha);
     }
 
     float3 N = normalize(input.worldNormal);
@@ -141,7 +145,9 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
         float2 occlusionUV = applyUVTransform(input.texCoords, params.occlusionUVTransform, params.occlusionUVRotation);
         aoTex *= lerp(1.0, occlusionMap.SampleBias(occlusionUV, params.mipBias).r, params.occlusionStrength);
     }
-    if (params.ssaoEnabled) {
+    // A blended surface is not in the prepass, so the SSAO there belongs to
+    // the surface behind it.
+    if (params.ssaoEnabled && !params.alphaBlend) {
         aoTex *= ssaoTexture.Sample(fragCoord.xy / params.screenSize).r;
     }
     float ao = params.ao * aoTex;
@@ -280,5 +286,5 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
 
     // Linear HDR out. Tone mapping, gamma and dither happen once in
     // tonemap.slang, after bloom has extracted from this unbounded radiance.
-    return float4((ambientDiffuse + ambientSpecular + Lo + emission) * tint, 1.0);
+    return float4((ambientDiffuse + ambientSpecular + Lo + emission) * tint, outAlpha);
 };

@@ -159,6 +159,7 @@ void Mesh::initShader() {
         .normalScale       = defaultShader->findUniform("normalScale"),
         .occlusionStrength = defaultShader->findUniform("occlusionStrength"),
         .unlit             = defaultShader->findUniform("unlit"),
+        .alphaBlend        = defaultShader->findUniform("alphaBlend"),
         .hasDiffuseTransmissionMap =
             defaultShader->findUniform("hasDiffuseTransmissionMap"),
         .diffuseTransmissionUV = uv("diffuseTransmission"),
@@ -228,6 +229,7 @@ size_t
         shader->setFloat(u.normalScale, normalScale);
         shader->setFloat(u.occlusionStrength, occlusionStrength);
         shader->setBoolean(u.unlit, shading == sponge::asset::Shading::Unlit);
+        shader->setBoolean(u.alphaBlend, alphaPass() == AlphaPass::Blended);
         setMap(u.hasDiffuseTransmissionMap, diffuseTransmissionTexture,
                diffuseTransmissionTextureUnit);
         setUV(u.diffuseTransmissionUV, uvTransforms.diffuseTransmission);

@@ -122,6 +122,8 @@ void Model::packMeshes() {
     packed.reserve(meshes.size());
     for (const auto& mesh : meshes) {
         maskedMeshes = maskedMeshes || mesh->alphaPass() == AlphaPass::Masked;
+        blendedMeshes =
+            blendedMeshes || mesh->alphaPass() == AlphaPass::Blended;
         mesh->setDrawRange(static_cast<int32_t>(vertices.size()),
                            static_cast<uint32_t>(indices.size()));
         const auto meshVertices = mesh->getVertices();
@@ -334,6 +336,23 @@ size_t Model::render(
                                      ranges.subspan(cut.first, cut.count));
         }
     }
+    setCulling(culling, true);
+    return drawn;
+}
+
+size_t Model::renderMesh(
+    const std::shared_ptr<gpu::Shader>& shader, const size_t index,
+    const sponge::math::MeshCut                     cut,
+    const std::span<const sponge::math::IndexRange> ranges) const {
+    if (!vao) {
+        return 0;
+    }
+    vao->bind();
+    instanceBuffer->bindBase(instanceBinding);
+    bool culling = true;
+    setCulling(culling, !meshes[index]->isDoubleSided());
+    const auto drawn = meshes[index]->draw(
+        shader, false, ranges.subspan(cut.first, cut.count));
     setCulling(culling, true);
     return drawn;
 }

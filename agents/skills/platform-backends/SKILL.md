@@ -227,7 +227,7 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   albedo so the share of texels passing the cutoff matches level 0; the
   cutoff is part of the baked pixels, so changing a material's cutoff needs a
   rebake.
-* glTF `alphaMode` BLEND is baked as opaque: there is no blended pass.
+* glTF `alphaMode` BLEND draws in a sorted pass (farthest first) after the opaque pass and planar composite, before SSR. Blended meshes keep LOD0, stay out of the prepass, shadows, probes and mirrors, and skip SSAO. Output is straight alpha, so specular dims too.
 * Each texture slot of a mesh carries its sampling: the `KHR_texture_transform`
   offset, scale and rotation, and the sampler wrap modes. The shader gets the
   rotation as (cos, sin) in `*UVRotation`. A wrap mode belongs to the

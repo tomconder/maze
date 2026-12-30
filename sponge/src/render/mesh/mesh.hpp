@@ -21,10 +21,11 @@ namespace sponge::render {
 using sponge::asset::MeshUVTransforms;
 using sponge::asset::UVTransform;
 
-// Which meshes a pass draws. A mesh is Opaque or Masked; All selects both. The
+// Which meshes a pass draws. A mesh is Opaque, Masked or Blended; All selects
+// Opaque and Masked, since only the blended pass draws a Blended mesh. The
 // depth-only passes draw Opaque and Masked with different programs, so a
 // discard does not turn off early-Z for the opaque meshes.
-enum class AlphaPass : uint8_t { All, Opaque, Masked };
+enum class AlphaPass : uint8_t { All, Opaque, Masked, Blended };
 
 class Mesh {
 public:
@@ -71,8 +72,11 @@ public:
         return doubleSided;
     }
 
-    // Opaque, or Masked (glTF MASK with a cutoff).
+    // Opaque, Masked (glTF MASK with a cutoff) or Blended (glTF BLEND).
     AlphaPass alphaPass() const {
+        if (alphaMode == sponge::asset::AlphaMode::Blend) {
+            return AlphaPass::Blended;
+        }
         return alphaMode == sponge::asset::AlphaMode::Mask &&
                        alphaCutoff > 0.F ?
                    AlphaPass::Masked :
@@ -81,7 +85,10 @@ public:
 
     // True if a pass that selects `selected` draws this mesh.
     bool drawnIn(const AlphaPass selected) const {
-        return selected == AlphaPass::All || alphaPass() == selected;
+        if (selected == AlphaPass::All) {
+            return alphaPass() != AlphaPass::Blended;
+        }
+        return alphaPass() == selected;
     }
 
     size_t getNumIndices() const {
@@ -204,6 +211,7 @@ private:
         Handle    normalScale;
         Handle    occlusionStrength;
         Handle    unlit;
+        Handle    alphaBlend;
         Handle    hasDiffuseTransmissionMap;
         UVHandles diffuseTransmissionUV;
         Handle    hasMetallicRoughnessMap;

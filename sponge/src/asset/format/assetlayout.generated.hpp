@@ -38,7 +38,7 @@ constexpr static const uint8_t WRAP_MIRRORED_REPEAT = 1;
 
 constexpr static const uint8_t WRAP_CLAMP_TO_EDGE = 2;
 
-constexpr static const uint32_t ASSET_VERSION = 17;
+constexpr static const uint32_t ASSET_VERSION = 18;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -174,7 +174,7 @@ struct MeshEntry {
   float roughnessFactor;
   float clearcoatFactor;
   float clearcoatRoughnessFactor;
-  /// 0 opaque, 1 mask.
+  /// 0 opaque, 1 mask, 2 blend.
   uint32_t alphaMode;
   /// glTF MASK cutoff, else 0.
   float alphaCutoff;
