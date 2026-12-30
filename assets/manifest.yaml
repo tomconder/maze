@@ -46,6 +46,18 @@ models:
   - source: models/gltf/simpleinstancing/SimpleInstancing.glb
     output: models/simpleinstancing.spnga
     debug: true
+  - source: models/gltf/vertexcolortest/VertexColorTest.glb
+    output: models/vertexcolortest.spnga
+    debug: true
+  - source: models/gltf/unlittest/UnlitTest.glb
+    output: models/unlittest.spnga
+    debug: true
+  - source: models/gltf/texturetransformtest/TextureTransformTest.gltf
+    output: models/texturetransformtest.spnga
+    debug: true
+  - source: models/gltf/texturesettingstest/TextureSettingsTest.glb
+    output: models/texturesettingstest.spnga
+    debug: true
 
 # The engine reads these as it reads the baked assets, so they go in the pack.
 audio:
@@ -83,6 +95,18 @@ scenes:
     debug: true
   - source: scenes/instancedprops_objects.yaml
     output: scenes/instancedprops_objects.yaml
+    debug: true
+  - source: scenes/gltfvertexcolor.yaml
+    output: scenes/gltfvertexcolor.yaml
+    debug: true
+  - source: scenes/gltfunlit.yaml
+    output: scenes/gltfunlit.yaml
+    debug: true
+  - source: scenes/gltftexturetransform.yaml
+    output: scenes/gltftexturetransform.yaml
+    debug: true
+  - source: scenes/gltftexturesettings.yaml
+    output: scenes/gltftexturesettings.yaml
     debug: true
 
 textures:
@@ -140,6 +164,14 @@ licenses:
     files: [models/gltf/lightspunctuallamp/LICENSE.md]
   - name: Simple Instancing
     files: [models/gltf/simpleinstancing/LICENSE.md]
+  - name: Vertex Color Test
+    files: [models/gltf/vertexcolortest/LICENSE.md]
+  - name: Unlit Test
+    files: [models/gltf/unlittest/LICENSE.md]
+  - name: Texture Transform Test
+    files: [models/gltf/texturetransformtest/LICENSE.md]
+  - name: Texture Settings Test
+    files: [models/gltf/texturesettingstest/LICENSE.md]
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts
