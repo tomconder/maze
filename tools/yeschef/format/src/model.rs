@@ -20,6 +20,9 @@ pub struct Mesh<'a> {
     pub indices: &'a [u32],
     /// Empty means one LOD0 cluster over all of `indices`.
     pub clusters: &'a [MeshCluster],
+    /// Column major model matrices. Empty means the vertices are already in
+    /// world space.
+    pub instances: &'a [[f32; 16]],
     pub entry: MeshEntry,
 }
 
@@ -98,6 +101,12 @@ pub fn write(meshes: &[Mesh], textures: &[&[u8]], world: &World) -> Result<Vec<u
             index_count: count(mesh.indices.len())?,
             cluster_offset: blob(&mut out, bytemuck::cast_slice(clusters))?,
             cluster_count: count(clusters.len())?,
+            instance_offset: if mesh.instances.is_empty() {
+                0
+            } else {
+                blob(&mut out, bytemuck::cast_slice(mesh.instances))?
+            },
+            instance_count: count(mesh.instances.len())?,
             ..mesh.entry
         });
     }
@@ -180,6 +189,7 @@ mod tests {
             vertices: &vertices,
             indices: &indices,
             clusters: &[],
+            instances: &[],
             entry: MeshEntry {
                 texture_index: [0, -1, -1, -1, -1, -1],
                 roughness_factor: 0.25,

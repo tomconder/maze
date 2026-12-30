@@ -74,12 +74,24 @@ Done when: `LightsPunctualLamp` (scene `gltflights`) and a spot and ranged point
 
 Nodes that share a mesh each bake their own copy of its vertices. Scene objects with the same path share a model, but each one is drawn on its own. Foliage and props need better.
 
-* [ ] Store a mesh once, with a list of transforms, when several nodes use it.
-* [ ] Read `EXT_mesh_gpu_instancing` into the same list.
-* [ ] Draw the instances with instanced draws in the main, depth and shadow passes.
-* [ ] Choose the cluster LOD and cull per instance or per group of instances. Measure both.
+* [x] Store a mesh once, with a list of transforms, when several nodes use it.
+* [x] Read `EXT_mesh_gpu_instancing` into the same list.
+* [x] Draw the instances with instanced draws in the main, depth and shadow passes.
+* [x] Choose the cluster LOD and cull per instance or per group of instances. Measure both. Instances are split into tiles of at most 64, and each tile is culled and cut on its own.
 
 Done when: `SimpleInstancing` looks right, and a scene with 10,000 props has a before and after table from `capture_timing.txt`.
+
+Debug build, 10,000 rocks (`instancedprops_objects` and `instancedprops`), `capture_timing.txt` p50. Tiles are groups of at most N instances, split on the longest side. 1 is per instance. "Group" is the whole grid as one tile.
+
+| | 10,000 objects | group | tile 256 | tile 64 | tile 16 | tile 1 |
+|---|---|---|---|---|---|---|
+| CPU renderTask | 145 ms | 5.1 ms | 10.8 ms | 5.1 ms | 6.7 ms | 14.3 ms |
+| GPU prepass per frame | 0.72 ms | 2.89 ms | 0.29 ms | 0.35 ms | 0.25 ms | 0.61 ms |
+| GPU opaque per frame | 1.81 ms | 4.15 ms | 0.48 ms | 0.65 ms | 0.49 ms | 1.11 ms |
+
+A group is never culled per instance and draws at the LOD of its nearest instance, so its GPU time is the highest. Tiles of 64 keep the CPU cost of the group and cut the GPU time by a factor of 7 to 8 against it. Per instance has the most draws, and costs more on both sides than 64. The numbers vary by a few tenths of a millisecond from run to run, and each column is one run.
+
+An instanced scene object does not place its model collision, lights or points per instance.
 
 ## Phase 5: Materials
 

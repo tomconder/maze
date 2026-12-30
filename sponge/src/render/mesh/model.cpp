@@ -8,9 +8,11 @@
 #include "gpu/debug/gpuprofiler.hpp"
 #include "logging/log.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -34,6 +36,49 @@ constexpr uint32_t positionLoc = 0;
 constexpr uint32_t texCoordLoc = 1;
 constexpr uint32_t normalLoc   = 2;
 constexpr uint32_t tangentLoc  = 3;
+
+// Binding of the instance matrices in the mesh vertex shaders.
+constexpr uint32_t instanceBinding = 11;
+
+// The most instances in one tile. A tile has one bounds box, one frustum and
+// occlusion test and one LOD cut, so smaller tiles cull and cut finer and
+// cost more draws.
+constexpr size_t maxTileInstances = 64;
+
+// Splits the instances into tiles of at most maxTileInstances, by halving the
+// longest side of their positions until the tiles are small enough.
+void splitTiles(std::vector<glm::mat4>               instances,
+                std::vector<std::vector<glm::mat4>>& tiles) {
+    if (instances.size() <= maxTileInstances) {
+        tiles.push_back(std::move(instances));
+        return;
+    }
+    glm::vec3 low(std::numeric_limits<float>::max());
+    glm::vec3 high(std::numeric_limits<float>::lowest());
+    for (const auto& matrix : instances) {
+        low  = glm::min(low, glm::vec3(matrix[3]));
+        high = glm::max(high, glm::vec3(matrix[3]));
+    }
+    const auto size = high - low;
+    const int  axis = size.x >= size.y && size.x >= size.z ? 0 :
+                      size.y >= size.z                     ? 1 :
+                                                             2;
+    const auto middle =
+        instances.begin() + static_cast<std::ptrdiff_t>(instances.size() / 2);
+    std::nth_element(instances.begin(), middle, instances.end(),
+                     [axis](const glm::mat4& a, const glm::mat4& b) {
+                         return a[3][axis] < b[3][axis];
+                     });
+    splitTiles({ instances.begin(), middle }, tiles);
+    splitTiles({ middle, instances.end() }, tiles);
+}
+
+std::vector<std::vector<glm::mat4>>
+    splitInstances(const std::span<const glm::mat4> instances) {
+    std::vector<std::vector<glm::mat4>> tiles;
+    splitTiles({ instances.begin(), instances.end() }, tiles);
+    return tiles;
+}
 }  // namespace
 
 namespace sponge::render {
@@ -59,6 +104,8 @@ void Model::packMeshes() {
     std::vector<uint32_t>                    indices;
     vertices.reserve(numVertices);
     indices.reserve(numIndices);
+    std::vector<std::shared_ptr<Mesh>> packed;
+    packed.reserve(meshes.size());
     for (const auto& mesh : meshes) {
         maskedMeshes = maskedMeshes || mesh->alphaPass() == AlphaPass::Masked;
         mesh->setDrawRange(static_cast<int32_t>(vertices.size()),
@@ -69,12 +116,41 @@ void Model::packMeshes() {
                         meshVertices.end());
         indices.insert(indices.end(), meshIndices.begin(), meshIndices.end());
         mesh->freeGeometry();
+
+        if (!mesh->isInstanced()) {
+            packed.push_back(mesh);
+            continue;
+        }
+        // One mesh per tile of instances, all drawing the same vertices:
+        // each tile is culled and cut for its LOD on its own.
+        for (auto& tile : splitInstances(mesh->getInstances())) {
+            auto copy = std::make_shared<Mesh>(*mesh);
+            copy->setInstances(std::move(tile));
+            packed.push_back(std::move(copy));
+        }
     }
+    meshes = std::move(packed);
 
     vbo = std::make_unique<gpu::VertexBuffer>(
         vertices.data(), vertices.size() * sizeof(sponge::asset::PackedVertex));
     ebo = std::make_unique<gpu::IndexBuffer>(indices.data(),
                                              indices.size() * sizeof(uint32_t));
+    std::vector<glm::mat4> matrices{ glm::mat4(1.F) };
+    for (const auto& mesh : meshes) {
+        if (!mesh->isInstanced()) {
+            continue;
+        }
+        const auto instances = mesh->getInstances();
+        mesh->setInstanceRange(static_cast<uint32_t>(matrices.size()),
+                               static_cast<uint32_t>(instances.size()));
+        matrices.insert(matrices.end(), instances.begin(), instances.end());
+        mesh->freeInstances();
+    }
+    instanceBuffer =
+        std::make_unique<gpu::SSBO>(matrices.size() * sizeof(glm::mat4));
+    instanceBuffer->update(matrices.data(),
+                           matrices.size() * sizeof(glm::mat4));
+
     vao = std::make_unique<gpu::VertexArray>();
     vao->setVertexBuffer(*vbo, sizeof(sponge::asset::PackedVertex));
     vao->setIndexBuffer(*ebo);
@@ -101,6 +177,23 @@ ModelData Model::parse(const ModelCreateInfo& createInfo) {
     }
     if (!error.empty()) {
         SPONGE_GPU_ERROR("{}", error);
+    }
+    if (createInfo.instances.empty()) {
+        return data;
+    }
+    for (auto& mesh : data.meshes) {
+        if (mesh.instances.empty()) {
+            mesh.instances = createInfo.instances;
+            continue;
+        }
+        std::vector<glm::mat4> placed;
+        placed.reserve(createInfo.instances.size() * mesh.instances.size());
+        for (const auto& outer : createInfo.instances) {
+            for (const auto& inner : mesh.instances) {
+                placed.push_back(outer * inner);
+            }
+        }
+        mesh.instances = std::move(placed);
     }
     return data;
 }
@@ -147,6 +240,9 @@ std::shared_ptr<Mesh> Model::buildMesh(ParsedMesh&&                 parsedMesh,
         parsedMesh.uvTransforms, parsedMesh.emissiveFactor,
         parsedMesh.normalScale, parsedMesh.occlusionStrength);
     mesh->setClusters(std::move(clusters));
+    if (!parsedMesh.instances.empty()) {
+        mesh->setInstances(std::move(parsedMesh.instances));
+    }
     return mesh;
 }
 
@@ -185,6 +281,7 @@ size_t Model::render(
         return 0;
     }
     vao->bind();
+    instanceBuffer->bindBase(instanceBinding);
     // Face culling is on by default (RendererAPI). A double-sided mesh turns it
     // off for its own draw; the run ends with it back on.
     bool   culling = true;

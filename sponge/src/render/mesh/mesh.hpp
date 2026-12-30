@@ -119,6 +119,29 @@ public:
         return lod0IndexCount;
     }
 
+    // Makes this mesh instanced: its vertices are in model space and it is
+    // drawn once per matrix. The bounds become the union of the instances,
+    // so culling treats the instances as one group. Before Model packs it.
+    void                       setInstances(std::vector<glm::mat4>&& matrices);
+    std::span<const glm::mat4> getInstances() const {
+        return instances;
+    }
+    bool isInstanced() const {
+        return instanced;
+    }
+    // The largest axis scale of any instance, for the group's LOD error.
+    float getInstanceScale() const {
+        return instanceScale;
+    }
+    // Where Model put this mesh's matrices in its instance buffer.
+    void setInstanceRange(const uint32_t first, const uint32_t count) {
+        firstInstance = first;
+        instanceCount = count;
+    }
+    void freeInstances() {
+        std::vector<glm::mat4>().swap(instances);
+    }
+
     // Null until initShader() runs. Every Mesh calls it, so a scene with no
     // models has to call it itself. render thread only.
     static void initShader();
@@ -141,6 +164,11 @@ private:
 
     std::vector<sponge::asset::MeshCluster> clusters;
     uint32_t                                lod0IndexCount = 0;
+    std::vector<glm::mat4>                  instances;
+    uint32_t                                firstInstance = 0;
+    uint32_t                                instanceCount = 1;
+    bool                                    instanced     = false;
+    float                                   instanceScale = 1.F;
 
     static constexpr std::string_view   shaderName = "mesh";
     static uint32_t                     meshProgramId;
@@ -199,6 +227,8 @@ private:
     bool                                       doubleSided;
     MeshUVTransforms                           uvTransforms;
     sponge::math::AABB                         bounds;
+    // The vertex bounds, before any instance moves them.
+    sponge::math::AABB localBounds;
 };
 
 }  // namespace sponge::render

@@ -89,6 +89,9 @@ struct IndexRange {
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
     int32_t  baseVertex = 0;
+    // SV_InstanceID counts from firstInstance.
+    uint32_t instanceCount = 1;
+    uint32_t firstInstance = 0;
 };
 
 void drawIndexed(const IndexRange& range);

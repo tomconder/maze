@@ -2,6 +2,7 @@
 
 #include "asset/format/modeldata.hpp"
 #include "gpu/indexbuffer.hpp"
+#include "gpu/ssbo.hpp"
 #include "gpu/texture.hpp"
 #include "gpu/vertexarray.hpp"
 #include "gpu/vertexbuffer.hpp"
@@ -28,6 +29,10 @@ struct ModelCreateInfo {
     std::string name;
     // An asset name, relative to the asset root.
     std::string path;
+    // Not empty: every mesh is drawn once per matrix, placed by it on top of
+    // its own instances. The name must tell the model apart from one loaded
+    // without them.
+    std::vector<glm::mat4> instances;
 };
 
 class Model {
@@ -90,6 +95,15 @@ public:
         return world;
     }
 
+    // Instanced meshes: the group bounds are the union of the instances, and
+    // the scale is the largest instance scale. Not instanced: scale 1.
+    bool meshInstanced(const size_t index) const {
+        return meshes[index]->isInstanced();
+    }
+    float meshInstanceScale(const size_t index) const {
+        return meshes[index]->getInstanceScale();
+    }
+
     // Model-space; the caller transforms by its own model matrix.
     const sponge::math::AABB& getMeshBounds(size_t index) const {
         return meshes[index]->getBounds();
@@ -116,6 +130,9 @@ private:
     std::unique_ptr<gpu::VertexBuffer> vbo;
     std::unique_ptr<gpu::IndexBuffer>  ebo;
     std::unique_ptr<gpu::VertexArray>  vao;
+    // The model matrix of every instance of every mesh, after one identity
+    // matrix that the meshes with no instances draw with.
+    std::unique_ptr<gpu::SSBO> instanceBuffer;
 
     sponge::asset::ModelWorld world;
 

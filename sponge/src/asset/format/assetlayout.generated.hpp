@@ -28,7 +28,7 @@ constexpr static const uint32_t LIGHT_POINT = 0;
 constexpr static const uint32_t LIGHT_SPOT = 1;
 
 /// Model container version.
-constexpr static const uint32_t ASSET_VERSION = 12;
+constexpr static const uint32_t ASSET_VERSION = 13;
 
 /// Model container magic, the bytes `SPNGA\0\0\0` read as a little endian
 /// integer.
@@ -144,6 +144,11 @@ struct MeshEntry {
   uint32_t clusterOffset;
   /// At least 1.
   uint32_t clusterCount;
+  /// `[f32; 16][instance_count]`, column major model matrices. With
+  /// none, the vertices are in world space and the mesh is drawn once.
+  uint32_t instanceOffset;
+  /// 0 when the vertices are in world space, else the number of draws.
+  uint32_t instanceCount;
   /// Index into the texture table, or -1 when the slot is empty.
   int32_t textureIndex[TEXTURE_SLOTS];
   float metallicFactor;

@@ -4,6 +4,7 @@
 #include "asset/format/vertex.hpp"
 
 #include <fmt/format.h>
+#include <glm/glm.hpp>
 
 #include <algorithm>
 #include <array>
@@ -249,6 +250,17 @@ ModelData read(const std::span<const uint8_t> bytes, const std::string& path,
         mesh.normalScale       = entry.normalScale;
         mesh.occlusionStrength = entry.occlusionStrength;
         copyBytes(mesh.uvTransforms, entry.uvTransforms);
+
+        const auto instanceBytes =
+            uint64_t{ entry.instanceCount } * sizeof(glm::mat4);
+        if (entry.instanceOffset + instanceBytes > bytes.size()) {
+            error =
+                fmt::format("Baked mesh {} has no instance table: {}", i, path);
+            return {};
+        }
+        mesh.instances.resize(entry.instanceCount);
+        std::memcpy(mesh.instances.data(), bytes.data() + entry.instanceOffset,
+                    instanceBytes);
     }
 
     return data;

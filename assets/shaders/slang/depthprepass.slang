@@ -3,6 +3,7 @@
 // reads. The normal alpha holds the reflection strength SSR reads.
 #include "include/alphamask.slang"
 #include "include/instance.slang"
+#include "include/meshinstance.slang"
 
 uniform float4x4 mvp;              // jittered; must match the scene pass
 uniform float4x4 mvpNoJitter;      // this frame, unjittered
@@ -21,6 +22,8 @@ struct VSInput {
     float2 texCoord : TEXCOORD0;
     float3 normal : NORMAL;
     float4 tangent : TANGENT;
+    uint   instance : SV_InstanceID;
+    uint   firstInstance : SV_StartInstanceLocation;
 };
 struct VSOutput {
     float4 pos : SV_Position;
@@ -41,11 +44,12 @@ struct FSOutput {
 VSOutput vertMain(VSInput input) {
     // clang-format on
     VSOutput o;
-    float4   position = float4(input.position, 1.0);
+    float4x4 instance = meshInstances[input.firstInstance + input.instance];
+    float4   position = mul(instance, float4(input.position, 1.0));
     o.pos             = mul(mvp, position);
     o.currClip        = mul(mvpNoJitter, position);
     o.prevClip        = mul(prevMvpNoJitter, position);
-    o.viewNormal      = mul((float3x3)normalMatrix, input.normal);
+    o.viewNormal      = mul((float3x3)normalMatrix, instanceNormal(instance, input.normal));
     o.texCoord        = input.texCoord;
     return o;
 };

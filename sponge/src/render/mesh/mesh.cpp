@@ -5,6 +5,7 @@
 #include "gpu/commands.hpp"
 
 #include <glm/glm.hpp>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -81,9 +82,30 @@ Mesh::Mesh(std::vector<PackedVertex>&& vertices, const std::size_t numVertices,
         boundsMax = glm::max(boundsMax, vertex.position);
     }
     bounds         = { boundsMin, boundsMax };
+    localBounds    = bounds;
     lod0IndexCount = static_cast<uint32_t>(numIndices);
 
     initShader();
+}
+
+void Mesh::setInstances(std::vector<glm::mat4>&& matrices) {
+    instances     = std::move(matrices);
+    instanceCount = static_cast<uint32_t>(instances.size());
+    instanced     = true;
+
+    const auto& local = localBounds;
+    bounds            = { glm::vec3(std::numeric_limits<float>::max()),
+                          glm::vec3(std::numeric_limits<float>::lowest()) };
+    instanceScale     = 0.F;
+    for (const auto& matrix : instances) {
+        const auto placed = sponge::math::transform(local, matrix);
+        bounds.min        = glm::min(bounds.min, placed.min);
+        bounds.max        = glm::max(bounds.max, placed.max);
+        instanceScale =
+            std::max({ instanceScale, glm::length(glm::vec3(matrix[0])),
+                       glm::length(glm::vec3(matrix[1])),
+                       glm::length(glm::vec3(matrix[2])) });
+    }
 }
 
 void Mesh::initShader() {
@@ -210,9 +232,11 @@ size_t
     }
 
     if (ranges.empty()) {
-        gpu::drawIndexed({ .firstIndex = firstIndex,
-                           .indexCount = lod0IndexCount,
-                           .baseVertex = baseVertex });
+        gpu::drawIndexed({ .firstIndex    = firstIndex,
+                           .indexCount    = lod0IndexCount,
+                           .baseVertex    = baseVertex,
+                           .instanceCount = instanceCount,
+                           .firstInstance = firstInstance });
         return lod0IndexCount;
     }
 
@@ -222,9 +246,11 @@ size_t
         for (const auto& range : ranges) {
             shader->setInteger(materialUniforms.lodLevel,
                                static_cast<int>(range.depth));
-            gpu::drawIndexed({ .firstIndex = firstIndex + range.firstIndex,
-                               .indexCount = range.indexCount,
-                               .baseVertex = baseVertex });
+            gpu::drawIndexed({ .firstIndex    = firstIndex + range.firstIndex,
+                               .indexCount    = range.indexCount,
+                               .baseVertex    = baseVertex,
+                               .instanceCount = instanceCount,
+                               .firstInstance = firstInstance });
             drawn += range.indexCount;
         }
         return drawn;
@@ -235,9 +261,11 @@ size_t
     thread_local std::vector<gpu::IndexRange> cut;
     cut.clear();
     for (const auto& range : ranges) {
-        cut.push_back({ .firstIndex = firstIndex + range.firstIndex,
-                        .indexCount = range.indexCount,
-                        .baseVertex = baseVertex });
+        cut.push_back({ .firstIndex    = firstIndex + range.firstIndex,
+                        .indexCount    = range.indexCount,
+                        .baseVertex    = baseVertex,
+                        .instanceCount = instanceCount,
+                        .firstInstance = firstInstance });
         drawn += range.indexCount;
     }
     gpu::multiDrawIndexed(cut);

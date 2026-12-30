@@ -1,0 +1,28 @@
+# EXT_mesh_gpu_instancing: 125 cubes in a 5x5x5 block, scaled 1 to 2 and
+# rotated up to 90 degrees. Load it with --capture-scene=gltfinstancing
+# (debug builds).
+
+camera:
+  position: [-12.0, 14.0, -12.0]
+  fov: 60.0
+  yaw: 45.0
+  pitch: -25.0
+
+lighting:
+  ambient:
+    strength: 0.5
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.3, -0.8, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: instancing
+    path: /models/simpleinstancing.spnga
+    scale: [1.0, 1.0, 1.0]

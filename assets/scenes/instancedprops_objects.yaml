@@ -1,0 +1,29 @@
+# Baseline for instancedprops. Load it with --capture-scene=instancedprops_objects
+# (debug builds).
+# The same scene as instancedprops, with 10,000 scene objects.
+
+camera:
+  position: [-8.0, 14.0, -8.0]
+  fov: 60.0
+  yaw: 45.0
+  pitch: -25.0
+
+lighting:
+  ambient:
+    strength: 0.5
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.3, -0.8, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: rock
+    path: /models/lodtest_rock.spnga
+    scale: [1.0, 1.0, 1.0]
+    grid: { x: 100, z: 100, spacing: 2.0, instanced: false }
