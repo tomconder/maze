@@ -28,6 +28,7 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <utility>
 
 namespace {
 constexpr std::string_view cameraName = "maze";
@@ -169,6 +170,24 @@ void MazeLayer::buildCollision() {
     collision.emplace(positions, indices);
 }
 
+void MazeLayer::collectModelLights() {
+    for (size_t i = 0; i < objectModels.size(); i++) {
+        for (const auto& light : objectModels[i]->getWorld().lights) {
+            if (std::cmp_equal(modelLights.size(), maxPointLights)) {
+                SPONGE_WARN("The models have more than {} lights; the rest "
+                            "are dropped",
+                            maxPointLights);
+                return;
+            }
+            modelLights.push_back(
+                scene::Light::fromModel(light, objectModelMatrices[i]));
+        }
+    }
+    if (!modelLights.empty()) {
+        live.numLights = static_cast<int32_t>(modelLights.size());
+    }
+}
+
 std::optional<glm::vec3> MazeLayer::findSpawnPoint() const {
     for (size_t i = 0; i < objectModels.size(); i++) {
         for (const auto& point : objectModels[i]->getWorld().points) {
@@ -291,6 +310,7 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     objectModels = std::move(builtModels);
 
     buildCollision();
+    collectModelLights();
     computeWorldBounds();
 
     const auto width  = Maze::get().getWindow()->getWidth();
@@ -943,13 +963,24 @@ void MazeLayer::setShadowQuality(const ShadowQuality quality) {
 }
 
 void MazeLayer::setNumLights(const int32_t val) {
-    edit([val](auto& s) { s.numLights = std::clamp(val, 0, maxPointLights); });
+    const auto most = modelLights.empty() ?
+                          maxPointLights :
+                          static_cast<int32_t>(modelLights.size());
+    edit([val, most](auto& s) { s.numLights = std::clamp(val, 0, most); });
 
     const auto shader = Mesh::getShader();
     shader->setInteger("numLights", live.numLights);
 }
 
 void MazeLayer::buildPointLights(const int32_t count) {
+    if (!modelLights.empty()) {
+        for (int32_t i = 0; i < count; i++) {
+            pointLights.at(i) = modelLights.at(i);
+        }
+        builtLights = count;
+        return;
+    }
+
     const auto& params = sceneDesc.lighting.point;
 
     // NOLINTNEXTLINE(bugprone-random-generator-seed) fixed layout

@@ -317,6 +317,11 @@ private:
             pointLights;
     int32_t builtLights = -1;
 
+    // The point lights of the models. When there are any, they take the place
+    // of the ellipse of lights the scene file describes.
+    std::vector<sponge::render::ClusteredLights::LightSource> modelLights;
+    void collectModelLights();
+
     std::atomic<int32_t> screenWidth{ 0 };
     std::atomic<int32_t> screenHeight{ 0 };
 
