@@ -13,7 +13,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 ctt-bc7f = "0.7.1"
 fast_image_resize = { version = "6.2.0", features = ["rayon"] }
 glam = "0.34.4"
-gltf = { version = "1.4.1", default-features = false, features = ["utils", "extensions", "names", "extras"] }
+gltf = { version = "1.4.1", default-features = false, features = ["utils", "extensions", "names", "extras", "KHR_lights_punctual"] }
 harfrust = "0.16.2"
 indexmap = { version = "2.15.0", features = ["serde"] }
 meshopt = "0.7.0"

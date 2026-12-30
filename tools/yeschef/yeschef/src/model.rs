@@ -11,7 +11,9 @@
 //! 4. Pack the normal and tangent into 10:10:10:2 integers.
 
 use crate::bake::write_file;
-use crate::import::{self, AlphaMode, Mesh, Model, NamedPoint, PointKind, Vertex};
+use crate::import::{
+    self, AlphaMode, Light, LightKind, Mesh, Model, NamedPoint, PointKind, Vertex,
+};
 use crate::texture::{self, TextureKind};
 use anyhow::{Context, Result, bail};
 use meshopt::{
@@ -25,8 +27,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use yeschef_format::model::{self as container, Mesh as FileMesh, World};
 use yeschef_format::{
-    ClusterBounds, MeshCluster, MeshEntry, POINT_NAME_BYTES, POINT_SPAWN, POINT_TRIGGER,
-    PackedVertex, PointEntry,
+    ClusterBounds, LIGHT_POINT, LIGHT_SPOT, LightEntry, MeshCluster, MeshEntry, POINT_NAME_BYTES,
+    POINT_SPAWN, POINT_TRIGGER, PackedVertex, PointEntry,
 };
 
 /// Triangles per cluster, the `clusterlod` default for rasterization.
@@ -368,13 +370,30 @@ fn bake(model: &Model) -> Result<Vec<u8>> {
         .iter()
         .map(point_entry)
         .collect::<Result<Vec<_>>>()?;
+    let lights: Vec<LightEntry> = model.lights.iter().map(light_entry).collect();
     let world = World {
         collision_positions: &model.collision.positions,
         collision_indices: &model.collision.indices,
         points: &points,
+        lights: &lights,
     };
     let bytes = container::write(&meshes, &files, &world).map_err(anyhow::Error::msg)?;
     Ok(bytes)
+}
+
+fn light_entry(light: &Light) -> LightEntry {
+    LightEntry {
+        kind: match light.kind {
+            LightKind::Point => LIGHT_POINT,
+            LightKind::Spot => LIGHT_SPOT,
+        },
+        color: light.color,
+        intensity: light.intensity,
+        range: light.range.unwrap_or(0.0),
+        inner_cone_angle: light.inner_cone_angle,
+        outer_cone_angle: light.outer_cone_angle,
+        world: light.world.to_cols_array(),
+    }
 }
 
 fn point_entry(point: &NamedPoint) -> Result<PointEntry> {
@@ -498,6 +517,38 @@ mod tests {
         assert_eq!(point.kind, POINT_TRIGGER);
         assert_eq!(&point.name[..5], b"door\0");
         assert_eq!(point.world[12..15], [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn lights_reach_the_file() {
+        let model = Model {
+            meshes: vec![grid(2)],
+            points: vec![NamedPoint {
+                kind: PointKind::Spawn,
+                name: "start".to_string(),
+                world: glam::Mat4::IDENTITY,
+            }],
+            lights: vec![Light {
+                kind: LightKind::Spot,
+                color: [1.0, 0.5, 0.25],
+                intensity: 40.0,
+                range: None,
+                inner_cone_angle: 0.1,
+                outer_cone_angle: 0.5,
+                world: glam::Mat4::from_translation(glam::Vec3::new(4.0, 5.0, 6.0)),
+            }],
+            ..Model::default()
+        };
+        let bytes = bake(&model).unwrap();
+        let header: AssetHeader = read(&bytes[..size_of::<AssetHeader>()]);
+        assert_eq!((header.point_count, header.light_count), (1, 1));
+        let at = size_of::<AssetHeader>() + size_of::<MeshEntry>() + size_of::<PointEntry>();
+        let light: LightEntry = read(&bytes[at..at + size_of::<LightEntry>()]);
+        assert_eq!(light.kind, LIGHT_SPOT);
+        assert_eq!(light.color, [1.0, 0.5, 0.25]);
+        assert_eq!((light.intensity, light.range), (40.0, 0.0));
+        assert_eq!((light.inner_cone_angle, light.outer_cone_angle), (0.1, 0.5));
+        assert_eq!(light.world[12..15], [4.0, 5.0, 6.0]);
     }
 
     #[test]
