@@ -189,17 +189,15 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
             uint          li  = lightIndices[j];
             PointLightGPU gpu = lightBuffer[li];
             PointLight    pl;
-            pl.color            = gpu.color;
-            pl.position         = gpu.position;
-            pl.attenuationIndex = params.attenuationIndex;
-            pl.falloff          = gpu.falloff;
-            pl.range            = gpu.range;
-            pl.direction        = gpu.direction;
-            pl.spotScale        = gpu.spotScale;
-            pl.spotOffset       = gpu.spotOffset;
-            float3 contrib      = evaluatePBR(pl, input.worldPosition, albedo, N, V,
-                                              metallic, roughness,
-                                              Nc, params.clearcoatFactor, coatRoughness, transmission);
+            pl.color       = gpu.color;
+            pl.position    = gpu.position;
+            pl.range       = gpu.range;
+            pl.direction   = gpu.direction;
+            pl.spotScale   = gpu.spotScale;
+            pl.spotOffset  = gpu.spotOffset;
+            float3 contrib = evaluatePBR(pl, input.worldPosition, albedo, N, V,
+                                         metallic, roughness,
+                                         Nc, params.clearcoatFactor, coatRoughness, transmission);
             // Only the first maxPointShadows lights have a cube map, and the
             // slot is the light's index.
             float visible = 1.0;

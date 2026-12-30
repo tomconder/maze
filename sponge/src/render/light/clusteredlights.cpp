@@ -124,15 +124,15 @@ void ClusteredLights::update(const LightSource* lights, const int numLights,
         const auto& light                      = lights[i];
         gpuLights[static_cast<std::size_t>(i)] = {
             .color      = light.color,
-            .falloff    = static_cast<int>(light.falloff),
+            .pad0       = 0.F,
             .position   = light.position,
             .range      = light.range,
             .direction  = light.direction,
             .spotScale  = light.spotScale,
             .spotOffset = light.spotOffset,
-            .pad0       = 0.F,
             .pad1       = 0.F,
             .pad2       = 0.F,
+            .pad3       = 0.F,
         };
     }
     lightBuffer.update(gpuLights.data(),

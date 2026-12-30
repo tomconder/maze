@@ -113,8 +113,8 @@ void readLighting(const node& root, game::scene::SceneLighting& lighting) {
         dst.jitterAngle  = readFloat(*point, "jitterAngle", dst.jitterAngle);
         dst.jitterRadius = readFloat(*point, "jitterRadius", dst.jitterRadius);
         dst.color        = readVec3(*point, "color", dst.color);
-        dst.attenuationIndex =
-            readInt(*point, "attenuationIndex", dst.attenuationIndex);
+        dst.intensity    = readFloat(*point, "intensity", dst.intensity);
+        dst.range        = readFloat(*point, "range", dst.range);
         dst.debugCubeScale =
             readFloat(*point, "debugCubeScale", dst.debugCubeScale);
     }

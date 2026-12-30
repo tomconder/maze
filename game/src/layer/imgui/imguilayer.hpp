@@ -48,7 +48,6 @@ private:
     static void showSsrControls();
     static void showDirectionalLightControls();
     static void showPointLightControls();
-    static void showAttenuationSlider(int32_t& attenuationIndex);
 
     static void showResourcesSection();
 

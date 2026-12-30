@@ -120,12 +120,12 @@ static_assert(shadowPresets.size() ==
 
 MazeLayer::MazeLayer(const std::string_view scenePath) :
     Layer("maze"), sceneDesc(scene::loadScene(std::string(scenePath))) {
-    ambientStrength       = sceneDesc.lighting.ambient.strength;
-    ao                    = sceneDesc.lighting.ambient.ambientOcclusion;
-    live.attenuationIndex = sceneDesc.lighting.point.attenuationIndex;
-    live.numLights        = sceneDesc.lighting.point.count;
-    live.bloomThreshold   = sceneDesc.bloom.threshold;
-    live.bloomIntensity   = sceneDesc.bloom.intensity;
+    ambientStrength     = sceneDesc.lighting.ambient.strength;
+    ao                  = sceneDesc.lighting.ambient.ambientOcclusion;
+    live.pointRange     = sceneDesc.lighting.point.range;
+    live.numLights      = sceneDesc.lighting.point.count;
+    live.bloomThreshold = sceneDesc.bloom.threshold;
+    live.bloomIntensity = sceneDesc.bloom.intensity;
 
     // Saved from the options screen, which opens before the maze has loaded,
     // so the values must be right here and not only after finishLoading().
@@ -674,9 +674,8 @@ void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
     for (int32_t i = 0; i < s.numLights; i++) {
         frame.lights[i]             = pointLights.at(i);
         frame.prevLightPositions[i] = prevLightPositions.at(i);
-        if (frame.lights[i].falloff == ClusteredLights::LightFalloff::Table) {
-            frame.lights[i].range =
-                scene::Light::getAttenuationDistance(s.attenuationIndex);
+        if (modelLights.empty()) {
+            frame.lights[i].range = s.pointRange;
         }
         prevLightPositions.at(i) = pointLights.at(i).position;
     }
@@ -999,8 +998,8 @@ void MazeLayer::buildPointLights(const int32_t count) {
     for (int32_t i = 0; i < count; i++) {
         const float angle = glm::two_pi<float>() * i / count + jitterAngle(rng);
         auto&       light = pointLights.at(i);
-        light.color       = params.color;
-        light.position    = glm::vec3(
+        light.color    = scene::Light::toColor(params.color, params.intensity);
+        light.position = glm::vec3(
             (radiusX + jitterRadius(rng)) * glm::sin(angle), params.height,
             -(radiusZ + jitterRadius(rng)) * glm::cos(angle));
     }
@@ -1085,7 +1084,6 @@ void MazeLayer::bindLitShader(const std::shared_ptr<Shader>& shader,
     shader->setFloat3("viewForward",
                       -glm::vec3(frame.cameraView[0][2], frame.cameraView[1][2],
                                  frame.cameraView[2][2]));
-    shader->setInteger("attenuationIndex", frame.settings.attenuationIndex);
 
     shadows->bind(*shader, frame);
     shadows->bindPoint(*shader, frame);

@@ -90,8 +90,8 @@ public:
         std::forward<Func>(func)(live);
     }
 
-    void setAttenuationIndex(const int32_t val) {
-        edit([val](auto& s) { s.attenuationIndex = val; });
+    void setPointRange(const float val) {
+        edit([val](auto& s) { s.pointRange = val; });
     }
 
     void setDirectionalLightCastsShadow(bool value);
