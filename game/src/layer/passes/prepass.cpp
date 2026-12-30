@@ -138,10 +138,10 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
             std::min(frame.settings.numLights, Cube::maxInstances);
         for (int32_t i = 0; i < count; i++) {
             instances[i] = { .position =
-                                 glm::vec4(frame.lightPositions[i], 1.F),
+                                 glm::vec4(frame.lights[i].position, 1.F),
                              .prevPosition =
                                  glm::vec4(frame.prevLightPositions[i], 1.F),
-                             .color = glm::vec4(frame.lightColors[i], 1.F) };
+                             .color = glm::vec4(frame.lights[i].color, 1.F) };
         }
         cube->setInstances({ instances.data(), static_cast<size_t>(count) });
 

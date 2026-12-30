@@ -13,11 +13,6 @@ struct DirectionalLight {
     uint32_t  shadowMapRes;
 };
 
-struct PointLight {
-    glm::vec3 color;
-    glm::vec3 position;
-};
-
 class Light {
 public:
     Light() = delete;

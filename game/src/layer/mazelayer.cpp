@@ -652,10 +652,13 @@ void MazeLayer::captureSettings(thread::MazeRenderFrame&    frame,
         buildPointLights(s.numLights);
     }
     for (int32_t i = 0; i < s.numLights; i++) {
-        frame.lightPositions[i]     = pointLights.at(i).position;
+        frame.lights[i]             = pointLights.at(i);
         frame.prevLightPositions[i] = prevLightPositions.at(i);
-        frame.lightColors[i]        = pointLights.at(i).color;
-        prevLightPositions.at(i)    = pointLights.at(i).position;
+        if (frame.lights[i].falloff == ClusteredLights::LightFalloff::Table) {
+            frame.lights[i].range =
+                scene::Light::getAttenuationDistance(s.attenuationIndex);
+        }
+        prevLightPositions.at(i) = pointLights.at(i).position;
     }
 }
 
@@ -814,10 +817,8 @@ void MazeLayer::onRender() {
     if (frame.settings.numLights > 0) {
         SPONGE_PROFILE_SECTION("lightcull");
         gpuBegin("lightcull");
-        clusteredLights->update(
-            frame.lightPositions.data(), frame.lightColors.data(),
-            frame.settings.attenuationIndex, frame.settings.numLights,
-            frame.cameraView, frame.cameraProjection);
+        clusteredLights->update(frame.lights.data(), frame.settings.numLights,
+                                frame.cameraView, frame.cameraProjection);
         gpuEnd();
     }
 

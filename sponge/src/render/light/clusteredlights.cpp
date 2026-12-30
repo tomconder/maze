@@ -108,9 +108,7 @@ void ClusteredLights::buildClusterAABBs(const glm::mat4& projection) {
                                 sizeof(ClusterAABB));
 }
 
-void ClusteredLights::update(const glm::vec3* positions,
-                             const glm::vec3* colors,
-                             const int attenuationIndex, const int numLights,
+void ClusteredLights::update(const LightSource* lights, const int numLights,
                              const glm::mat4& view,
                              const glm::mat4& projection) {
     // lightBuffer holds maxLights entries; a larger count would overrun it.
@@ -123,11 +121,18 @@ void ClusteredLights::update(const glm::vec3* positions,
 
     std::vector<PointLightGPU> gpuLights(static_cast<std::size_t>(count));
     for (int i = 0; i < count; ++i) {
+        const auto& light                      = lights[i];
         gpuLights[static_cast<std::size_t>(i)] = {
-            .color    = colors[i],
-            .pad0     = 0.F,
-            .position = positions[i],
-            .pad1     = 0.F,
+            .color      = light.color,
+            .falloff    = static_cast<int>(light.falloff),
+            .position   = light.position,
+            .range      = light.range,
+            .direction  = light.direction,
+            .spotScale  = light.spotScale,
+            .spotOffset = light.spotOffset,
+            .pad0       = 0.F,
+            .pad1       = 0.F,
+            .pad2       = 0.F,
         };
     }
     lightBuffer.update(gpuLights.data(),
@@ -135,15 +140,14 @@ void ClusteredLights::update(const glm::vec3* positions,
 
     // glm is column-major: row r of the view matrix is (view[c][r] for c 0..3).
     const ComputeParams params{
-        .viewRow0         = { view[0][0], view[1][0], view[2][0], view[3][0] },
-        .viewRow1         = { view[0][1], view[1][1], view[2][1], view[3][1] },
-        .viewRow2         = { view[0][2], view[1][2], view[2][2], view[3][2] },
-        .near             = near,
-        .far              = far,
-        .numLights        = count,
-        .numClusters      = maxClusters,
-        .attenuationIndex = attenuationIndex,
-        .pad              = {},
+        .viewRow0    = { view[0][0], view[1][0], view[2][0], view[3][0] },
+        .viewRow1    = { view[0][1], view[1][1], view[2][1], view[3][1] },
+        .viewRow2    = { view[0][2], view[1][2], view[2][2], view[3][2] },
+        .near        = near,
+        .far         = far,
+        .numLights   = count,
+        .numClusters = maxClusters,
+        .pad         = {},
     };
     computeParamsSSBO.update(&params, sizeof(ComputeParams));
 

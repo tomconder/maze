@@ -20,8 +20,7 @@ struct ComputeParams {
     float  far;
     int    numLights;
     int    numClusters;
-    int    attenuationIndex;  // shared by all lights
-    int3   pad;
+    int4   pad;
 };
 
 [[vk::binding(3)]] StructuredBuffer<PointLightGPU> lightBuffer;    // read
@@ -44,7 +43,6 @@ void csMain(uint3 tid : SV_DispatchThreadID) {
 
     ClusterAABB aabb  = clusterAABBs[ci];
     int         count = 0;
-    float       r     = attenuationRadius[clamp(p.attenuationIndex, 0, 10)];
 
     for (int i = 0; i < p.numLights && count < MAX_LIGHTS_PER_CLUSTER; ++i) {
         float4 wp    = float4(lightBuffer[i].position, 1.0);
@@ -52,7 +50,7 @@ void csMain(uint3 tid : SV_DispatchThreadID) {
                               dot(p.viewRow2, wp));
 
         float3 closest = clamp(vsPos, aabb.minBounds, aabb.maxBounds);
-        if (length(vsPos - closest) <= r) {
+        if (length(vsPos - closest) <= lightBuffer[i].range) {
             lightIndices[base + uint(count)] = uint(i);
             count++;
         }

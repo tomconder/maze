@@ -23,6 +23,16 @@ static const float attenuationRadius[11] = {
     47.0, 78.0, 94.0, 155.0, 290.0
 };
 
+// How a point light falls off. Must match LightFalloff in clusteredlights.hpp.
+//   TABLE: the lightAttenuation row of the scene's attenuation index.
+//   INVERSE_SQUARE: intensity / d^2, as KHR_lights_punctual defines it.
+static const int FALLOFF_TABLE          = 0;
+static const int FALLOFF_INVERSE_SQUARE = 1;
+
+// Closest distance the inverse square law counts, so a surface at the light
+// does not go to infinity.
+static const float INVERSE_SQUARE_MIN_DISTANCE = 0.1;
+
 // ---------------------------------------------------------------------------
 // Light interface.
 // evaluatePBR<L:ILight>() is monomorphized per concrete type at compile time.
@@ -55,21 +65,36 @@ struct PointLight {
     float3 color;
     float3 position;
     int    attenuationIndex;
+    int    falloff;
+    float  range;  // world units; radiance is zero from here out
+    float3 direction;
+    float  spotScale;
+    float  spotOffset;
 };
 
 extension PointLight : ILight {
     float3 getDirection(float3 worldPos) { return normalize(position - worldPos); }
     float3 getRadiance(float3 worldPos) {
-        float  dist  = length(position - worldPos);
-        int    idx   = clamp(attenuationIndex, 0, 10);
-        float3 att   = lightAttenuation[idx];
-        float  atten = 1.0 / (att.x + att.y * dist + att.z * dist * dist);
-        // Window to zero at the culling radius (Karis falloff) so lights
+        float dist = length(position - worldPos);
+        float atten;
+        if (falloff == FALLOFF_INVERSE_SQUARE) {
+            float d = max(dist, INVERSE_SQUARE_MIN_DISTANCE);
+            atten   = 1.0 / (d * d);
+        } else {
+            float3 att = lightAttenuation[clamp(attenuationIndex, 0, 10)];
+            atten      = 1.0 / (att.x + att.y * dist + att.z * dist * dist);
+        }
+        // Window to zero at the light's range (Karis falloff) so lights
         // culled per-cluster never leave a hard seam at cluster boundaries.
-        float dr     = dist / attenuationRadius[idx];
+        float dr     = dist / range;
         float dr2    = dr * dr;
         float window = saturate(1.0 - dr2 * dr2);
-        return color * atten * window * window;
+        // A point light has scale 0 and offset 1, which gives 1. Otherwise
+        // the cone fades from the inner to the outer angle, as
+        // KHR_lights_punctual gives it.
+        float toFrag = dot(direction, normalize(worldPos - position));
+        float cone   = saturate(toFrag * spotScale + spotOffset);
+        return color * atten * window * window * cone * cone;
     }
 }
 

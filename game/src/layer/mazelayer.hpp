@@ -312,7 +312,8 @@ private:
 
     // The point lights, rebuilt from live.numLights when
     // that count changes. builtLights is the count they were built for.
-    std::array<scene::PointLight, thread::MazeRenderFrame::maxLights>
+    std::array<sponge::render::ClusteredLights::LightSource,
+               thread::MazeRenderFrame::maxLights>
             pointLights;
     int32_t builtLights = -1;
 
