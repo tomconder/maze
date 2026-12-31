@@ -6,7 +6,6 @@ site_url: 'https://tomconder.github.io/maze/'
 repo_name: 'maze'
 repo_url: 'https://github.com/tomconder/maze'
 edit_uri: 'edit/main/docs/docs/'
-remote_branch: gh-pages
 
 docs_dir: 'docs'
 
