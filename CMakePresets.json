@@ -199,6 +199,12 @@
             "inherits": ["base-linux", "debug", "imgui", "capture", "ninja", "vcpkg"]
         },
         {
+            "name": "linux-debug-sccache",
+            "displayName": "Linux - Debug with sccache",
+            "description": "The linux-debug preset with compiles cached by sccache",
+            "inherits": ["linux-debug", "sccache"]
+        },
+        {
             "name": "linux-sanitize",
             "displayName": "Linux - Debug with sanitizers",
             "description": "Debug build with AddressSanitizer, LeakSanitizer and UBSan",
@@ -209,6 +215,12 @@
             "displayName": "Linux - Release",
             "description": "Sets release build type and linux arch",
             "inherits": ["base-linux", "ninja", "release", "vcpkg"]
+        },
+        {
+            "name": "linux-release-sccache",
+            "displayName": "Linux - Release with sccache",
+            "description": "The linux-release preset with compiles cached by sccache",
+            "inherits": ["linux-release", "sccache"]
         }
     ],
     "buildPresets": [
