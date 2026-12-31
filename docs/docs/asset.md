@@ -1,4 +1,4 @@
-# Asset format
+# Asset formats
 
 The game does not read glTF, PNG, TTF or GLSL at run time. `yeschef`, the asset converter, bakes every asset at build time into the files described here. The engine reads only the baked files.
 
