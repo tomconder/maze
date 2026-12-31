@@ -13,6 +13,7 @@ docs_dir: 'docs'
 nav:
     - 'Overview': index.md
     - 'Capture flags': capture.md
+    - 'Asset formats': asset.md
 
 theme:
     name: material
