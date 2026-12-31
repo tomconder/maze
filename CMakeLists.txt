@@ -12,7 +12,7 @@ project(
         HOMEPAGE_URL "https://gitub.com/tomconder/maze"
         LANGUAGES C CXX)
 
-set(COPYRIGHT "Copyright 2026 Tom Conder")
+set(COPYRIGHT "Copyright 2027 Tom Conder")
 
 message(STATUS "Getting the current git hash")
 execute_process(
