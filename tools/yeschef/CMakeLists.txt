@@ -7,7 +7,7 @@ find_program(CARGO cargo REQUIRED)
 # that pins the Slang version.
 set(SLANG_PREFIX "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
 
-set(YESCHEF_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
+set(YESCHEF_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo" CACHE PATH "Cargo target folder for yeschef")
 set(YESCHEF_EXE "${YESCHEF_TARGET_DIR}/release/yeschef${CMAKE_EXECUTABLE_SUFFIX}")
 
 add_custom_target(yeschef ALL
