@@ -15,7 +15,7 @@ A game engine featuring a nice walk through a maze.
 * FXAA or temporal anti-aliasing
 * Frustum and occlusion culling
 * Shaders in Slang, compiled at build time into one pack
-* Build-time asset converter, yeschef, written in Rust: glTF models to an engine format, BC7 and BC5 textures in KTX2
+* Build-time asset converter, yeschef, written in Rust: glTF models to an engine format, BC7 and BC5 textures in KTX2. See [Asset formats](asset.md).
 * LCD subpixel text (skrifa, HarfRust) and Yoga flexbox UI that scales with the window
 * Options screen for display, keyboard and audio, with key rebinding and gamepad support
 * Audio with miniaudio
