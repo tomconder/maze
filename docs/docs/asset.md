@@ -242,42 +242,42 @@ Names use `/` and have no leading `/`. Entries are in the order of their name by
 
 Versions 1 to 9 were defined in C++ (`assetformat.hpp`) and written by the earlier converter, `assetconv`. The layout moved to the Rust format crate at version 9.
 
-| Version | Date | Change |
+| Version | Change | Date |
 |---|---|---|
-| 1 | 09/12/2026 | First format. Header (magic, version, vertex size, mesh count, texture count), mesh entries with vertex and index offsets, 5 texture indices, metallic and roughness factors and a UV transform per slot, texture entries, then blobs. |
-| 2 | 10/04/2026 | `KHR_materials_clearcoat` factor and roughness in the mesh entry. |
-| 3 | 10/04/2026 | `KHR_materials_diffuse_transmission` color and factor, and a sixth texture slot for its strength texture. |
-| 4 | 10/04/2026 | `base_color_factor`, linear RGBA. |
-| 5 | 10/05/2026 | `alpha_cutoff` for `alphaMode` MASK. |
-| 6 | 10/05/2026 | `alpha_mode`. BLEND still loaded as opaque. |
-| 7 | 10/05/2026 | `double_sided`. |
-| 8 | 10/18/2026 | Cluster LOD hierarchy: a `MeshCluster` table for each mesh, LOD0 first. |
-| 9 | 10/18/2026 | Normal and tangent packed to signed 10:10:10:2. The vertex goes from 48 to 28 bytes. |
-| 10 | 12/29/2026 | Collision mesh (world space) and the point table (spawn and trigger). The header goes from 24 to 44 bytes. |
-| 11 | 12/29/2026 | `emissive_factor`, `normal_scale` and `occlusion_strength`. The mesh entry goes from 204 to 224 bytes. |
-| 12 | 12/30/2026 | Light table (`KHR_lights_punctual` point and spot lights). The header goes to 48 bytes. |
-| 13 | 12/30/2026 | A shared mesh is stored once, with a matrix for each placement (`instance_offset`, `instance_count`). The mesh entry goes to 232 bytes. |
-| 14 to 17 | 12/30/2026 | One change, so no file with 14, 15 or 16 was made on `main`. `KHR_texture_transform` rotation and sampler wrap modes (`UvTransform` goes from 16 to 24 bytes), `shading` for `KHR_materials_unlit`, and `COLOR_0` in the vertex (28 to 32 bytes). The mesh entry goes to 284 bytes. |
-| 18 | 12/30/2026 | `alpha_mode` 2 (blend) is baked as its own mode instead of opaque. No size change. |
-| 19 | 12/30/2026 | Node animation: node, animation and channel tables, and `driver_node` on the mesh entry. The header goes to 60 bytes and the mesh entry to 288 bytes. |
-| 20 | 12/30/2026 | Skins: the joint table, `SkinVertex` data and `skin_offset`. The header goes to 64 bytes and the mesh entry to 292 bytes. |
-| 21 | 12/30/2026 | Morph targets: `MorphDelta`, the weights channel path, `width` on the channel (24 to 28 bytes), and the morph fields on the mesh entry (to 320 bytes). |
+| 1 | First format. Header (magic, version, vertex size, mesh count, texture count), mesh entries with vertex and index offsets, 5 texture indices, metallic and roughness factors and a UV transform per slot, texture entries, then blobs. | 09/12/2026 |
+| 2 | `KHR_materials_clearcoat` factor and roughness in the mesh entry. | 10/04/2026 |
+| 3 | `KHR_materials_diffuse_transmission` color and factor, and a sixth texture slot for its strength texture. | 10/04/2026 |
+| 4 | `base_color_factor`, linear RGBA. | 10/04/2026 |
+| 5 | `alpha_cutoff` for `alphaMode` MASK. | 10/05/2026 |
+| 6 | `alpha_mode`. BLEND still loaded as opaque. | 10/05/2026 |
+| 7 | `double_sided`. | 10/05/2026 |
+| 8 | Cluster LOD hierarchy: a `MeshCluster` table for each mesh, LOD0 first. | 10/18/2026 |
+| 9 | Normal and tangent packed to signed 10:10:10:2. The vertex goes from 48 to 28 bytes. | 10/18/2026 |
+| 10 | Collision mesh (world space) and the point table (spawn and trigger). The header goes from 24 to 44 bytes. | 12/29/2026 |
+| 11 | `emissive_factor`, `normal_scale` and `occlusion_strength`. The mesh entry goes from 204 to 224 bytes. | 12/29/2026 |
+| 12 | Light table (`KHR_lights_punctual` point and spot lights). The header goes to 48 bytes. | 12/30/2026 |
+| 13 | A shared mesh is stored once, with a matrix for each placement (`instance_offset`, `instance_count`). The mesh entry goes to 232 bytes. | 12/30/2026 |
+| 14 to 17 | One change, so no file with 14, 15 or 16 was made on `main`. `KHR_texture_transform` rotation and sampler wrap modes (`UvTransform` goes from 16 to 24 bytes), `shading` for `KHR_materials_unlit`, and `COLOR_0` in the vertex (28 to 32 bytes). The mesh entry goes to 284 bytes. | 12/30/2026 |
+| 18 | `alpha_mode` 2 (blend) is baked as its own mode instead of opaque. No size change. | 12/30/2026 |
+| 19 | Node animation: node, animation and channel tables, and `driver_node` on the mesh entry. The header goes to 60 bytes and the mesh entry to 288 bytes. | 12/30/2026 |
+| 20 | Skins: the joint table, `SkinVertex` data and `skin_offset`. The header goes to 64 bytes and the mesh entry to 292 bytes. | 12/30/2026 |
+| 21 | Morph targets: `MorphDelta`, the weights channel path, `width` on the channel (24 to 28 bytes), and the morph fields on the mesh entry (to 320 bytes). | 12/30/2026 |
 
 Version 21 is the current version. A change to the manifest or to yeschef, without a layout change, does not bump it.
 
 ### Font file
 
-| Version | Date | Change |
+| Version | Change | Date |
 |---|---|---|
-| 1 | 11/03/2026 | Font table layout in the format crate. |
-| 2 | 11/25/2026 | The shaping tables and the atlas are one `.spnga` file. |
-| 3 | 11/25/2026 | The header holds `source_hash`, so a saved atlas can be matched to its font. |
+| 1 | Font table layout in the format crate. | 11/03/2026 |
+| 2 | The shaping tables and the atlas are one `.spnga` file. | 11/25/2026 |
+| 3 | The header holds `source_hash`, so a saved atlas can be matched to its font. | 11/25/2026 |
 
 ### Asset pack
 
-| Version | Date | Change |
+| Version | Change | Date |
 |---|---|---|
-| 1 | 11/25/2026 | Index and numbered data files. |
+| 1 | Index and numbered data files. | 11/25/2026 |
 
 ### Shader pack
 
