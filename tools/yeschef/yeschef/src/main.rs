@@ -161,6 +161,9 @@ fn bake_manifest(cli: &Cli, manifest_path: &Path, output_dir: &Path) -> Result<(
             licenses.entry(name.clone()).or_default().push(path.clone());
         }
         for license in &manifest.licenses {
+            if cli.no_debug_assets && license.debug {
+                continue;
+            }
             let files = licenses.entry(license.name.clone()).or_default();
             files.extend(license.files.iter().map(|file| baker.source(file)));
         }

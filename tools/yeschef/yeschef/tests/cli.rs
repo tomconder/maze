@@ -169,6 +169,45 @@ fn licenses_only_manifest_writes_notices_and_removes_orphans() {
 }
 
 #[test]
+fn a_debug_license_is_left_out_of_the_notices_without_debug_assets() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.txt"), "shipped").unwrap();
+    fs::write(dir.path().join("b.txt"), "debug only").unwrap();
+    let manifest = dir.path().join("manifest.yaml");
+    fs::write(
+        &manifest,
+        "licenses:\n  - name: A\n    files: [a.txt]\n  - name: B\n    files: [b.txt]\n    \
+         debug: true\n",
+    )
+    .unwrap();
+    let out = dir.path().join("out");
+    let notices = dir.path().join("NOTICES.txt");
+    let bake = |flags: &[&str]| {
+        let mut args = vec![
+            "--manifest",
+            path(&manifest),
+            path(&out),
+            "--notices",
+            path(&notices),
+        ];
+        args.extend(flags);
+        let run = yeschef(&args);
+        assert!(run.status.success(), "{run:?}");
+        fs::read_to_string(&notices).unwrap()
+    };
+
+    let all = bake(&[]);
+    assert!(
+        all.contains("shipped") && all.contains("debug only"),
+        "{all}"
+    );
+
+    let release = bake(&["--no-debug-assets"]);
+    assert!(release.contains("shipped"), "{release}");
+    assert!(!release.contains("debug only"), "{release}");
+}
+
+#[test]
 fn scenes_and_audio_are_copied_once_and_a_debug_scene_only_for_debug() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("a.yaml"), "objects: []\r\n").unwrap();
