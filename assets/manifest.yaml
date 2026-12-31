@@ -199,34 +199,49 @@ licenses:
     files: [models/gltf/sponza/LICENSE.md]
   - name: Emissive Strength Test
     files: [models/gltf/emissivestrengthtest/LICENSE.md]
+    debug: true
   - name: Compare Normal
     files: [models/gltf/comparenormal/LICENSE.md]
+    debug: true
   - name: Negative Scale Test
     files: [models/gltf/negativescaletest/LICENSE.md]
+    debug: true
   - name: Lamp with Punctual Lights
     files: [models/gltf/lightspunctuallamp/LICENSE.md]
+    debug: true
   - name: Simple Instancing
     files: [models/gltf/simpleinstancing/LICENSE.md]
+    debug: true
   - name: Vertex Color Test
     files: [models/gltf/vertexcolortest/LICENSE.md]
+    debug: true
   - name: Alpha Blend Mode Test
     files: [models/gltf/alphablendmodetest/LICENSE.md]
+    debug: true
   - name: Unlit Test
     files: [models/gltf/unlittest/LICENSE.md]
+    debug: true
   - name: Texture Transform Test
     files: [models/gltf/texturetransformtest/LICENSE.md]
+    debug: true
   - name: Texture Settings Test
     files: [models/gltf/texturesettingstest/LICENSE.md]
+    debug: true
   - name: Interpolation Test
     files: [models/gltf/interpolationtest/LICENSE.md]
+    debug: true
   - name: Simple Skin
     files: [models/gltf/simpleskin/LICENSE.md]
+    debug: true
   - name: Fox
     files: [models/gltf/fox/LICENSE.md, models/gltf/fox/CREDITS.md]
+    debug: true
   - name: Morph Primitives Test
     files: [models/gltf/morphprimitivestest/LICENSE.md]
+    debug: true
   - name: Animated Morph Cube
     files: [models/gltf/animatedmorphcube/LICENSE.md]
+    debug: true
   - name: Inter
     files: [fonts/LICENSE.txt]
   - name: Kenney Input Prompts
