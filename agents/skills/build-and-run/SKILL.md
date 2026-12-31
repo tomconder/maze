@@ -14,8 +14,9 @@ cmake --preset windows-debug
 cmake --build out/build/windows-debug
 ```
 
-To cache compiles, set `CMAKE_C_COMPILER_LAUNCHER=sccache` and
-`CMAKE_CXX_COMPILER_LAUNCHER=sccache` in the environment first. CI does.
+To cache compiles, use `windows-debug-sccache` or `windows-release-sccache`
+(sccache must be on `PATH`), or set `CMAKE_C_COMPILER_LAUNCHER=sccache` and
+`CMAKE_CXX_COMPILER_LAUNCHER=sccache` in the environment first. CI does the latter.
 
 To use the preset on Windows:
 

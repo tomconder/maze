@@ -90,6 +90,15 @@
             }
         },
         {
+            "name": "sccache",
+            "description": "Cache compiles with sccache, which must be on PATH",
+            "hidden": true,
+            "cacheVariables": {
+                "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+                "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
+            }
+        },
+        {
             "name": "host-windows",
             "displayName": "Host OS - Windows",
             "description": "Specifies Windows host condition for configure preset",
@@ -140,6 +149,18 @@
             "displayName": "Windows x64 - Release",
             "description": "Sets release build type and x64 arch",
             "inherits": ["base-windows", "ninja", "release", "clang", "vcpkg"]
+        },
+        {
+            "name": "windows-debug-sccache",
+            "displayName": "Windows x64 - Debug with sccache",
+            "description": "The windows-debug preset with compiles cached by sccache",
+            "inherits": ["windows-debug", "sccache"]
+        },
+        {
+            "name": "windows-release-sccache",
+            "displayName": "Windows x64 - Release with sccache",
+            "description": "The windows-release preset with compiles cached by sccache",
+            "inherits": ["windows-release", "sccache"]
         },
         {
           "name": "clang",
