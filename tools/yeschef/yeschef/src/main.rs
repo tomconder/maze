@@ -189,8 +189,9 @@ fn bake_all(baker: &mut Baker, manifest: &Manifest, cli: &Cli) -> Result<()> {
         // External buffers and images are inputs too.
         let mut inputs = vec![from.clone()];
         inputs.extend(import::dependencies(&from));
+        let collision = model.collision;
         jobs.push(Job::new(&model.output, inputs, move |to| {
-            model::convert(&from, to)
+            model::convert(&from, to, collision)
         }));
     }
 

@@ -14,6 +14,7 @@ use crate::bake::write_file;
 use crate::import::{
     self, AlphaMode, Light, LightKind, Mesh, Model, NamedPoint, PointKind, Vertex,
 };
+use crate::manifest::CollisionSource;
 use crate::texture::{self, TextureKind};
 use anyhow::{Context, Result, bail};
 use meshopt::{
@@ -583,8 +584,11 @@ fn point_entry(point: &NamedPoint) -> Result<PointEntry> {
     })
 }
 
-pub fn convert(from: &Path, to: &Path) -> Result<()> {
-    let model = import::load(from)?;
+pub fn convert(from: &Path, to: &Path, collision: CollisionSource) -> Result<()> {
+    let mut model = import::load(from)?;
+    if collision == CollisionSource::Drawn {
+        import::add_drawn_collision(&mut model);
+    }
     if model.meshes.is_empty() {
         bail!("no meshes imported from {}", from.display());
     }
@@ -841,7 +845,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let from = dir.path().join("a.gltf");
         std::fs::write(&from, r#"{"asset":{"version":"2.0"}}"#).unwrap();
-        let error = convert(&from, &dir.path().join("a.spnga")).unwrap_err();
+        let error = convert(
+            &from,
+            &dir.path().join("a.spnga"),
+            CollisionSource::Authored,
+        )
+        .unwrap_err();
         assert!(error.to_string().contains("no meshes"));
     }
 
