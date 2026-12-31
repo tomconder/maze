@@ -61,6 +61,19 @@ pub struct Model {
     /// Only debug builds use the model.
     #[serde(default)]
     pub debug: bool,
+    #[serde(default)]
+    pub collision: CollisionSource,
+}
+
+/// Where the collision mesh of a model comes from.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CollisionSource {
+    /// The meshes of the nodes whose name ends in `_col`.
+    #[default]
+    Authored,
+    /// The authored meshes and the triangles of the meshes the model draws.
+    Drawn,
 }
 
 /// A scene or audio file. The bake copies it unchanged, so that it is in the
@@ -191,6 +204,18 @@ mod tests {
 
         let no_layout = format!("{font}    atlas:\n      file: a.ktx2\n");
         assert!(Manifest::parse(&no_layout).is_err());
+    }
+
+    #[test]
+    fn a_model_collides_with_its_authored_meshes_unless_told_otherwise() {
+        let model = "models:\n  - source: a.glb\n    output: a.spnga\n";
+        let source = |text: &str| Manifest::parse(text).map(|m| m.models[0].collision);
+        assert_eq!(source(model).unwrap(), CollisionSource::Authored);
+        assert_eq!(
+            source(&format!("{model}    collision: drawn\n")).unwrap(),
+            CollisionSource::Drawn
+        );
+        assert!(source(&format!("{model}    collision: render\n")).is_err());
     }
 
     #[test]

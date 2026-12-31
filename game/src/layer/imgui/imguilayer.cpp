@@ -178,6 +178,13 @@ void ImGuiLayer::showInfoSection() {
     if (ImGui::BeginTable("##CameraTable", 2, tableFlags)) {
         const auto camera = Maze::get().getMazeLayer()->getCamera();
 
+        const auto position = camera->getPosition();
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::Text("Position");
+        ImGui::TableNextColumn();
+        ImGui::Text("%.2f, %.2f, %.2f", position.x, position.y, position.z);
+
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::Text("FOV");

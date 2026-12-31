@@ -235,7 +235,7 @@ pub struct Image {
     pub rgba: Rgba,
 }
 
-/// All the `_col` meshes of a model in world space, as one triangle list.
+/// The collision meshes of a model in world space, as one triangle list.
 #[derive(Debug, Default)]
 pub struct CollisionMesh {
     pub positions: Vec<[f32; 3]>,
@@ -560,6 +560,38 @@ fn merge_collision(meshes: &[Mesh]) -> CollisionMesh {
             .extend(mesh.indices.iter().map(|index| first + index));
     }
     merged
+}
+
+/// Adds the triangles of the drawn meshes to the collision mesh, in world
+/// space. A skinned mesh and a mesh that an animation moves are left out,
+/// because they do not stay where the vertices are.
+pub fn add_drawn_collision(model: &mut Model) {
+    for mesh in model
+        .meshes
+        .iter()
+        .filter(|mesh| !mesh.skinned && mesh.driver.is_none())
+    {
+        let placements = if mesh.instances.is_empty() {
+            vec![Mat4::IDENTITY]
+        } else {
+            mesh.instances.clone()
+        };
+        for placement in placements {
+            let first = model.collision.positions.len() as u32;
+            model
+                .collision
+                .positions
+                .extend(mesh.vertices.iter().map(|vertex| {
+                    placement
+                        .transform_point3(Vec3::from(vertex.position))
+                        .to_array()
+                }));
+            model
+                .collision
+                .indices
+                .extend(mesh.indices.iter().map(|index| first + index));
+        }
+    }
 }
 
 /// The nodes with no mesh and a known `extras.type`. An unknown type is
@@ -2064,6 +2096,36 @@ mod tests {
         assert_eq!(model.meshes.len(), 1);
         assert_eq!(model.collision.indices, [0, 1, 2]);
         assert_eq!(model.collision.positions[1], [2.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn drawn_collision_adds_each_placement_of_a_static_mesh() {
+        let mesh = |instances: Vec<Mat4>, skinned: bool| Mesh {
+            vertices: TRIANGLE
+                .chunks(3)
+                .map(|p| Vertex {
+                    position: [p[0], p[1], p[2]],
+                    ..Vertex::default()
+                })
+                .collect(),
+            indices: vec![0, 1, 2],
+            instances,
+            skinned,
+            ..Mesh::default()
+        };
+        let moved = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
+        let mut model = Model {
+            meshes: vec![
+                mesh(Vec::new(), false),
+                mesh(vec![moved, moved], false),
+                mesh(Vec::new(), true),
+            ],
+            ..Model::default()
+        };
+        add_drawn_collision(&mut model);
+        assert_eq!(model.collision.positions.len(), 9);
+        assert_eq!(model.collision.indices, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(model.collision.positions[4], [2.0, 2.0, 3.0]);
     }
 
     #[test]
