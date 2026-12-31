@@ -24,7 +24,7 @@ yeschef takes `--manifest <manifest.yaml> <output dir>`, `--no-line-directives`,
 
 Converters, in `yeschef/src`:
 
-- The manifest's `scenes` and `audio` are copied unchanged, so that they are in the pack. A file with `debug: true` is left out with `--no-debug-assets`.
+- The manifest's `scenes` and `audio` are copied unchanged, so that they are in the pack. A file with `debug: true` is left out with `--no-debug-assets`, and so is a `licenses` entry with `debug: true`.
 - A model's collision mesh is its `_col` nodes. `collision: drawn` on a manifest model adds the triangles of the meshes it draws, except skinned and animated meshes. The game then stops the camera at them, as at the `_col` nodes.
 - `shaders.rs`: compiles the manifest's Slang stages to SPIR-V 1.5 and writes the shader pack.
 - `hdr.rs`: bakes Radiance `.hdr` to half float KTX2.

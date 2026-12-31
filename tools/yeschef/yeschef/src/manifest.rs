@@ -129,6 +129,9 @@ pub struct Atlas {
 pub struct License {
     pub name: String,
     pub files: Vec<String>,
+    /// Only debug builds ship the asset the license is for.
+    #[serde(default)]
+    pub debug: bool,
 }
 
 #[derive(Debug, Deserialize)]
