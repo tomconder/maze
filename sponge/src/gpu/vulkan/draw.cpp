@@ -283,24 +283,23 @@ bool pushResources(const VkCommandBuffer     commands,
             key = { handleBits(chunk.handle), offset, block->size };
             write.pBufferInfo = &buffers.back();
         } else if (binding.type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
-            vk::Buffer   buffer;
             VkBuffer     handle = VK_NULL_HANDLE;
             VkDeviceSize offset = 0;
+            VkDeviceSize size   = 0;
             // A buffer the game did not bind reads as zero.
             const uint32_t id = binding.binding < draw.storage.size() ?
                                     draw.storage[binding.binding] :
                                     0;
-            if (id == 0 || !vk::findBuffer(id, buffer) ||
-                !vk::resolveBuffer(id, handle, offset)) {
-                if (!vk::findBuffer(fallbackStorage(), buffer) ||
-                    !vk::resolveBuffer(fallbackStorage(), handle, offset)) {
+            if (id == 0 || !vk::resolveBuffer(id, handle, offset, size)) {
+                if (!vk::resolveBuffer(fallbackStorage(), handle, offset,
+                                       size)) {
                     SPONGE_GPU_ERROR("Storage buffer {} is not bound",
                                      binding.binding);
                     return false;
                 }
             }
-            buffers.push_back({ handle, offset, buffer.size });
-            key               = { handleBits(handle), offset, buffer.size };
+            buffers.push_back({ handle, offset, size });
+            key               = { handleBits(handle), offset, size };
             write.pBufferInfo = &buffers.back();
         } else if (binding.type == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER) {
             uint32_t id = binding.binding < draw.textures.size() ?
@@ -361,7 +360,7 @@ bool pushResources(const VkCommandBuffer     commands,
     pushed.valid  = true;
     pushed.epoch  = vk::state().descriptorEpoch;
     pushed.layout = pipeline.layout;
-    pushed.keys   = keys;
+    std::swap(pushed.keys, keys);
     return true;
 }
 

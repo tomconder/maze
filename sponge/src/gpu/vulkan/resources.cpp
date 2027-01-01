@@ -192,6 +192,12 @@ void writeBuffer(const uint32_t id, const void* data, const std::size_t size) {
 }
 
 bool resolveBuffer(const uint32_t id, VkBuffer& handle, VkDeviceSize& offset) {
+    VkDeviceSize size = 0;
+    return resolveBuffer(id, handle, offset, size);
+}
+
+bool resolveBuffer(const uint32_t id, VkBuffer& handle, VkDeviceSize& offset,
+                   VkDeviceSize& size) {
     const std::scoped_lock lock(tables().mutex);
     const auto             found = tables().buffers.find(id);
     if (found == tables().buffers.end()) {
@@ -199,6 +205,7 @@ bool resolveBuffer(const uint32_t id, VkBuffer& handle, VkDeviceSize& offset) {
     }
     handle = found->second.handle;
     offset = 0;
+    size   = found->second.size;
 
     const auto dynamic = tables().dynamics.find(id);
     if (dynamic == tables().dynamics.end()) {

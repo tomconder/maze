@@ -38,7 +38,12 @@ uint32_t createBuffer(VkBufferUsageFlags usage, const void* data,
 // the writes.
 void writeBuffer(uint32_t id, const void* data, std::size_t size);
 
-// The buffer and the offset in it that a draw in this frame reads.
+// The buffer and the offset in it that a draw in this frame reads, and the
+// size of the buffer.
+bool resolveBuffer(uint32_t id, VkBuffer& handle, VkDeviceSize& offset,
+                   VkDeviceSize& size);
+
+// The same, without the size.
 bool resolveBuffer(uint32_t id, VkBuffer& handle, VkDeviceSize& offset);
 
 // Starts the dynamic memory of a frame slot again. Call it when the slot opens.
