@@ -316,6 +316,7 @@ void destroyAllResources() {
     }
     tables().buffers.clear();
     tables().dynamics.clear();
+    state().bindingEpoch++;
     dynamicRings = {};
     tables().bindings.clear();
 }

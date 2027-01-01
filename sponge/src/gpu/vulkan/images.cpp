@@ -619,6 +619,7 @@ void destroyAllImages() {
         release(entry.second);
     }
     table().images.clear();
+    state().bindingEpoch++;
     table().framebuffers.clear();
     table().layerViews.clear();
 }
