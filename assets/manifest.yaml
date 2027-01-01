@@ -118,6 +118,12 @@ scenes:
   - source: scenes/instancedprops_objects.yaml
     output: scenes/instancedprops_objects.yaml
     debug: true
+  - source: scenes/manydraws_1k.yaml
+    output: scenes/manydraws_1k.yaml
+    debug: true
+  - source: scenes/manydraws_10k.yaml
+    output: scenes/manydraws_10k.yaml
+    debug: true
   - source: scenes/gltfvertexcolor.yaml
     output: scenes/gltfvertexcolor.yaml
     debug: true

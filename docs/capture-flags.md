@@ -97,8 +97,9 @@ maze.exe --capture-frames=600 --dump-nan-stats
   directory, so run from the build directory as above.
 * The back buffer cannot show NaN: it reads as black. Trust the float stages.
 * Each stage read stalls the GPU. Debug builds also run slower, so a 600-frame
-  stats run takes minutes. `--capture-scene=lodtest` needs a debug build: a
-  release build does not bake that scene.
+  stats run takes minutes. The test scenes (`lodtest`,
+  `instancedprops`, `manydraws_1k` and others) are baked by debug builds and by
+  builds with `ENABLE_CAPTURE`. A release build without it does not bake them.
 
 ## Render check (debug builds)
 
