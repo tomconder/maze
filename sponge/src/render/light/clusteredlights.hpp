@@ -7,10 +7,19 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
 namespace sponge::render {
+
+// A view of the cluster grid in place of the lit scene. Must match
+// CLUSTER_DEBUG_* in clustered.slang.
+enum class ClusterDebugView : int {
+    Off        = 0,
+    Slice      = 1,  // the depth slice of each pixel
+    LightCount = 2,  // the lights in the cluster of each pixel
+};
 
 class ClusteredLights {
 public:
@@ -49,6 +58,16 @@ public:
         float     spotScale{ 0.F };
         float     spotOffset{ 1.F };
     };
+
+    // The shader finds the slice of a view depth d as
+    // log2(d) * sliceScale(far) - sliceBias(far), which is
+    // tilesZ * log(d / clusterNear) / log(far / clusterNear).
+    static float sliceScale(const float far) {
+        return static_cast<float>(tilesZ) / std::log2(far / clusterNear);
+    }
+    static float sliceBias(const float far) {
+        return std::log2(clusterNear) * sliceScale(far);
+    }
 
     ClusteredLights(float near, float far);
 

@@ -478,6 +478,11 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
 
     shader->setFloat("clusterNear", ClusteredLights::clusterNear);
     shader->setFloat("farPlane", camera->getFar());
+    shader->setFloat("clusterSliceScale",
+                     ClusteredLights::sliceScale(camera->getFar()));
+    shader->setFloat("clusterSliceBias",
+                     ClusteredLights::sliceBias(camera->getFar()));
+    shader->setInteger("clusterDebug", static_cast<int>(clusterDebug));
     shader->setFloat2("screenSize",
                       glm::vec2(static_cast<float>(w), static_cast<float>(h)));
     // A smaller render target samples coarser mips; bias them back so the
@@ -1070,6 +1075,11 @@ void MazeLayer::setNumLights(const int32_t val) {
 
     const auto shader = Mesh::getShader();
     shader->setInteger("numLights", live.numLights);
+}
+
+void MazeLayer::setClusterDebug(const sponge::render::ClusterDebugView view) {
+    clusterDebug = view;
+    Mesh::getShader()->setInteger("clusterDebug", static_cast<int>(view));
 }
 
 void MazeLayer::buildPointLights(const int32_t count) {

@@ -8,7 +8,7 @@ A game engine featuring a nice walk through a maze.
 
 * Vulkan and C++ for Windows and Linux
 * Physically based rendering with glTF 2.0 materials, clear coat and diffuse transmission
-* Point and directional lights with clustered light culling
+* Point and directional lights with clustered light culling, and ImGui views of the cluster depth slices and lights per cluster
 * Exponential variance shadow maps
 * Bloom, SSAO, screen-space and planar reflections, reflection probe
 * AgX, ACES, Filmic or Reinhard tone mapping

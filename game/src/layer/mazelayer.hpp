@@ -139,6 +139,11 @@ public:
 
     void setNumLights(int32_t val);
 
+    void setClusterDebug(sponge::render::ClusterDebugView view);
+    sponge::render::ClusterDebugView getClusterDebug() const {
+        return clusterDebug;
+    }
+
     void setAntiAliasing(thread::AntiAliasing val);
 
     void setSsaoEnabled(bool val);
@@ -258,6 +263,9 @@ private:
     std::unique_ptr<sponge::gpu::SceneTarget>        sceneTarget;
     std::unique_ptr<passes::Shadowpass>              shadows;
     std::unique_ptr<passes::Reflectionpass>          reflections;
+
+    sponge::render::ClusterDebugView clusterDebug =
+        sponge::render::ClusterDebugView::Off;
 
     // Set and read on the render thread (options, ImGui, startup).
     ShadowQuality shadowQuality = ShadowQuality::Medium;

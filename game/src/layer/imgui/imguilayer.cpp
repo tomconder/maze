@@ -529,6 +529,17 @@ void ImGuiLayer::showPointLightControls() {
         mazeLayer->setNumLights(numLights);
     }
 
+    // Order must match ClusterDebugView.
+    static constexpr std::array<const char*, 3> clusterViews = {
+        "Off", "Depth slice", "Lights per cluster"
+    };
+    auto clusterView = static_cast<int>(mazeLayer->getClusterDebug());
+    if (ImGui::Combo("Cluster view", &clusterView, clusterViews.data(),
+                     static_cast<int>(clusterViews.size()))) {
+        mazeLayer->setClusterDebug(
+            static_cast<sponge::render::ClusterDebugView>(clusterView));
+    }
+
     // The lights of a model keep the range their file gives them.
     ImGui::BeginDisabled(mazeLayer->hasModelLights());
     if (ImGui::SliderFloat("Range", &range, minLightRange, maxLightRange,
