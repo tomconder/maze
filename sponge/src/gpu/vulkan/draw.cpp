@@ -24,6 +24,10 @@ namespace vk = vulkan;
 // the most the spec allows for minUniformBufferOffsetAlignment.
 constexpr VkDeviceSize uniformAlignment  = 256;
 constexpr VkDeviceSize uniformChunkBytes = 8U * 1024U * 1024U;
+// A frame slot holds at most this many chunks (128 MB).
+constexpr size_t uniformMaxChunks = 16;
+// After this many frames, a slot frees the chunks it did not use.
+constexpr uint32_t uniformTrimFrames = 300;
 
 struct UniformChunk {
     uint32_t buffer = 0;
@@ -32,11 +36,13 @@ struct UniformChunk {
 };
 
 // The uniform blocks of one frame. A frame fills one chunk and then takes the
-// next, so it can hold any number of draws. The chunks stay for later frames.
+// next, so it can hold many draws. The chunks stay for later frames.
 struct UniformMemory {
     std::vector<UniformChunk> chunks;
     size_t                    current = 0;
     VkDeviceSize              used    = 0;
+    size_t                    peak    = 0;
+    uint32_t                  frames  = 0;
 };
 
 std::array<UniformMemory, vk::framesInFlight> uniformMemory;
@@ -125,6 +131,9 @@ bool isAttachmentLayout(const VkImageLayout layout) {
 
 // Adds a chunk to the memory of a frame. Returns false if there is no room.
 bool addChunk(UniformMemory& memory) {
+    if (memory.chunks.size() >= uniformMaxChunks) {
+        return false;
+    }
     UniformChunk chunk;
     chunk.buffer = vk::createBuffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, nullptr,
                                     uniformChunkBytes);
@@ -416,6 +425,15 @@ void resetUniformMemory(const uint32_t slot) {
     auto& memory = uniformMemory[slot];
     if (memory.chunks.empty()) {
         addChunk(memory);
+    }
+    memory.peak = std::max(memory.peak, memory.current + 1);
+    if (++memory.frames >= uniformTrimFrames) {
+        while (memory.chunks.size() > memory.peak) {
+            destroyBuffer(memory.chunks.back().buffer);
+            memory.chunks.pop_back();
+        }
+        memory.peak   = 0;
+        memory.frames = 0;
     }
     memory.current = 0;
     memory.used    = 0;
