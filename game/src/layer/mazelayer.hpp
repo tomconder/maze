@@ -248,6 +248,20 @@ private:
     // slice of worldClusters that holds mesh m of object i.
     std::vector<sponge::asset::MeshCluster>         worldClusters;
     std::vector<std::vector<sponge::math::MeshCut>> objectMeshClusters;
+    // What the camera cut depends on: the eye and the screen scale.
+    struct CameraCutKey {
+        glm::vec3 eye{};
+        float     pixelsPerUnit{ 0.F };
+        float     zNear{ 0.F };
+
+        bool operator==(const CameraCutKey&) const = default;
+    };
+    // The camera cut made for cameraCutKey, per mesh once it is first
+    // visible. cameraCutValid[i][m] is 1 when mesh m of object i is in it.
+    // A new key empties it.
+    CameraCutKey                      cameraCutKey;
+    sponge::math::ClusterCut          cameraCutCache;
+    std::vector<std::vector<uint8_t>> cameraCutValid;
     // The last shadow cut of each cascade, and the texel size it was made
     // for.
     std::array<std::shared_ptr<const sponge::math::ClusterCut>,
