@@ -73,4 +73,23 @@ inline float pixelError(const asset::ClusterBounds& bounds,
     return bounds.error / std::max(distance, zNear) * pixelsPerUnit;
 }
 
+// True when pixelError(bounds, eye, pixelsPerUnit, zNear) <= maxError, with
+// no square root: error * pixelsPerUnit / maxError must not exceed the
+// distance to the near side of the sphere, or zNear when that is closer.
+inline bool withinPixelError(const asset::ClusterBounds& bounds,
+                             const glm::vec3& eye, const float pixelsPerUnit,
+                             const float zNear, const float maxError) {
+    // A cluster with no coarser version has error FLT_MAX: cap it so the
+    // product cannot overflow.
+    constexpr float errorCap = 1e18F;
+    const float     scaled =
+        std::min(bounds.error, errorCap) * pixelsPerUnit / maxError;
+    if (scaled <= zNear) {
+        return true;
+    }
+    const glm::vec3 offset = bounds.center - eye;
+    const float     reach  = bounds.radius + scaled;
+    return glm::dot(offset, offset) >= reach * reach;
+}
+
 }  // namespace sponge::math

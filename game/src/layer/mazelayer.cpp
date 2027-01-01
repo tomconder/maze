@@ -612,8 +612,9 @@ void MazeLayer::cullCamera(thread::MazeRenderFrame& frame) {
     const float pixelsPerUnit = static_cast<float>(frame.screenHeight) *
                                 frame.cameraProjection[1][1] * 0.5F;
     const auto  passes = [&](const sponge::asset::ClusterBounds& bounds) {
-        return sponge::math::pixelError(bounds, frame.cameraPos, pixelsPerUnit,
-                                        frame.nearPlane) <= lodPixelError;
+        return sponge::math::withinPixelError(bounds, frame.cameraPos,
+                                              pixelsPerUnit, frame.nearPlane,
+                                              lodPixelError);
     };
     auto& cut = frame.cameraCut;
     // The cut depends only on these, so it holds while the camera stands
