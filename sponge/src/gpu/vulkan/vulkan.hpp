@@ -130,10 +130,11 @@ struct State {
 
     // Counts the changes to a resource that a descriptor can hold and that
     // no slot of drawState() shows: a layout change of an image, a write to a
-    // dynamic buffer, and the destruction of an image or a buffer. While the
-    // slots and this count stay the same, a draw reuses the keys that the
-    // last draw made for its textures and storage buffers. Any thread may
-    // add to it.
+    // dynamic buffer, a new buffer in a vertex array, and the destruction of
+    // an image, a buffer or a vertex array. While the slots and this count
+    // stay the same, a draw reuses the keys that the last draw made for its
+    // textures and storage buffers, and the vertex and index buffers bound
+    // for its vertex array. Any thread may add to it.
     std::atomic<uint64_t> bindingEpoch{ 0 };
 };
 
