@@ -121,6 +121,11 @@ struct State {
         std::chrono::nanoseconds prepare{};
         std::chrono::nanoseconds push{};
     } draws;
+
+    // Counts the times the descriptors that a command buffer holds stopped
+    // being reusable: it started recording again, or a draw bound sets of
+    // its own.
+    uint64_t descriptorEpoch = 0;
 };
 
 State& state();

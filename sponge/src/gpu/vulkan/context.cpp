@@ -441,6 +441,7 @@ VkCommandBuffer frameCommands() {
     };
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(frame.commandBuffer, &begin);
+    s.descriptorEpoch++;
     restartFrameStamps(s, static_cast<uint32_t>(s.frameNumber % framesInFlight),
                        frame.commandBuffer);
     s.recording          = true;
@@ -587,6 +588,7 @@ void flushFrame() {
     };
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(frame.commandBuffer, &begin);
+    s.descriptorEpoch++;
 }
 
 // Closes the frame: a frame with no pass on the backbuffer clears it, then
