@@ -409,7 +409,17 @@ private:
     // Returns the indices drawn.
     size_t renderBlendedObjects(const thread::MazeRenderFrame& frame) const;
 
-    // The per-object uniforms of the lit program.
+    // The per-object uniforms of the lit program, found once in finishLoading.
+    struct ObjectUniforms {
+        using Handle = sponge::gpu::Shader::UniformHandle;
+        Handle mvp;
+        Handle model;
+        Handle normalMatrix;
+        Handle emissive;
+    };
+    ObjectUniforms objectUniforms;
+
+    // Sets the per-object uniforms of the lit program.
     void setObjectUniforms(const std::shared_ptr<sponge::gpu::Shader>& shader,
                            const thread::MazeRenderFrame&              frame,
                            size_t object) const;

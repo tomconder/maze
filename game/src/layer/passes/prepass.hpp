@@ -47,12 +47,26 @@ public:
                         float                          cubeScale) const;
 
 private:
+    // The per-object uniforms of a depth prepass program, found once.
+    struct ObjectUniforms {
+        using Handle = sponge::gpu::Shader::UniformHandle;
+        Handle mvp;
+        Handle normalMatrix;
+        Handle mvpNoJitter;
+        Handle prevMvpNoJitter;
+        Handle reflectivity;
+        Handle previousInstanceOffset;
+    };
+    static ObjectUniforms findObjectUniforms(const sponge::gpu::Shader& shader);
+
     std::unique_ptr<sponge::render::Cube> cube;
     // One frame of latency; see occlusionculler.hpp.
     std::unique_ptr<sponge::render::OcclusionCuller> occlusionCuller;
     std::unique_ptr<sponge::render::DepthPrepass>    depth;
     std::shared_ptr<sponge::gpu::Shader>             depthPrepassShader;
     std::shared_ptr<sponge::gpu::Shader>             depthPrepassMaskedShader;
+    ObjectUniforms                                   opaqueUniforms;
+    ObjectUniforms                                   maskedUniforms;
     std::shared_ptr<sponge::gpu::Shader>             depthPrepassCubeShader;
 };
 }  // namespace game::layer::passes
