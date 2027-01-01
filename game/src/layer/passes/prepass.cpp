@@ -39,6 +39,8 @@ Prepass::Prepass(const uint32_t width, const uint32_t height,
         .vertexShader   = "depthprepass.vert",
         .fragmentShader = "depthprepass_masked.frag",
     });
+    opaqueUniforms           = findObjectUniforms(*depthPrepassShader);
+    maskedUniforms           = findObjectUniforms(*depthPrepassMaskedShader);
     // Own vertex stage (instanced) and own program: the cube VAO enables only
     // position, the mesh VAOs enable four attributes, and NVIDIA recompiles
     // the vertex shader whenever one program sees both (API PERFORMANCE
@@ -48,6 +50,18 @@ Prepass::Prepass(const uint32_t width, const uint32_t height,
         .vertexShader   = "depthprepass_cube.vert",
         .fragmentShader = "depthprepass.frag",
     });
+}
+
+Prepass::ObjectUniforms
+    Prepass::findObjectUniforms(const sponge::gpu::Shader& shader) {
+    return {
+        .mvp                    = shader.findUniform("mvp"),
+        .normalMatrix           = shader.findUniform("normalMatrix"),
+        .mvpNoJitter            = shader.findUniform("mvpNoJitter"),
+        .prevMvpNoJitter        = shader.findUniform("prevMvpNoJitter"),
+        .reflectivity           = shader.findUniform("reflectivity"),
+        .previousInstanceOffset = shader.findUniform("previousInstanceOffset"),
+    };
 }
 
 void Prepass::resize(const uint32_t width, const uint32_t height) {
@@ -85,8 +99,10 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
     };
 
     size_t     drawn       = 0;
-    const auto drawObjects = [&](const auto& shader, const AlphaPass pass,
-                                 const ObjectMotion motion) {
+    const auto drawObjects = [&](const auto&           shader,
+                                 const ObjectUniforms& uniforms,
+                                 const AlphaPass       pass,
+                                 const ObjectMotion    motion) {
         shader->bind();
         for (size_t i = 0; i < frame.objectModels.size(); ++i) {
             if (pass == AlphaPass::Masked &&
@@ -104,20 +120,21 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
             // with the scene pass; motion is measured unjittered, or the
             // jitter itself would read as movement.
             const auto& modelMatrix = frame.objectModelMatrices[i];
-            shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-            shader->setMat4("normalMatrix",
+            shader->setMat4(uniforms.mvp, frame.cameraMVP * modelMatrix);
+            shader->setMat4(uniforms.normalMatrix,
                             glm::mat4(glm::transpose(glm::inverse(
                                 glm::mat3(frame.cameraView * modelMatrix)))));
-            shader->setMat4("mvpNoJitter", frame.cameraViewProj * modelMatrix);
-            shader->setMat4("prevMvpNoJitter",
+            shader->setMat4(uniforms.mvpNoJitter,
+                            frame.cameraViewProj * modelMatrix);
+            shader->setMat4(uniforms.prevMvpNoJitter,
                             frame.prevCameraViewProj *
                                 frame.prevObjectModelMatrices[i]);
             // The planar mirror has its own reflection; SSR must skip it.
             const bool planar = frame.planarActive && i == frame.planarIndex;
-            shader->setFloat("reflectivity",
+            shader->setFloat(uniforms.reflectivity,
                              planar ? 0.F : frame.objectReflectivity[i]);
             shader->setInteger(
-                "previousInstanceOffset",
+                uniforms.previousInstanceOffset,
                 static_cast<int>(frame.objectModels[i]->previousOffset()));
             drawn += frame.objectModels[i]->render(
                 shader, frame.objectMeshVisible[i], pass,
@@ -125,13 +142,15 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
         }
         shader->unbind();
     };
-    drawObjects(depthPrepassShader, AlphaPass::Opaque, ObjectMotion::Static);
-    drawObjects(depthPrepassMaskedShader, AlphaPass::Masked,
+    drawObjects(depthPrepassShader, opaqueUniforms, AlphaPass::Opaque,
+                ObjectMotion::Static);
+    drawObjects(depthPrepassMaskedShader, maskedUniforms, AlphaPass::Masked,
                 ObjectMotion::Static);
 
     depth->setVelocityWrite(writeVelocity);
-    drawObjects(depthPrepassShader, AlphaPass::Opaque, ObjectMotion::Moving);
-    drawObjects(depthPrepassMaskedShader, AlphaPass::Masked,
+    drawObjects(depthPrepassShader, opaqueUniforms, AlphaPass::Opaque,
+                ObjectMotion::Moving);
+    drawObjects(depthPrepassMaskedShader, maskedUniforms, AlphaPass::Masked,
                 ObjectMotion::Moving);
 
     // Light cubes: one instanced draw. Including them here is what gives them

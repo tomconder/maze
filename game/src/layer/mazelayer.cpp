@@ -417,6 +417,12 @@ void MazeLayer::finishLoading(std::vector<std::shared_ptr<Model>> builtModels) {
     // A scene with no models has built no Mesh, so the shader may not exist.
     Mesh::initShader();
     const auto shader = Mesh::getShader();
+    objectUniforms    = {
+        .mvp          = shader->findUniform("mvp"),
+        .model        = shader->findUniform("model"),
+        .normalMatrix = shader->findUniform("normalMatrix"),
+        .emissive     = shader->findUniform("emissive"),
+    };
     shader->setFloat("ao", ao);
     shader->setBoolean("ssaoEnabled", live.ssaoEnabled);
     shader->setBoolean("translucencyEnabled", translucencyEnabled);
@@ -1241,12 +1247,12 @@ void MazeLayer::setObjectUniforms(const std::shared_ptr<Shader>& shader,
                                   const size_t                   object) const {
     const auto& modelMatrix = frame.objectModelMatrices[object];
 
-    shader->setMat4("mvp", frame.cameraMVP * modelMatrix);
-    shader->setMat4("model", modelMatrix);
+    shader->setMat4(objectUniforms.mvp, frame.cameraMVP * modelMatrix);
+    shader->setMat4(objectUniforms.model, modelMatrix);
     const auto normalMatrix =
         glm::mat4(glm::transpose(glm::inverse(glm::mat3(modelMatrix))));
-    shader->setMat4("normalMatrix", normalMatrix);
-    shader->setFloat3("emissive", frame.objectEmissives[object]);
+    shader->setMat4(objectUniforms.normalMatrix, normalMatrix);
+    shader->setFloat3(objectUniforms.emissive, frame.objectEmissives[object]);
 }
 
 size_t
