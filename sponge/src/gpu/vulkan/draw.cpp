@@ -398,6 +398,10 @@ struct BoundGeometry {
     VkDeviceSize    vertexOffset{ 0 };
     VkBuffer        index = VK_NULL_HANDLE;
     VkDeviceSize    indexOffset{ 0 };
+    // The vertex array whose buffers are bound, and State::bindingEpoch when
+    // they were. The same array at the same count binds the same buffers.
+    uint32_t vertexArray  = 0;
+    uint64_t bindingEpoch = 0;
 };
 
 BoundGeometry boundGeometry;
@@ -445,23 +449,37 @@ bool prepareDraw(const Topology topology) {
     }
 
     // The buffers of the vertex array.
+    const uint64_t bindingEpoch = vk::state().bindingEpoch.load();
+    if (draw.vertexArray != 0 && bound.vertexArray == draw.vertexArray &&
+        bound.bindingEpoch == bindingEpoch) {
+        return true;
+    }
     vk::VertexBinding binding;
     if (!vk::findVertexBinding(draw.vertexArray, binding)) {
         return true;
     }
     VkBuffer     buffer = VK_NULL_HANDLE;
     VkDeviceSize offset = 0;
-    if (vk::resolveBuffer(binding.vertexBuffer, buffer, offset) &&
+    const bool   vertexFound =
+        vk::resolveBuffer(binding.vertexBuffer, buffer, offset);
+    if (vertexFound &&
         (buffer != bound.vertex || offset != bound.vertexOffset)) {
         vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
         bound.vertex       = buffer;
         bound.vertexOffset = offset;
     }
-    if (vk::resolveBuffer(binding.indexBuffer, buffer, offset) &&
-        (buffer != bound.index || offset != bound.indexOffset)) {
+    const bool indexFound =
+        vk::resolveBuffer(binding.indexBuffer, buffer, offset);
+    if (indexFound && (buffer != bound.index || offset != bound.indexOffset)) {
         vkCmdBindIndexBuffer(commands, buffer, offset, VK_INDEX_TYPE_UINT32);
         bound.index       = buffer;
         bound.indexOffset = offset;
+    }
+    // A buffer that is set but did not resolve is tried again on the next draw.
+    if ((vertexFound || binding.vertexBuffer == 0) &&
+        (indexFound || binding.indexBuffer == 0)) {
+        bound.vertexArray  = draw.vertexArray;
+        bound.bindingEpoch = bindingEpoch;
     }
     return true;
 }

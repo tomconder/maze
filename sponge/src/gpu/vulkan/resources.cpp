@@ -287,11 +287,13 @@ uint32_t createVertexBinding() {
 void setVertexBuffer(const uint32_t id, const uint32_t buffer) {
     const std::scoped_lock lock(tables().mutex);
     tables().bindings[id].vertexBuffer = buffer;
+    state().bindingEpoch++;
 }
 
 void setIndexBuffer(const uint32_t id, const uint32_t buffer) {
     const std::scoped_lock lock(tables().mutex);
     tables().bindings[id].indexBuffer = buffer;
+    state().bindingEpoch++;
 }
 
 bool findVertexBinding(const uint32_t id, VertexBinding& out) {
@@ -307,6 +309,7 @@ bool findVertexBinding(const uint32_t id, VertexBinding& out) {
 void destroyVertexBinding(const uint32_t id) {
     const std::scoped_lock lock(tables().mutex);
     tables().bindings.erase(id);
+    state().bindingEpoch++;
 }
 
 void destroyAllResources() {
