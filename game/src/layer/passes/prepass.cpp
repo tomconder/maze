@@ -100,7 +100,12 @@ void Prepass::pollOcclusion() {
         return;
     }
 
-    compareTotals.frames++;
+    // An object stays visible until its first query answer, so the first
+    // frames would count Hi-Z answers as extra.
+    constexpr uint64_t warmupFrames = 60;
+    if (++compareTotals.frames <= warmupFrames) {
+        return;
+    }
     for (size_t i = 0; i < objectCount; i++) {
         const bool queryHides = !occlusionCuller->isVisible(i);
         const bool hizHides   = !hizCuller->isVisible(i);
