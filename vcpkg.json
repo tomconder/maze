@@ -56,6 +56,15 @@
     "vk-bootstrap",
     "spirv-reflect",
     "vulkan-headers",
+    {
+      "name": "vulkan-loader",
+      "features": [
+        "wayland",
+        "xcb",
+        "xlib"
+      ],
+      "platform": "linux"
+    },
     "vulkan-memory-allocator",
     {
       "name": "yoga",
