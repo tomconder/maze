@@ -209,13 +209,20 @@ float4 fragMain(VSOutput input, float4 fragCoord : SV_Position, bool frontFacing
 
     // Clustered point lights
     if (params.numLights > 0) {
-        float viewZ   = dot(input.worldPosition - params.viewPos,
-                            params.viewForward);
-        int   ci      = clusterIndex(fragCoord.xy, viewZ,
-                                     params.screenSize,
-                                     params.clusterNear, params.farPlane);
-        uint2 tile    = lightGrid[ci];
-        uint  tileEnd = tile.x + tile.y;
+        float viewZ = dot(input.worldPosition - params.viewPos,
+                          params.viewForward);
+        int   ci    = clusterIndex(fragCoord.xy, viewZ,
+                                   params.screenSize, params.clusterNear,
+                                   params.clusterSliceScale,
+                                   params.clusterSliceBias);
+        uint2 tile  = lightGrid[ci];
+        if (params.clusterDebug == CLUSTER_DEBUG_SLICE) {
+            return float4(heatRamp(float(ci / (TILES_X * TILES_Y)) / float(TILES_Z - 1)), 1.0);
+        }
+        if (params.clusterDebug == CLUSTER_DEBUG_LIGHT_COUNT) {
+            return float4(heatRamp(float(tile.y) / CLUSTER_DEBUG_HOT_LIGHTS), 1.0);
+        }
+        uint tileEnd = tile.x + tile.y;
         for (uint j = tile.x; j < tileEnd; ++j) {
             uint          li  = lightIndices[j];
             PointLightGPU gpu = lightBuffer[li];

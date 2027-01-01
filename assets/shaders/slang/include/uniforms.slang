@@ -69,6 +69,9 @@ struct PbrParams {
     int              pointShadowCount;  // lights 0 to this - 1 have a cube map
     float            clusterNear;       // near bound of the cluster grid
     float            farPlane;
+    float            clusterSliceScale;  // see clusterIndex()
+    float            clusterSliceBias;
+    int              clusterDebug;  // CLUSTER_DEBUG_*
     float2           screenSize;
     float            mipBias;        // log2(render size / window size), 0 at full scale
     float3           viewForward;    // world-space camera forward, normalized
