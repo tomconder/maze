@@ -252,6 +252,8 @@ uint32_t createTexture2D(const VkFormat                   format,
 
 VkFormat vkColorFormat(const ColorFormat format) {
     switch (format) {
+        case ColorFormat::R32F:
+            return VK_FORMAT_R32_SFLOAT;
         case ColorFormat::R16F:
             return VK_FORMAT_R16_SFLOAT;
         case ColorFormat::Rg16F:

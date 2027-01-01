@@ -278,6 +278,8 @@ shaders:
     depthprepass.vert: shaders/slang/depthprepass.slang:vertMain
     depthprepass_cube.vert: shaders/slang/depthprepass.slang:vertCubeMain
     fxaa.frag: shaders/slang/fxaa.slang:fragMain
+    hiz_cull.comp: shaders/slang/hiz.slang:cullMain
+    hiz_reduce.comp: shaders/slang/hiz.slang:reduceMain
     occlusionbox.frag: shaders/slang/occlusionbox.slang:fragMain
     occlusionbox.vert: shaders/slang/occlusionbox.slang:vertMain
     pbr.frag: shaders/slang/pbr.slang:fragMain

@@ -919,6 +919,7 @@ void MazeLayer::onRender() {
     // any pass decides what's visible.
     {
         SPONGE_PROFILE_SECTION("occlusion poll");
+        prepass->setOcclusionMode(occlusionMode);
         prepass->pollOcclusion();
     }
 

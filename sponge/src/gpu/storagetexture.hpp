@@ -7,9 +7,9 @@
 
 namespace sponge::gpu {
 
-// A linearly filtered, edge clamped 2D texture that a compute shader writes
-// through an image and a later pass samples. Owns the texture and frees it in
-// the destructor. A side of 0 becomes 1.
+// A linearly filtered (R32F: nearest), edge clamped 2D texture that a compute
+// shader writes through an image and a later pass samples. Owns the texture and
+// frees it in the destructor. A side of 0 becomes 1.
 class StorageTexture final {
 public:
     StorageTexture(uint32_t width, uint32_t height, ColorFormat format);

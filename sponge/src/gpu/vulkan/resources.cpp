@@ -141,7 +141,7 @@ void release(const Buffer& buffer) {
 // GPU still reads is a race, so a buffer that changes goes through
 // writeBuffer, which keeps one copy per frame in flight.
 uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
-                      const std::size_t size) {
+                      const std::size_t size, const HostAccess access) {
     if (data != nullptr && (usage & geometryUsage) != 0) {
         return createDeviceBuffer(usage, data, size);
     }
@@ -152,8 +152,11 @@ uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
 
     VmaAllocationCreateInfo allocation{};
     allocation.usage = VMA_MEMORY_USAGE_AUTO;
-    allocation.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                       VMA_ALLOCATION_CREATE_MAPPED_BIT;
+    allocation.flags =
+        (access == HostAccess::Read ?
+             VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT :
+             VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT) |
+        VMA_ALLOCATION_CREATE_MAPPED_BIT;
 
     Buffer            buffer;
     VmaAllocationInfo result{};
@@ -171,6 +174,17 @@ uint32_t createBuffer(const VkBufferUsageFlags usage, const void* data,
     }
 
     return addBuffer(buffer);
+}
+
+void readBuffer(const uint32_t id, void* out, const std::size_t size) {
+    Buffer buffer;
+    if (!findBuffer(id, buffer) || buffer.mapped == nullptr ||
+        size > buffer.size) {
+        SPONGE_GPU_ERROR("Read of {} bytes from buffer {} failed", size, id);
+        return;
+    }
+    vmaInvalidateAllocation(state().allocator, buffer.allocation, 0, size);
+    std::memcpy(out, buffer.mapped, size);
 }
 
 void writeBuffer(const uint32_t id, const void* data, const std::size_t size) {
