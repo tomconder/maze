@@ -355,6 +355,13 @@ void MazeLayer::seedRenderFrame() {
         for (auto& masks : frame.objectMeshVisibleLight) {
             masks.resize(objectMeshWorldBounds.size());
         }
+        cameraCutCache.meshes.resize(objectMeshWorldBounds.size());
+        cameraCutValid.resize(objectMeshWorldBounds.size());
+        for (size_t i = 0; i < objectMeshWorldBounds.size(); i++) {
+            cameraCutCache.meshes[i].assign(objectMeshWorldBounds[i].size(),
+                                            {});
+            cameraCutValid[i].assign(objectMeshWorldBounds[i].size(), 0);
+        }
         // Zero slices: LOD0 until the first cull makes a cut.
         frame.cameraCut.meshes.resize(objectMeshWorldBounds.size());
         for (size_t i = 0; i < objectMeshWorldBounds.size(); i++) {
@@ -609,8 +616,18 @@ void MazeLayer::cullCamera(thread::MazeRenderFrame& frame) {
                                         frame.nearPlane) <= lodPixelError;
     };
     auto& cut = frame.cameraCut;
-    cut.ranges.clear();
-    uint64_t indices = 0;
+    // The cut depends only on these, so it holds while the camera stands
+    // still or turns.
+    const CameraCutKey key{ frame.cameraPos, pixelsPerUnit, frame.nearPlane };
+    if (!(key == cameraCutKey)) {
+        cameraCutKey = key;
+        cameraCutCache.ranges.clear();
+        for (auto& valid : cameraCutValid) {
+            std::ranges::fill(valid, 0);
+        }
+    }
+    uint64_t indices    = 0;
+    uint32_t rangeCount = 0;
 
     uint32_t visible = 0;
     uint32_t total   = 0;
@@ -633,14 +650,21 @@ void MazeLayer::cullCamera(thread::MazeRenderFrame& frame) {
             const auto slice = objectMeshClusters[i][m];
             const auto clusters =
                 std::span(worldClusters).subspan(slice.first, slice.count);
-            meshCut[m] = sponge::math::appendCut(clusters, passes, cut.ranges);
+            if (!cameraCutValid[i][m]) {
+                cameraCutCache.meshes[i][m] = sponge::math::appendCut(
+                    clusters, passes, cameraCutCache.ranges);
+                cameraCutValid[i][m] = 1;
+            }
+            meshCut[m] = cameraCutCache.meshes[i][m];
+            rangeCount += meshCut[m].count;
             if (meshCut[m].count == 0) {
                 // No clusters (a mesh built without a hierarchy): LOD0.
                 indices += frame.objectModels[i]->getMeshLod0IndexCount(m);
                 continue;
             }
             for (uint32_t r = 0; r < meshCut[m].count; r++) {
-                indices += cut.ranges[meshCut[m].first + r].indexCount;
+                indices +=
+                    cameraCutCache.ranges[meshCut[m].first + r].indexCount;
             }
         }
         total += static_cast<uint32_t>(bounds.size());
@@ -649,8 +673,8 @@ void MazeLayer::cullCamera(thread::MazeRenderFrame& frame) {
     totalMeshCount.store(total, std::memory_order_relaxed);
     drawnTriangleCount.store(static_cast<uint32_t>(indices / 3),
                              std::memory_order_relaxed);
-    drawnRangeCount.store(static_cast<uint32_t>(cut.ranges.size()),
-                          std::memory_order_relaxed);
+    cut.ranges = cameraCutCache.ranges;
+    drawnRangeCount.store(rangeCount, std::memory_order_relaxed);
 
     const auto cullUs = std::chrono::duration_cast<std::chrono::microseconds>(
                             std::chrono::steady_clock::now() - cullStart)
