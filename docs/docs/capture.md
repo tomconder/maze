@@ -48,5 +48,6 @@ Notes:
 * A stage read stalls the GPU. Without `--dump-nan-stats`, only the last frame is read, so the frame times stay valid.
   With `--dump-nan-stats`, every frame stalls, and no timing file is written.
 * Debug builds run slower than release builds, and the CPU cost is higher. Use a debug capture run to compare passes with
-  each other. To measure the speed of a release build, build it with `ENABLE_CAPTURE`. `--capture-scene=lodtest` needs a
-  debug build, because a release build does not bake that scene. A 600-frame `--dump-nan-stats` run takes minutes.
+  each other. To measure the speed of a release build, build it with `ENABLE_CAPTURE`. The test scenes
+  (`lodtest`, `manydraws_1k` and others) are baked by debug builds and by builds with `ENABLE_CAPTURE`, not by
+  a plain release build. A 600-frame `--dump-nan-stats` run takes minutes.

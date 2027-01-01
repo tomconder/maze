@@ -5,6 +5,9 @@
 # output newer than its sources, the manifest and yeschef itself, so the
 # target runs on every build and an edit rebakes only what it touches.
 #
+# Release builds skip the assets marked `debug: true`, unless ENABLE_CAPTURE is on:
+# a capture build measures the test scenes that need them.
+#
 # A saved font atlas that no longer matches its font fails the bake, except in
 # Debug, which warns and uses the drawn atlas.
 #
@@ -26,7 +29,7 @@ add_custom_target(
         COMMAND ${YESCHEF_COMMAND} --manifest "${CMAKE_SOURCE_DIR}/assets/manifest.yaml"
                 "${CMAKE_BINARY_DIR}/assets"
                 "$<$<CONFIG:Release>:--no-line-directives>"
-                "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:--no-debug-assets>"
+                "$<$<AND:$<CONFIG:Release,RelWithDebInfo,MinSizeRel>,$<NOT:$<BOOL:${ENABLE_CAPTURE}>>>:--no-debug-assets>"
                 "$<$<CONFIG:Debug>:--allow-stale-atlas>"
                 --notices "${NOTICES_FILE}" ${LICENSE_ARGS} ${PACK_ARGS}
         COMMENT "Converting the assets in assets/manifest.yaml"

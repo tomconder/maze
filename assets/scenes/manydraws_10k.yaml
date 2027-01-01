@@ -1,0 +1,29 @@
+# 10000 rocks as separate scene objects, all in view from above, for
+# timing draw submission. Load it with --capture-scene=manydraws_10k. Capture and
+# debug builds bake it. manydraws_1k.yaml and manydraws_10k.yaml differ in count.
+
+camera:
+  position: [49.5, 90.0, 49.5]
+  fov: 60.0
+  yaw: 0.0
+  pitch: -89.0
+
+lighting:
+  ambient:
+    strength: 0.5
+    ambientOcclusion: 0.25
+
+  directional:
+    enabled: true
+    castShadow: true
+    color: [1.0, 1.0, 1.0]
+    direction: [-0.3, -0.8, -0.5]
+
+  point:
+    count: 0
+
+objects:
+  - name: rock
+    path: /models/lodtest_rock.spnga
+    scale: [0.5, 0.5, 0.5]
+    grid: { x: 100, z: 100, spacing: 1.0, instanced: false }
