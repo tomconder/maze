@@ -7,7 +7,14 @@
 
 namespace sponge::gpu {
 
-enum class ColorFormat : uint8_t { R16F, Rg16F, Rgb16F, Rgba16F, Rgba32F };
+enum class ColorFormat : uint8_t {
+    R16F,
+    R32F,
+    Rg16F,
+    Rgb16F,
+    Rgba16F,
+    Rgba32F
+};
 
 enum class DepthFormat : uint8_t { None, D24 };
 

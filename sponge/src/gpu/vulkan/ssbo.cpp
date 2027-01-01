@@ -6,9 +6,15 @@
 
 namespace sponge::gpu {
 
-SSBO::SSBO(const std::size_t bytes) {
-    id = vulkan::createBuffer(VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, nullptr,
-                              bytes);
+SSBO::SSBO(const std::size_t bytes, const Access access) {
+    id = vulkan::createBuffer(
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, nullptr, bytes,
+        access == Access::HostRead ? vulkan::HostAccess::Read :
+                                     vulkan::HostAccess::Write);
+}
+
+void SSBO::read(void* out, const std::size_t bytes) const {
+    vulkan::readBuffer(id, out, bytes);
 }
 
 SSBO::~SSBO() {

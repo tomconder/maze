@@ -28,8 +28,15 @@ struct VertexBinding {
 // Vertex and index data given here is static: it goes to device memory and the
 // call returns when the copy is done. Such a buffer is not mapped and
 // writeBuffer refuses it. Make a buffer that changes with no data.
+// A buffer the host reads is not written by the host: the GPU writes it and
+// readBuffer copies it out.
+enum class HostAccess : uint8_t { Write, Read };
+
 uint32_t createBuffer(VkBufferUsageFlags usage, const void* data,
-                      std::size_t size);
+                      std::size_t size, HostAccess access = HostAccess::Write);
+// Copies bytes that the GPU wrote. Call it after the fence of the frame that
+// wrote them. The buffer must be made with HostAccess::Read.
+void readBuffer(uint32_t id, void* out, std::size_t size);
 // The data of a buffer that is written after it was made, such as a batch of
 // text. The write is copied at once into a copy that belongs to the buffer, and
 // the first draw of each frame (and each draw after a write) reads a copy in

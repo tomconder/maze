@@ -4,6 +4,7 @@
 #include "math/frustum.hpp"
 #include "render/draw/cube.hpp"
 #include "render/visibility/depthprepass.hpp"
+#include "render/visibility/hizculler.hpp"
 #include "render/visibility/occlusionculler.hpp"
 #include "thread/mazerenderframe.hpp"
 
@@ -14,11 +15,21 @@
 
 namespace game::layer::passes {
 
+// What decides whether an object is drawn. Compare runs both and counts the
+// objects on which they differ; the queries decide.
+enum class OcclusionMode : uint8_t { Queries, HiZ, Compare };
+
 // The camera-view depth prepass, the occlusion queries that test every object
 // against it, and the light cubes it also draws. Render thread only.
 class Prepass {
 public:
     Prepass(uint32_t width, uint32_t height, size_t objectCount);
+    ~Prepass();
+
+    Prepass(const Prepass&)            = delete;
+    Prepass& operator=(const Prepass&) = delete;
+
+    void setOcclusionMode(OcclusionMode newMode);
 
     // The depth, normal and velocity targets the prepass fills.
     sponge::render::DepthPrepass& target() const {
@@ -57,16 +68,31 @@ private:
         Handle reflectivity;
         Handle previousInstanceOffset;
     };
+    void                  writeCompareReport() const;
     static ObjectUniforms findObjectUniforms(const sponge::gpu::Shader& shader);
 
     std::unique_ptr<sponge::render::Cube> cube;
     // One frame of latency; see occlusionculler.hpp.
     std::unique_ptr<sponge::render::OcclusionCuller> occlusionCuller;
+    std::unique_ptr<sponge::render::HiZCuller>       hizCuller;
     std::unique_ptr<sponge::render::DepthPrepass>    depth;
-    std::shared_ptr<sponge::gpu::Shader>             depthPrepassShader;
-    std::shared_ptr<sponge::gpu::Shader>             depthPrepassMaskedShader;
-    ObjectUniforms                                   opaqueUniforms;
-    ObjectUniforms                                   maskedUniforms;
-    std::shared_ptr<sponge::gpu::Shader>             depthPrepassCubeShader;
+    OcclusionMode mode = OcclusionMode::Queries;
+    uint32_t      width;
+    uint32_t      height;
+    size_t        objectCount;
+    // The disagreements that Compare mode found, summed over its frames.
+    struct CompareTotals {
+        uint64_t frames          = 0;
+        uint64_t queryHidden     = 0;
+        uint64_t hizHidden       = 0;
+        uint64_t hizOnlyHidden   = 0;
+        uint64_t queryOnlyHidden = 0;
+    };
+    CompareTotals                        compareTotals;
+    std::shared_ptr<sponge::gpu::Shader> depthPrepassShader;
+    std::shared_ptr<sponge::gpu::Shader> depthPrepassMaskedShader;
+    ObjectUniforms                       opaqueUniforms;
+    ObjectUniforms                       maskedUniforms;
+    std::shared_ptr<sponge::gpu::Shader> depthPrepassCubeShader;
 };
 }  // namespace game::layer::passes

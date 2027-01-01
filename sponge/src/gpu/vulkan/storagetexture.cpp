@@ -18,6 +18,7 @@ namespace {
 uint32_t channelsOf(const ColorFormat format) {
     switch (format) {
         case ColorFormat::R16F:
+        case ColorFormat::R32F:
             return 1;
         case ColorFormat::Rg16F:
             return 2;
@@ -40,7 +41,7 @@ std::vector<uint8_t> texelBytes(const ColorFormat format, const uint32_t texels,
         format == ColorFormat::Rgb16F ? storedChannels : channels;
 
     std::vector<uint8_t> bytes;
-    if (format == ColorFormat::Rgba32F) {
+    if (format == ColorFormat::Rgba32F || format == ColorFormat::R32F) {
         bytes.resize(static_cast<size_t>(texels) * channels * sizeof(float));
         std::memcpy(bytes.data(), data, bytes.size());
         return bytes;
@@ -62,10 +63,12 @@ std::vector<uint8_t> texelBytes(const ColorFormat format, const uint32_t texels,
 StorageTexture::StorageTexture(const uint32_t width, const uint32_t height,
                                const ColorFormat format) :
     id(vulkan::createLayeredImage({
-        .format     = vulkan::vkColorFormat(format),
-        .viewType   = VK_IMAGE_VIEW_TYPE_2D,
-        .width      = std::max(width, 1U),
-        .height     = std::max(height, 1U),
+        .format   = vulkan::vkColorFormat(format),
+        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .width    = std::max(width, 1U),
+        .height   = std::max(height, 1U),
+        .sampler = { .filter = format == ColorFormat::R32F ? VK_FILTER_NEAREST :
+                                                             VK_FILTER_LINEAR },
         .extraUsage = VK_IMAGE_USAGE_STORAGE_BIT,
     })) {}
 

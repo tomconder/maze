@@ -101,6 +101,8 @@ private:
     // A comma list of passes to turn off; see docs/capture-flags.md.
     std::string off;
     bool        offApplied = false;
+    // queries, hiz or compare; see docs/capture-flags.md.
+    std::string occlusion;
     // World units per update along +X, with the yaw fixed, instead of turning.
     float                               walk         = 0.F;
     uint32_t                            cascades     = 0;
