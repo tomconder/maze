@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <vector>
 
@@ -38,24 +39,49 @@ struct ClusterCut {
 // parent bounds. passes must be monotonic over the hierarchy: true for a
 // parent means true for its children. Adjacent clusters of one depth merge
 // into one range, so a mesh at LOD0 is one range.
+//
+// clusters must be in order of depth, as the asset tool writes them. The
+// walk goes from the coarsest depth to LOD0 and stops after the first depth
+// where every parent passes: the self bounds of a cluster are the parent
+// bounds of the clusters it refines, so no finer cluster has a parent that
+// fails. A mesh far from the eye reads only its coarse clusters. The slice
+// holds the coarsest depth first.
 template <typename Passes>
 MeshCut appendCut(const std::span<const asset::MeshCluster> clusters,
                   const Passes& passes, std::vector<IndexRange>& ranges) {
     const auto first = static_cast<uint32_t>(ranges.size());
-    for (const auto& cluster : clusters) {
-        if (!passes(cluster.self) || passes(cluster.parent)) {
-            continue;
-        }
-        if (ranges.size() > first) {
-            auto& last = ranges.back();
-            if (last.depth == cluster.depth &&
-                last.firstIndex + last.indexCount == cluster.firstIndex) {
-                last.indexCount += cluster.indexCount;
+    auto       end   = clusters.end();
+    while (end != clusters.begin()) {
+        const uint32_t depth = std::prev(end)->depth;
+        const auto     begin = std::partition_point(
+            clusters.begin(), end, [depth](const asset::MeshCluster& cluster) {
+                return cluster.depth < depth;
+            });
+        bool parentFails = false;
+        for (auto it = begin; it != end; ++it) {
+            const auto& cluster = *it;
+            if (passes(cluster.parent)) {
                 continue;
             }
+            parentFails = true;
+            if (!passes(cluster.self)) {
+                continue;
+            }
+            if (ranges.size() > first) {
+                auto& last = ranges.back();
+                if (last.depth == cluster.depth &&
+                    last.firstIndex + last.indexCount == cluster.firstIndex) {
+                    last.indexCount += cluster.indexCount;
+                    continue;
+                }
+            }
+            ranges.push_back(
+                { cluster.firstIndex, cluster.indexCount, cluster.depth });
         }
-        ranges.push_back(
-            { cluster.firstIndex, cluster.indexCount, cluster.depth });
+        if (!parentFails) {
+            break;
+        }
+        end = begin;
     }
     return { first, static_cast<uint32_t>(ranges.size()) - first };
 }
