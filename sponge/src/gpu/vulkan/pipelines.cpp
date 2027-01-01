@@ -28,6 +28,13 @@ struct Tables {
     std::map<uint32_t, ProgramLayout>           layouts;
     std::map<std::vector<uint32_t>, VkPipeline> pipelines;
     VkPipelineCache                             cache = VK_NULL_HANDLE;
+    // The pipeline of the last draw and the key it was made for. A draw
+    // with the same key reuses it, with no lookup. Kept in step with
+    // pipelines: destroying any of them empties it.
+    std::vector<uint32_t> scratchKey;
+    std::vector<uint32_t> lastKey;
+    DrawPipeline          last;
+    bool                  lastValid = false;
 };
 
 // Never destroyed, like the other tables. destroyAllPipelines() frees the
@@ -116,10 +123,10 @@ VkPrimitiveTopology vkTopology(const Topology topology) {
 }
 
 // Everything that makes two pipelines differ.
-std::vector<uint32_t> makeKey(const uint32_t program, const Topology topology,
-                              const PipelineState& state, const DrawState& draw,
-                              const ActivePass& pass) {
-    std::vector<uint32_t> key{
+void fillKey(std::vector<uint32_t>& key, const uint32_t program,
+             const Topology topology, const PipelineState& state,
+             const DrawState& draw, const ActivePass& pass) {
+    key.assign({
         program,
         static_cast<uint32_t>(topology),
         state.depthTest,
@@ -135,7 +142,7 @@ std::vector<uint32_t> makeKey(const uint32_t program, const Topology topology,
         static_cast<uint32_t>(pass.depth),
         draw.polygonOffset,
         draw.layout.stride,
-    };
+    });
     for (uint32_t i = 0; i < pass.colorCount; i++) {
         key.push_back(static_cast<uint32_t>(pass.colors[i]));
         key.push_back(draw.colorMasks[i]);
@@ -146,7 +153,6 @@ std::vector<uint32_t> makeKey(const uint32_t program, const Topology topology,
         key.push_back(static_cast<uint32_t>(attribute.count));
         key.push_back(attribute.offset);
     }
-    return key;
 }
 
 VkPipeline buildPipeline(const Program& program, const ProgramLayout& layout,
@@ -360,20 +366,29 @@ bool computePipelineFor(DrawPipeline& out) {
 }
 
 bool pipelineFor(const Topology topology, DrawPipeline& out) {
-    const DrawState& draw = drawState();
-    Program          program;
+    const DrawState& draw  = drawState();
+    auto&            table = tables();
+    {
+        const std::scoped_lock lock(table.mutex);
+        fillKey(table.scratchKey, draw.program, topology, currentState(), draw,
+                state().pass);
+        if (table.lastValid && table.scratchKey == table.lastKey) {
+            out = table.last;
+            return true;
+        }
+    }
+
+    Program program;
     if (!findProgram(draw.program, program)) {
         return false;
     }
 
-    auto&                  table = tables();
     const std::scoped_lock lock(table.mutex);
     ensureCache(table);
 
     const ProgramLayout& layout = layoutOf(draw.program, program);
-    const auto           key =
-        makeKey(draw.program, topology, currentState(), draw, state().pass);
-    auto found = table.pipelines.find(key);
+    const auto&          key    = table.scratchKey;
+    auto                 found  = table.pipelines.find(key);
     if (found == table.pipelines.end()) {
         const VkPipeline pipeline = buildPipeline(
             program, layout, topology, currentState(), draw, state().pass);
@@ -382,7 +397,10 @@ bool pipelineFor(const Topology topology, DrawPipeline& out) {
         }
         found = table.pipelines.emplace(key, pipeline).first;
     }
-    out = { found->second, layout.layout, layout.bindings };
+    out             = { found->second, layout.layout, layout.bindings };
+    table.lastKey   = key;
+    table.last      = out;
+    table.lastValid = true;
     return true;
 }
 
@@ -390,6 +408,7 @@ void destroyProgramPipelines(const uint32_t program) {
     auto&                  table = tables();
     const std::scoped_lock lock(table.mutex);
     const VkDevice         device = state().device.device;
+    table.lastValid               = false;
     for (auto it = table.pipelines.begin(); it != table.pipelines.end();) {
         if (it->first.front() != program) {
             ++it;
@@ -410,6 +429,7 @@ void destroyAllPipelines() {
     auto&                  table = tables();
     const std::scoped_lock lock(table.mutex);
     const VkDevice         device = state().device.device;
+    table.lastValid               = false;
     for (const auto& entry : table.pipelines) {
         vkDestroyPipeline(device, entry.second, nullptr);
     }

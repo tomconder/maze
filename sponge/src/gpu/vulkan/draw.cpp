@@ -365,6 +365,22 @@ bool pushResources(const VkCommandBuffer     commands,
     return true;
 }
 
+// What the draws of one command buffer bound last. A bound pipeline and
+// bound vertex and index buffers stay bound until the command buffer starts
+// recording again or another draw binds its own (State::descriptorEpoch), so
+// until then a draw binds only what changed.
+struct BoundGeometry {
+    uint64_t        epoch    = 0;
+    VkCommandBuffer commands = VK_NULL_HANDLE;
+    VkPipeline      pipeline = VK_NULL_HANDLE;
+    VkBuffer        vertex   = VK_NULL_HANDLE;
+    VkDeviceSize    vertexOffset{ 0 };
+    VkBuffer        index = VK_NULL_HANDLE;
+    VkDeviceSize    indexOffset{ 0 };
+};
+
+BoundGeometry boundGeometry;
+
 bool prepareDraw(const Topology topology) {
     auto& draw = vk::drawState();
     auto& stat = vk::state().draws;
@@ -377,13 +393,24 @@ bool prepareDraw(const Topology topology) {
     if (!ensurePass()) {
         return false;
     }
-    vk::DrawPipeline pipeline;
+    // Kept between calls so that a draw does not allocate.
+    thread_local vk::DrawPipeline pipeline;
     if (!vk::pipelineFor(topology, pipeline)) {
         return false;
     }
     const VkCommandBuffer commands = vk::state().pass.commands;
-    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                      pipeline.pipeline);
+    auto&                 bound    = boundGeometry;
+    if (bound.epoch != vk::state().descriptorEpoch ||
+        bound.commands != commands) {
+        bound          = {};
+        bound.epoch    = vk::state().descriptorEpoch;
+        bound.commands = commands;
+    }
+    if (bound.pipeline != pipeline.pipeline) {
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                          pipeline.pipeline);
+        bound.pipeline = pipeline.pipeline;
+    }
     if (draw.polygonOffset) {
         vkCmdSetDepthBias(commands, draw.offsetUnits, 0.F, draw.offsetFactor);
     }
@@ -403,11 +430,17 @@ bool prepareDraw(const Topology topology) {
     }
     VkBuffer     buffer = VK_NULL_HANDLE;
     VkDeviceSize offset = 0;
-    if (vk::resolveBuffer(binding.vertexBuffer, buffer, offset)) {
+    if (vk::resolveBuffer(binding.vertexBuffer, buffer, offset) &&
+        (buffer != bound.vertex || offset != bound.vertexOffset)) {
         vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
+        bound.vertex       = buffer;
+        bound.vertexOffset = offset;
     }
-    if (vk::resolveBuffer(binding.indexBuffer, buffer, offset)) {
+    if (vk::resolveBuffer(binding.indexBuffer, buffer, offset) &&
+        (buffer != bound.index || offset != bound.indexOffset)) {
         vkCmdBindIndexBuffer(commands, buffer, offset, VK_INDEX_TYPE_UINT32);
+        bound.index       = buffer;
+        bound.indexOffset = offset;
     }
     return true;
 }
