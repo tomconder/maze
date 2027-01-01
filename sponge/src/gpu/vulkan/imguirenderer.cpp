@@ -70,6 +70,7 @@ void renderImGuiDrawData(ImDrawData* drawData) {
         return;
     }
     ImGui_ImplVulkan_RenderDrawData(drawData, s.pass.commands);
+    s.descriptorEpoch++;
 }
 
 }  // namespace sponge::gpu

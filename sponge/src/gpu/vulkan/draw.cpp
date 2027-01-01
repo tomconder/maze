@@ -152,6 +152,36 @@ bool ensurePass() {
     return true;
 }
 
+// What a push wrote to one binding: the handles of its descriptor. The next
+// draw writes the binding again only when they differ.
+struct PushedKey {
+    uint64_t a = 0;
+    uint64_t b = 0;
+    uint64_t c = 0;
+
+    bool operator==(const PushedKey&) const = default;
+};
+
+// The descriptors pushed to one bind point. A push descriptor set keeps its
+// bindings until the command buffer starts recording again, another pipeline
+// layout is pushed, or a draw binds sets of its own (State::descriptorEpoch),
+// so until then a draw writes only the bindings that changed.
+struct PushedSet {
+    bool                   valid  = false;
+    uint64_t               epoch  = 0;
+    VkPipelineLayout       layout = VK_NULL_HANDLE;
+    std::vector<PushedKey> keys;
+};
+
+enum PushedSetIndex : size_t { graphicsSet, computeSet, pushedSetCount };
+
+std::array<PushedSet, pushedSetCount> pushedSets;
+
+template <typename Handle>
+uint64_t handleBits(const Handle handle) {
+    return reinterpret_cast<uint64_t>(handle);
+}
+
 // Pushes the descriptors of the bound program, one per binding of the shader.
 bool pushResources(const VkCommandBuffer     commands,
                    const VkPipelineBindPoint bindPoint,
@@ -163,13 +193,30 @@ bool pushResources(const VkCommandBuffer     commands,
                 vk::state().device.device, "vkCmdPushDescriptorSetKHR"));
     }
 
-    std::vector<VkWriteDescriptorSet>   writes;
-    std::vector<VkDescriptorBufferInfo> buffers;
-    std::vector<VkDescriptorImageInfo>  images;
+    PushedSet& pushed = bindPoint == VK_PIPELINE_BIND_POINT_COMPUTE ?
+                            pushedSets[computeSet] :
+                            pushedSets[graphicsSet];
+    const bool reuse  = pushed.valid &&
+                        pushed.epoch == vk::state().descriptorEpoch &&
+                        pushed.layout == pipeline.layout &&
+                        pushed.keys.size() == pipeline.bindings.size();
+    pushed.valid      = false;
+
+    // Kept between calls so that a draw does not allocate. The writes point
+    // into buffers and images, so both reserve their room first.
+    static std::vector<VkWriteDescriptorSet>   writes;
+    static std::vector<VkDescriptorBufferInfo> buffers;
+    static std::vector<VkDescriptorImageInfo>  images;
+    static std::vector<PushedKey>              keys;
+    writes.clear();
+    buffers.clear();
+    images.clear();
+    keys.clear();
     buffers.reserve(pipeline.bindings.size());
     images.reserve(pipeline.bindings.size());
     for (const vk::SetBinding& binding : pipeline.bindings) {
         VkWriteDescriptorSet write{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        PushedKey            key;
         write.dstBinding      = binding.binding;
         write.descriptorCount = 1;
         write.descriptorType  = binding.type;
@@ -189,6 +236,7 @@ bool pushResources(const VkCommandBuffer     commands,
             const auto& memory =
                 uniformMemory[vk::state().frameNumber % vk::framesInFlight];
             buffers.push_back({ memory.handle, offset, block->size });
+            key = { handleBits(memory.handle), offset, block->size };
             write.pBufferInfo = &buffers.back();
         } else if (binding.type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
             vk::Buffer   buffer;
@@ -208,6 +256,7 @@ bool pushResources(const VkCommandBuffer     commands,
                 }
             }
             buffers.push_back({ handle, offset, buffer.size });
+            key               = { handleBits(handle), offset, buffer.size };
             write.pBufferInfo = &buffers.back();
         } else if (binding.type == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER) {
             uint32_t id = binding.binding < draw.textures.size() ?
@@ -230,6 +279,8 @@ bool pushResources(const VkCommandBuffer     commands,
                 }
             }
             images.push_back({ image.sampler, image.view, image.layout });
+            key = { handleBits(image.sampler), handleBits(image.view),
+                    static_cast<uint64_t>(image.layout) };
             write.pImageInfo = &images.back();
         } else if (binding.type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
             const uint32_t id = binding.binding < draw.writeImages.size() ?
@@ -243,11 +294,18 @@ bool pushResources(const VkCommandBuffer     commands,
             }
             images.push_back(
                 { VK_NULL_HANDLE, image.view, VK_IMAGE_LAYOUT_GENERAL });
+            key = { 0, handleBits(image.view),
+                    static_cast<uint64_t>(VK_IMAGE_LAYOUT_GENERAL) };
             write.pImageInfo = &images.back();
         } else {
             SPONGE_GPU_ERROR("Descriptor type {} is not supported",
                              static_cast<int>(binding.type));
             return false;
+        }
+        const size_t index = keys.size();
+        keys.push_back(key);
+        if (reuse && pushed.keys[index] == key) {
+            continue;
         }
         writes.push_back(write);
     }
@@ -256,6 +314,10 @@ bool pushResources(const VkCommandBuffer     commands,
                         static_cast<uint32_t>(writes.size()), writes.data());
     }
 
+    pushed.valid  = true;
+    pushed.epoch  = vk::state().descriptorEpoch;
+    pushed.layout = pipeline.layout;
+    pushed.keys   = keys;
     return true;
 }
 
