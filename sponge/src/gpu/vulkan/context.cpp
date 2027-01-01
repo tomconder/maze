@@ -410,7 +410,9 @@ void destroyDevice(State& s) {
     vkb::destroy_surface(s.instance, s.surface);
     vkb::destroy_instance(s.instance);
     s.ready = false;
+#ifndef NDEBUG
     fmt::print(stderr, "Vulkan validation messages: {}\n", messageCount.load());
+#endif
 }
 
 }  // namespace
