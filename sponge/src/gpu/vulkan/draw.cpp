@@ -22,14 +22,21 @@ namespace vk = vulkan;
 
 // A uniform block in one frame's memory starts at a multiple of this. 256 is
 // the most the spec allows for minUniformBufferOffsetAlignment.
-constexpr VkDeviceSize uniformAlignment   = 256;
-constexpr VkDeviceSize uniformMemoryBytes = 8U * 1024U * 1024U;
+constexpr VkDeviceSize uniformAlignment  = 256;
+constexpr VkDeviceSize uniformChunkBytes = 8U * 1024U * 1024U;
 
+struct UniformChunk {
+    uint32_t buffer = 0;
+    VkBuffer handle = VK_NULL_HANDLE;
+    void*    mapped = nullptr;
+};
+
+// The uniform blocks of one frame. A frame fills one chunk and then takes the
+// next, so it can hold any number of draws. The chunks stay for later frames.
 struct UniformMemory {
-    uint32_t     buffer = 0;
-    VkBuffer     handle = VK_NULL_HANDLE;
-    void*        mapped = nullptr;
-    VkDeviceSize used   = 0;
+    std::vector<UniformChunk> chunks;
+    size_t                    current = 0;
+    VkDeviceSize              used    = 0;
 };
 
 std::array<UniformMemory, vk::framesInFlight> uniformMemory;
@@ -116,6 +123,21 @@ bool isAttachmentLayout(const VkImageLayout layout) {
            layout == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
 }
 
+// Adds a chunk to the memory of a frame. Returns false if there is no room.
+bool addChunk(UniformMemory& memory) {
+    UniformChunk chunk;
+    chunk.buffer = vk::createBuffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, nullptr,
+                                    uniformChunkBytes);
+    vk::Buffer buffer;
+    if (chunk.buffer == 0 || !vk::findBuffer(chunk.buffer, buffer)) {
+        return false;
+    }
+    chunk.handle = buffer.handle;
+    chunk.mapped = buffer.mapped;
+    memory.chunks.push_back(chunk);
+    return true;
+}
+
 // Copies the block to the memory of the frame and returns where it is.
 bool uploadBlock(vk::BoundBlock& block, VkDeviceSize& offset) {
     auto& memory = uniformMemory[vk::state().frameNumber % vk::framesInFlight];
@@ -124,17 +146,29 @@ bool uploadBlock(vk::BoundBlock& block, VkDeviceSize& offset) {
         return true;
     }
 
-    const VkDeviceSize start = (memory.used + uniformAlignment - 1) /
-                               uniformAlignment * uniformAlignment;
-    if (start + block.size > uniformMemoryBytes) {
-        SPONGE_GPU_ERROR("Out of uniform memory in a frame");
+    if (block.size > uniformChunkBytes) {
+        SPONGE_GPU_ERROR(
+            "A uniform block of {} bytes is over the {} of a chunk", block.size,
+            uniformChunkBytes);
         return false;
     }
-    std::memcpy(static_cast<uint8_t*>(memory.mapped) + start, block.data,
-                block.size);
+    VkDeviceSize start = (memory.used + uniformAlignment - 1) /
+                         uniformAlignment * uniformAlignment;
+    if (start + block.size > uniformChunkBytes) {
+        if (memory.current + 1 == memory.chunks.size() && !addChunk(memory)) {
+            SPONGE_GPU_ERROR("Out of uniform memory in a frame");
+            return false;
+        }
+        memory.current++;
+        start = 0;
+    }
+    std::memcpy(static_cast<uint8_t*>(memory.chunks[memory.current].mapped) +
+                    start,
+                block.data, block.size);
     memory.used    = start + block.size;
     block.uploaded = true;
     block.offset   = static_cast<uint32_t>(start);
+    block.chunk    = static_cast<uint32_t>(memory.current);
     *block.dirty   = false;
     offset         = start;
     return true;
@@ -233,10 +267,11 @@ bool pushResources(const VkCommandBuffer     commands,
             if (!uploadBlock(*block, offset)) {
                 return false;
             }
-            const auto& memory =
-                uniformMemory[vk::state().frameNumber % vk::framesInFlight];
-            buffers.push_back({ memory.handle, offset, block->size });
-            key = { handleBits(memory.handle), offset, block->size };
+            const auto& chunk =
+                uniformMemory[vk::state().frameNumber % vk::framesInFlight]
+                    .chunks[block->chunk];
+            buffers.push_back({ chunk.handle, offset, block->size });
+            key = { handleBits(chunk.handle), offset, block->size };
             write.pBufferInfo = &buffers.back();
         } else if (binding.type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
             vk::Buffer   buffer;
@@ -379,16 +414,11 @@ DrawState& drawState() {
 
 void resetUniformMemory(const uint32_t slot) {
     auto& memory = uniformMemory[slot];
-    if (memory.buffer == 0) {
-        memory.buffer = createBuffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-                                     nullptr, uniformMemoryBytes);
-        Buffer buffer;
-        if (findBuffer(memory.buffer, buffer)) {
-            memory.handle = buffer.handle;
-            memory.mapped = buffer.mapped;
-        }
+    if (memory.chunks.empty()) {
+        addChunk(memory);
     }
-    memory.used = 0;
+    memory.current = 0;
+    memory.used    = 0;
     // A block has to be copied again into the memory of the new frame.
     for (auto& block : drawState().blocks) {
         block.uploaded = false;
