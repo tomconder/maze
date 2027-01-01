@@ -214,6 +214,13 @@ struct PushedSet {
     uint64_t               epoch  = 0;
     VkPipelineLayout       layout = VK_NULL_HANDLE;
     std::vector<PushedKey> keys;
+    // The slots of the draw state and State::bindingEpoch that the keys were
+    // made from. If none has changed, the keys of the textures and storage
+    // buffers are the same.
+    std::array<uint32_t, vk::textureUnits> textures{};
+    std::array<uint32_t, vk::storageSlots> storage{};
+    std::array<uint32_t, vk::storageSlots> writeImages{};
+    uint64_t                               bindingEpoch = 0;
 };
 
 enum PushedSetIndex : size_t { graphicsSet, computeSet, pushedSetCount };
@@ -245,6 +252,12 @@ bool pushResources(const VkCommandBuffer     commands,
                         pushed.keys.size() == pipeline.bindings.size();
     pushed.valid      = false;
 
+    const uint64_t bindingEpoch = vk::state().bindingEpoch.load();
+    const bool resourcesSame = reuse && pushed.bindingEpoch == bindingEpoch &&
+                               pushed.textures == draw.textures &&
+                               pushed.storage == draw.storage &&
+                               pushed.writeImages == draw.writeImages;
+
     // Kept between calls so that a draw does not allocate. The writes point
     // into buffers and images, so both reserve their room first.
     static std::vector<VkWriteDescriptorSet>   writes;
@@ -258,6 +271,11 @@ bool pushResources(const VkCommandBuffer     commands,
     buffers.reserve(pipeline.bindings.size());
     images.reserve(pipeline.bindings.size());
     for (const vk::SetBinding& binding : pipeline.bindings) {
+        if (resourcesSame &&
+            binding.type != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
+            keys.push_back(pushed.keys[keys.size()]);
+            continue;
+        }
         VkWriteDescriptorSet write{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         PushedKey            key;
         write.dstBinding      = binding.binding;
@@ -361,6 +379,10 @@ bool pushResources(const VkCommandBuffer     commands,
     pushed.epoch  = vk::state().descriptorEpoch;
     pushed.layout = pipeline.layout;
     std::swap(pushed.keys, keys);
+    pushed.bindingEpoch = bindingEpoch;
+    pushed.textures     = draw.textures;
+    pushed.storage      = draw.storage;
+    pushed.writeImages  = draw.writeImages;
     return true;
 }
 

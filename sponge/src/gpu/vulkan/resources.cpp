@@ -189,6 +189,7 @@ void writeBuffer(const uint32_t id, const void* data, const std::size_t size) {
     }
     std::memcpy(dynamic.shadow.data(), data, size);
     dynamic.copied = false;
+    state().bindingEpoch++;
 }
 
 bool resolveBuffer(const uint32_t id, VkBuffer& handle, VkDeviceSize& offset) {
@@ -272,6 +273,7 @@ void destroyBuffer(const uint32_t id) {
         buffer = found->second;
         tables().buffers.erase(found);
         tables().dynamics.erase(id);
+        state().bindingEpoch++;
     }
     release(buffer);
 }

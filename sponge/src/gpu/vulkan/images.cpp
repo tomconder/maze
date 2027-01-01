@@ -453,6 +453,7 @@ void markLayout(const uint32_t id, const VkImageLayout layout) {
     const auto             found = table().images.find(id);
     if (found != table().images.end()) {
         found->second.layout = layout;
+        state().bindingEpoch++;
     }
 }
 
@@ -524,6 +525,7 @@ void transition(const VkCommandBuffer commands, const uint32_t id,
         }
         image                = found->second;
         found->second.layout = layout;
+        state().bindingEpoch++;
     }
 
     VkImageMemoryBarrier2 barrier{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
@@ -592,6 +594,7 @@ void destroyImage(const uint32_t id) {
         }
         image = found->second;
         table().images.erase(found);
+        state().bindingEpoch++;
         // The views of an image go with it. A view that goes alone leaves the
         // table of views.
         std::erase_if(table().layerViews, [&](const auto& entry) {

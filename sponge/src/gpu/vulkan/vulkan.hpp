@@ -14,6 +14,7 @@
 #endif
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -126,6 +127,14 @@ struct State {
     // being reusable: it started recording again, or a draw bound sets of
     // its own.
     uint64_t descriptorEpoch = 0;
+
+    // Counts the changes to a resource that a descriptor can hold and that
+    // no slot of drawState() shows: a layout change of an image, a write to a
+    // dynamic buffer, and the destruction of an image or a buffer. While the
+    // slots and this count stay the same, a draw reuses the keys that the
+    // last draw made for its textures and storage buffers. Any thread may
+    // add to it.
+    std::atomic<uint64_t> bindingEpoch{ 0 };
 };
 
 State& state();
