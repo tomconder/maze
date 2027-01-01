@@ -29,6 +29,8 @@ struct BoundBlock {
     // start of a frame, make it invalid.
     bool     uploaded = false;
     uint32_t offset   = 0;
+    // The chunk of the frame's uniform memory that the offset is in.
+    uint32_t chunk = 0;
 };
 
 struct DrawState {
