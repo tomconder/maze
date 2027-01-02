@@ -101,9 +101,9 @@ void bindWriteImage(uint32_t unit, TextureHandle texture, ColorFormat format);
 
 void barrier(Barrier kind);
 
-// Hands the queued commands to the GPU now. The driver otherwise holds
-// them until the swap, so the GPU starts only after the CPU has recorded
-// the whole frame.
+// Does nothing in the Vulkan backend. It records one command buffer and
+// submits it once at the end of the frame, so no call can start the GPU
+// earlier.
 void flush();
 
 // The number of the frame that is being recorded.
