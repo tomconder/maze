@@ -56,9 +56,9 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
   is a `gpu/` class that owns it: `CubeMap` and `CubeFaceTarget` (cube faces),
   `LayerTarget` (array or cube array layers, one depth buffer), `MultiTarget`
   (several colours and a sampled depth), `RenderTarget`, `StorageTexture` (a
-  compute shader writes it), `TilingTexture` (small repeating data) and
-  `OcclusionQueries`. Draws go through `drawArrays`, `drawArraysInstanced`,
-  `drawIndexed` and `multiDrawIndexed` in `gpu/commands.hpp`.
+  compute shader writes it) and `TilingTexture` (small repeating data). Draws
+  go through `drawArrays`, `drawArraysInstanced`, `drawIndexed` and
+  `multiDrawIndexed` in `gpu/commands.hpp`.
   * `render/draw/` - `Quad`, `Sprite`, `SpriteAtlas`, `BitmapFont`, `Cube`,
     `ScreenQuad`, and `DrawList`. `Quad`, `Sprite` and `BitmapFont` draw only
     through a `DrawList`; their render calls are private.
@@ -67,11 +67,10 @@ through these backends rather than calling GLFW/Vulkan/OS APIs directly.
     `ReflectionProbe`, `PlanarReflection`.
   * `render/effect/` - `Bloom`, `FXAA`, `TAA`, `Ssao`, `Ssr`,
     `Upscale`.
-  * `render/visibility/` - `DepthPrepass`, `HiZCuller` (the default occlusion
-    cull: a depth pyramid and a compute test, with the answers read back one
-    frame later through a `SSBO::Access::HostRead` buffer), `OcclusionCuller`
-    (the query path, behind `--capture-occlusion=queries`). Read a GPU result
-    on the CPU only after `gpu::frameFinished(frame)`.
+  * `render/visibility/` - `DepthPrepass`, `HiZCuller` (the occlusion cull: a
+    depth pyramid and a compute test, with the answers read back one frame
+    later through a `SSBO::Access::HostRead` buffer). Read a GPU result on the
+    CPU only after `gpu::frameFinished(frame)`.
 * `gpu/debug/` - GPU diagnostics/profiler, debug-build only.
 * `platform/{windows,linux}/core/*file.*` - the only OS-specific file I/O
   shims; everything else is GLFW-portable.

@@ -1,6 +1,6 @@
 #pragma once
 
-// The query pools of OcclusionQueries and GpuTimer. A set has a pool for each
+// The query pools of GpuTimer. A set has a pool for each
 // frame slot, or one pool when poolCount is 1. Render thread only.
 
 #include "gpu/vulkan/vulkan.hpp"
@@ -13,8 +13,6 @@ namespace sponge::gpu::vulkan {
 
 struct QuerySet {
     std::array<VkQueryPool, framesInFlight> pools{};
-    // The pool of the last use of each query, or -1 for a query not used yet.
-    std::vector<int> lastSlot;
 };
 
 // Returns an id above 0, or 0 when a pool failed.
