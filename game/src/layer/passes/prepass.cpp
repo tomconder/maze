@@ -56,6 +56,7 @@ Prepass::Prepass(const uint32_t width, const uint32_t height,
         .vertexShader   = "depthprepass_cube.vert",
         .fragmentShader = "depthprepass.frag",
     });
+    setOcclusionMode(OcclusionMode::HiZ);
 }
 
 Prepass::ObjectUniforms

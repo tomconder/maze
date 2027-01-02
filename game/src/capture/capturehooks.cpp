@@ -149,8 +149,8 @@ bool CaptureHooks::hasOff(const std::string_view name) const {
 void CaptureHooks::enable(layer::MazeLayer& layer) {
     frameCapture.emplace(frames, nanStats);
     layer.lodOff = hasOff("lod");
-    if (occlusion == "hiz") {
-        layer.occlusionMode = layer::passes::OcclusionMode::HiZ;
+    if (occlusion == "queries") {
+        layer.occlusionMode = layer::passes::OcclusionMode::Queries;
     } else if (occlusion == "compare") {
         layer.occlusionMode = layer::passes::OcclusionMode::Compare;
     }
