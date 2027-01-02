@@ -111,7 +111,8 @@ Runs `--capture-frames 120` twice, once as the scene ships and once with
 `--capture-lights=8`, and compares each linear scene image and each back
 buffer image to `tests/golden/<case>.json` and `<case>-backbuffer.json`, the
 mean of each 50x50 block. It fails on a block
-that moves more than 3%, on NaN or Inf, and on a near-black image. The
+that moves more than 3%, on NaN or Inf, and on a near-black image. It also
+fails on any Vulkan validation message, and on a build without validation. The
 reference depends on the GPU and driver: after a driver change or an intended
 render change, run it again with `--update` and review the picture. Flags after
 `--` go to `maze.exe`, for example `-- --capture-off=shadow`.
