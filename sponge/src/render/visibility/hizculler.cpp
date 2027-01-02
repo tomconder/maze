@@ -115,6 +115,7 @@ void HiZCuller::cull(const gpu::TextureHandle               depth,
     }
     boundsBuffer.bindBase(boundsBinding);
     results[culls % resultSlots]->bindBase(visibilityBinding);
+    slotFrame[culls % resultSlots] = gpu::currentFrame();
 
     cullShader->setMat4("viewProj", viewProj);
     cullShader->setFloat3("eyePos", eyePos);
@@ -132,15 +133,20 @@ void HiZCuller::cull(const gpu::TextureHandle               depth,
 }
 
 void HiZCuller::pollResults() {
-    // The cull before the last one wrote this slot, and its frame has ended.
-    if (culls < resultSlots) {
-        return;
-    }
+    // The newest cull first. Its frame may still run, and then the cull before
+    // it, a frame older, has finished.
+    for (uint64_t age = 1; age <= resultSlots && age <= culls; age++) {
+        const size_t slot = (culls - age) % resultSlots;
+        if (!gpu::frameFinished(slotFrame[slot])) {
+            continue;
+        }
 
-    results[culls % resultSlots]->read(readback.data(),
-                                       readback.size() * sizeof(uint32_t));
-    for (size_t i = 0; i < visible.size(); i++) {
-        visible[i] = readback[i] != 0 ? 1 : 0;
+        results[slot]->read(readback.data(),
+                            readback.size() * sizeof(uint32_t));
+        for (size_t i = 0; i < visible.size(); i++) {
+            visible[i] = readback[i] != 0 ? 1 : 0;
+        }
+        return;
     }
 }
 

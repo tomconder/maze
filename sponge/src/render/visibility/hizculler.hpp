@@ -19,7 +19,8 @@ namespace sponge::render {
 // Occlusion culling against a depth pyramid. cull() builds the pyramid from a
 // depth image, tests every object box against it on the GPU and leaves the
 // answers in a buffer. The answers reach the CPU two frames later, so
-// pollResults() reads what an earlier cull wrote. An object stays visible until
+// pollResults() reads the newest cull that the GPU has finished, which is the
+// cull of the last frame when that frame is done. An object stays visible until
 // its first answer arrives. Call cull() outside a render pass.
 class HiZCuller {
 public:
@@ -48,7 +49,7 @@ public:
 
 private:
     // The cull writes one of these and pollResults() reads the other: a
-    // buffer is free to read once its frame has ended.
+    // buffer is free to read once its frame has finished.
     static constexpr size_t resultSlots = 2;
 
     void createPyramid();
@@ -64,6 +65,8 @@ private:
     std::vector<uint8_t>                                visible;
     std::vector<uint32_t>                               readback;
     uint64_t                                            culls = 0;
+    // The frame of the cull that wrote each result slot.
+    std::array<uint64_t, resultSlots> slotFrame{};
 };
 
 }  // namespace sponge::render
