@@ -175,6 +175,10 @@ void disableScissor() {
 // starts after the CPU has recorded the whole frame.
 void flush() {}
 
+void waitIdle() {
+    vkDeviceWaitIdle(vulkan::state().device.device);
+}
+
 uint64_t currentFrame() {
     return vulkan::state().frameNumber;
 }

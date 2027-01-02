@@ -62,6 +62,7 @@ public:
     // Start of onUpdate(): moves the camera whatever the UI holds, so the run
     // does not measure a still camera.
     void beforeUpdate(layer::MazeLayer& layer) const;
+    void beforeRender() const;
     // The time an animation advances by in one update. A frame capture uses a
     // fixed step, so the pose of each captured frame does not depend on how
     // fast the run goes.
@@ -103,6 +104,9 @@ private:
     bool        offApplied = false;
     // queries, hiz or compare; see docs/capture-flags.md.
     std::string occlusion;
+    // Wait for the GPU at the start of every frame, so that a result that
+    // arrives a frame late has arrived exactly one frame late.
+    bool syncFrames = false;
     // World units per update along +X, with the yaw fixed, instead of turning.
     float                               walk         = 0.F;
     uint32_t                            cascades     = 0;

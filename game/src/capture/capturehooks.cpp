@@ -3,6 +3,7 @@
 #include "capture/menucapturelayer.hpp"
 #include "capture/menudump.hpp"
 #include "debug/profiler.hpp"
+#include "gpu/commands.hpp"
 #include "gpu/readback.hpp"
 #include "layer/mazelayer.hpp"
 #include "logging/log.hpp"
@@ -46,6 +47,8 @@ CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
             hooks.nanStats = true;
         } else if (args[i].starts_with("--capture-off=")) {
             hooks.off = std::string(args[i].substr(14));
+        } else if (args[i] == "--capture-sync") {
+            hooks.syncFrames = true;
         } else if (args[i].starts_with("--capture-occlusion=")) {
             hooks.occlusion = std::string(args[i].substr(20));
         } else if (args[i].starts_with("--capture-walk=")) {
@@ -159,6 +162,12 @@ void CaptureHooks::enable(layer::MazeLayer& layer) {
         layer.edit([this](auto& s) {
             s.numLights = std::min(lights, ClusteredLights::maxLights);
         });
+    }
+}
+
+void CaptureHooks::beforeRender() const {
+    if (syncFrames) {
+        sponge::gpu::waitIdle();
     }
 }
 

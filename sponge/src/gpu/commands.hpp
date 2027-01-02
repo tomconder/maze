@@ -109,6 +109,11 @@ void barrier(Barrier kind);
 // the whole frame.
 void flush();
 
+// Blocks until the GPU has finished every submitted frame. For a capture run
+// that needs the answer of a query or a compute pass a frame after it is
+// asked for.
+void waitIdle();
+
 // The number of the frame that is being recorded.
 uint64_t currentFrame();
 

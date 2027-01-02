@@ -31,6 +31,11 @@ maze.exe --capture-frames=600 --dump-nan-stats
   depth pyramid and a compute cull. `compare` runs both, draws with the
   queries, and logs at exit how many objects each one hid and on how many they
   differ.
+* `--capture-sync`: wait for the GPU at the start of every frame. The
+  occlusion queries and the Hi-Z cull then both answer exactly one frame
+  late, so `--capture-occlusion=compare` on a moving camera compares like with
+  like. Without it the query delay depends on GPU timing. Frame times are not
+  meaningful with it.
 * `--capture-walk=D`: with `--capture-frames`, move the camera D world units
   per update along +X and keep its yaw fixed, instead of turning it. The
   camera stops at the scene's collision meshes. A turn

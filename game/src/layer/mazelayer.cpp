@@ -915,6 +915,8 @@ void MazeLayer::onRender() {
         gpuTimer->nextFrame();
     }
 
+    Maze::get().getCaptureHooks().beforeRender();
+
     // Pick up whichever occlusion queries resolved since last frame, before
     // any pass decides what's visible.
     {
