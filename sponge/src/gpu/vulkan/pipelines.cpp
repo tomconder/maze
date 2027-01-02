@@ -12,9 +12,8 @@ namespace sponge::gpu::vulkan {
 
 namespace {
 
-constexpr std::array<VkDynamicState, 3> dynamicStates{
-    VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
-    VK_DYNAMIC_STATE_DEPTH_BIAS
+constexpr std::array<VkDynamicState, 2> dynamicStates{
+    VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR
 };
 
 struct ProgramLayout {
@@ -140,7 +139,6 @@ void fillKey(std::vector<uint32_t>& key, const uint32_t program,
         static_cast<uint32_t>(pass.flip),
         pass.colorCount,
         static_cast<uint32_t>(pass.depth),
-        draw.polygonOffset,
         draw.layout.stride,
     });
     for (uint32_t i = 0; i < pass.colorCount; i++) {
@@ -226,8 +224,7 @@ VkPipeline buildPipeline(const Program& program, const ProgramLayout& layout,
                                                         VK_CULL_MODE_NONE;
     raster.frontFace = pictureCcw == flipped ? VK_FRONT_FACE_COUNTER_CLOCKWISE :
                                                VK_FRONT_FACE_CLOCKWISE;
-    raster.depthBiasEnable = draw.polygonOffset ? VK_TRUE : VK_FALSE;
-    raster.lineWidth       = 1.F;
+    raster.lineWidth = 1.F;
 
     VkPipelineMultisampleStateCreateInfo multisample{
         VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO

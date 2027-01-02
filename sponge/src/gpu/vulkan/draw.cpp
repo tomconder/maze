@@ -436,9 +436,6 @@ bool prepareDraw(const Topology topology) {
                           pipeline.pipeline);
         bound.pipeline = pipeline.pipeline;
     }
-    if (draw.polygonOffset) {
-        vkCmdSetDepthBias(commands, draw.offsetUnits, 0.F, draw.offsetFactor);
-    }
 
     {
         const vk::WaitTimer pushTimer(stat.push);
@@ -631,17 +628,6 @@ void multiDrawIndexed(const std::span<const IndexRange> ranges) {
                          range.instanceCount, range.firstIndex,
                          range.baseVertex, range.firstInstance);
     }
-}
-
-void enablePolygonOffset(const float factor, const float units) {
-    auto& draw         = vulkan::drawState();
-    draw.polygonOffset = true;
-    draw.offsetFactor  = factor;
-    draw.offsetUnits   = units;
-}
-
-void disablePolygonOffset() {
-    vulkan::drawState().polygonOffset = false;
 }
 
 }  // namespace sponge::gpu

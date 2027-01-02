@@ -63,9 +63,6 @@ void setColorMask(bool enabled);
 void setAttachmentColorMask(uint32_t attachment, bool red, bool green,
                             bool blue, bool alpha);
 
-void enablePolygonOffset(float factor, float units);
-void disablePolygonOffset();
-
 // On: blend with the global default, source alpha over the destination.
 void setAlphaBlend(bool enabled);
 
@@ -108,11 +105,6 @@ void barrier(Barrier kind);
 // them until the swap, so the GPU starts only after the CPU has recorded
 // the whole frame.
 void flush();
-
-// Blocks until the GPU has finished every submitted frame. For a capture run
-// that needs the answer of a query or a compute pass a frame after it is
-// asked for.
-void waitIdle();
 
 // The number of the frame that is being recorded.
 uint64_t currentFrame();

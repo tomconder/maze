@@ -43,8 +43,7 @@ double timestampMs(const uint64_t start, const uint64_t end) {
 
 uint32_t createQuerySet(const VkQueryType type, const uint32_t count,
                         const uint32_t poolCount) {
-    QuerySet set;
-    set.lastSlot.assign(count, -1);
+    QuerySet              set;
     VkQueryPoolCreateInfo info{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
     info.queryType  = type;
     info.queryCount = count;
