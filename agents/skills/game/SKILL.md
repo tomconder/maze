@@ -22,7 +22,8 @@ the `engine-core` and `platform-backends` skills.
   `layer/passes/prepass` (`.hpp` / `.cpp`) - passes taken out of `MazeLayer`.
   `Shadowpass` draws the cascades and the point light cubes.
   `Reflectionpass` owns the planar mirror image and the reflection probe.
-  `Prepass` owns the depth prepass, the occlusion queries and the light
+  `Prepass` owns the depth prepass, the occlusion culler (Hi-Z by default;
+  the queries run with `--capture-occlusion=queries`) and the light
   cubes. Each reads a `MazeRenderFrame` and runs on the render
   thread only; `MazeLayer` passes the shadows, screen size and GPU timer in
   per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.
@@ -205,11 +206,12 @@ the `engine-core` and `platform-backends` skills.
   `assets/scenes/maze.yaml`, not in settings; the debug sliders change them
   for the current run only.
 * `onRender()` calls `gpu::flush()` after the prepass and after the
-  opaque pass. The driver holds queued commands until the swap, so without
-  them the GPU starts only after the CPU has recorded the whole frame. A
-  release capture run showed 24% lower frame time with them, in a windowed
-  window. Keep them when reordering passes, and re-measure with the `cpu` line
-  of `capture_timing.txt`.
+  opaque pass. In the Vulkan backend `flush()` does nothing: the frame is one
+  command buffer and one submit, so the GPU starts only after the CPU has
+  recorded the whole frame, and the calls give no frame time gain. Starting the
+  GPU early needs a second command buffer and a semaphore (see the comment on
+  `flush()` in `gpu/vulkan/commands.cpp`). Keep the calls where they are as the
+  place such a split would go.
 * Each shadow cascade is drawn again only when its own matrix in
   `lightSpaceMatrices` changes, its cluster cut changes (the cut held in
   `shadowCachedCuts` differs from the frame's), or the map is rebuilt
