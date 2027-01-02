@@ -11,7 +11,8 @@ scene as it ships, and the scene with 8 point lights, which draws the point
 light cube shadows. The reference (tests/golden/<case>.json) holds the mean of
 each 50x50 pixel block, so it is a few KB and needs no image library. The check
 fails when a block moves more than 3% (plus 0.01 for dark blocks), when the
-image has a NaN or Inf, or when the image is nearly black.
+image has a NaN or Inf, or when the image is nearly black. It also fails on a
+Vulkan validation message, and on a build that does not run validation.
 
 The reference depends on the GPU and driver. Run --update after a driver change.
 
@@ -25,6 +26,7 @@ images are big and depend on the GPU, so keep DIR out of the repository.
 import array
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -44,6 +46,11 @@ RELATIVE = 0.03
 ABSOLUTE = 0.01
 MIN_MEAN = 0.01
 EXECUTABLE = "maze.exe" if os.name == "nt" else "maze"
+# Debug builds print the count at exit. Builds without validation do not.
+VALIDATION_COUNT = re.compile(r"^Vulkan validation messages: (\d+)$", re.MULTILINE)
+# The loader logs with the same prefix, but its messages do not count.
+VALIDATION_LOG = re.compile(r"^[EW].*\[GPU\] \[(?!Loader Message\]).*$", re.MULTILINE)
+MAX_LOG_LINES = 5
 
 
 def read_pfm(path):
@@ -130,13 +137,33 @@ def check_exact(name, data, width, height, exact_dir, save):
     return True
 
 
+def check_validation(name, run):
+    count = VALIDATION_COUNT.search(run.stderr)
+    if count is None:
+        print(f"FAIL {name}: no validation count; use a Debug build")
+        return False
+    if int(count[1]) > 0:
+        print(f"FAIL {name}: {count[1]} Vulkan validation messages",
+              *VALIDATION_LOG.findall(run.stdout)[:MAX_LOG_LINES], sep="\n  ")
+        return False
+    print(f"ok {name}: 0 Vulkan validation messages")
+    return True
+
+
 def check(folder, name, flags, update, exact_dir=None, save=False):
     # Absolute, because Linux resolves a relative program path against cwd.
-    subprocess.run(
+    run = subprocess.run(
         [str(folder.resolve() / EXECUTABLE), "--capture-frames", "120",
          "--capture-hidden", *flags],
-        cwd=folder, check=True, timeout=300, stdout=subprocess.DEVNULL,
+        cwd=folder, timeout=300, capture_output=True, encoding="utf-8",
+        errors="replace",
     )
+    if run.returncode != 0:
+        print(run.stderr, file=sys.stderr)
+        run.check_returncode()
+    if not check_validation(name, run):
+        return False
+
     results = []
     for stage, kind in STAGES.items():
         if stage in EXACT_ONLY and exact_dir is None:
