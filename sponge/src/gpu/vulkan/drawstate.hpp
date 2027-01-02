@@ -48,9 +48,6 @@ struct DrawState {
         masks.fill(allChannels);
         return masks;
     }();
-    bool  polygonOffset = false;
-    float offsetFactor  = 0.F;
-    float offsetUnits   = 0.F;
 };
 
 DrawState& drawState();

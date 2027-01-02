@@ -15,8 +15,8 @@ enum class CullMode : uint8_t { None, Back };
 enum class FrontFace : uint8_t { CounterClockwise, Clockwise };
 
 // The fixed function state a draw runs with. The defaults are the state
-// RendererAPI::init sets up for the whole run. The scissor rectangle and the
-// polygon offset are set apart, by setScissor() and enablePolygonOffset().
+// RendererAPI::init sets up for the whole run. The scissor rectangle is set
+// apart, by setScissor().
 struct PipelineState {
     bool      depthTest   = true;
     DepthFunc depthFunc   = DepthFunc::LessEqual;

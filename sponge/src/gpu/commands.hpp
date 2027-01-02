@@ -63,9 +63,6 @@ void setColorMask(bool enabled);
 void setAttachmentColorMask(uint32_t attachment, bool red, bool green,
                             bool blue, bool alpha);
 
-void enablePolygonOffset(float factor, float units);
-void disablePolygonOffset();
-
 // On: blend with the global default, source alpha over the destination.
 void setAlphaBlend(bool enabled);
 
