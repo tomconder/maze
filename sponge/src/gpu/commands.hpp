@@ -109,6 +109,13 @@ void barrier(Barrier kind);
 // the whole frame.
 void flush();
 
+// The number of the frame that is being recorded.
+uint64_t currentFrame();
+
+// True when the GPU has finished every command of a frame that came before the
+// current one, so the host can read what those commands wrote. Does not block.
+bool frameFinished(uint64_t frame);
+
 // Names the GPU calls between pushGroup() and popGroup() in a RenderDoc or
 // Nsight capture. Calls must pair. The name need not end in a null.
 void pushGroup(std::string_view name);

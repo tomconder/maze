@@ -175,6 +175,25 @@ void disableScissor() {
 // starts after the CPU has recorded the whole frame.
 void flush() {}
 
+uint64_t currentFrame() {
+    return vulkan::state().frameNumber;
+}
+
+bool frameFinished(const uint64_t frame) {
+    const auto& s = vulkan::state();
+    if (frame >= s.frameNumber) {
+        return false;
+    }
+    // The slot of an older frame is reused by now, and starting this frame
+    // waited for its fence.
+    if (s.frameNumber - frame >= vulkan::framesInFlight) {
+        return true;
+    }
+    return vkGetFenceStatus(s.device.device,
+                            s.frames[frame % vulkan::framesInFlight].fence) ==
+           VK_SUCCESS;
+}
+
 namespace {
 
 // The debug utils extension is on only when the instance asked for it.
