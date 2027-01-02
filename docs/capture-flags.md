@@ -26,16 +26,6 @@ maze.exe --capture-frames=600 --dump-nan-stats
   highest finite value, first hit), `capture_specks.txt` (frame and pixel of
   each scene-stage speck) and `capture_<stage>_first_hit.pfm`. N defaults to
   600 when `--capture-frames` is not given.
-* `--capture-occlusion=queries|hiz|compare`: choose what hides occluded
-  objects. `hiz` (default) uses a depth pyramid and a compute cull. `queries`
-  uses hardware occlusion queries. `compare` runs both, draws with the
-  queries, and writes to `capture_occlusion.txt` how many objects each one hid
-  and on how many they differ, counted after a 60 frame warm-up.
-* `--capture-sync`: wait for the GPU at the start of every frame. The
-  occlusion queries and the Hi-Z cull then both answer exactly one frame
-  late, so `--capture-occlusion=compare` on a moving camera compares like with
-  like. Without it the query delay depends on GPU timing. Frame times are not
-  meaningful with it.
 * `--capture-walk=D`: with `--capture-frames`, move the camera D world units
   per update along +X and keep its yaw fixed, instead of turning it. The
   camera stops at the scene's collision meshes. A turn

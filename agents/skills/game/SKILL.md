@@ -22,8 +22,7 @@ the `engine-core` and `platform-backends` skills.
   `layer/passes/prepass` (`.hpp` / `.cpp`) - passes taken out of `MazeLayer`.
   `Shadowpass` draws the cascades and the point light cubes.
   `Reflectionpass` owns the planar mirror image and the reflection probe.
-  `Prepass` owns the depth prepass, the occlusion culler (Hi-Z by default;
-  the queries run with `--capture-occlusion=queries`) and the light
+  `Prepass` owns the depth prepass, the Hi-Z occlusion cull and the light
   cubes. Each reads a `MazeRenderFrame` and runs on the render
   thread only; `MazeLayer` passes the shadows, screen size and GPU timer in
   per call. `layer/passes/gpupass.hpp` names a pass in the GPU timer.

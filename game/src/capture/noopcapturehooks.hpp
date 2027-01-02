@@ -54,7 +54,6 @@ public:
     void   setUp(Maze&) {}
     void   startLoad(Maze&) {}
     void   beforeUpdate(layer::MazeLayer&) {}
-    void   beforeRender() const {}
     double animationStep(const double elapsed) const {
         return elapsed;
     }

@@ -376,9 +376,6 @@ private:
     std::atomic<uint32_t> drawnRangeCount{ 0 };
     // Set only by --capture-off=lod, before the first frame: draw LOD0 always.
     bool lodOff = false;
-    // Hi-Z unless --capture-occlusion says otherwise, set before the first
-    // frame.
-    passes::OcclusionMode occlusionMode = passes::OcclusionMode::HiZ;
     // Set from renderGameObjects(), which is const (render-thread methods
     // are const throughout this class).
     mutable std::atomic<uint32_t> occlusionVisibleCount{ 0 };

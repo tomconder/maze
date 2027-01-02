@@ -8,8 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <format>
-#include <fstream>
 
 namespace game::layer::passes {
 using sponge::gpu::AssetManager;
@@ -17,7 +15,6 @@ using sponge::render::AlphaPass;
 using sponge::render::Cube;
 using sponge::render::DepthPrepass;
 using sponge::render::HiZCuller;
-using sponge::render::OcclusionCuller;
 using sponge::render::VelocityWrite;
 using thread::AntiAliasing;
 
@@ -28,11 +25,8 @@ enum class ObjectMotion : uint8_t { Static, Moving };
 Prepass::Prepass(const uint32_t width, const uint32_t height,
                  const size_t objectCount) :
     cube(std::make_unique<Cube>()),
-    occlusionCuller(std::make_unique<OcclusionCuller>(objectCount)),
-    depth(std::make_unique<DepthPrepass>(width, height)),
-    width(width),
-    height(height),
-    objectCount(objectCount) {
+    hizCuller(std::make_unique<HiZCuller>(width, height, objectCount)),
+    depth(std::make_unique<DepthPrepass>(width, height)) {
     depthPrepassShader = AssetManager::createShader({
         .name           = "depthprepass",
         .vertexShader   = "depthprepass.vert",
@@ -56,7 +50,6 @@ Prepass::Prepass(const uint32_t width, const uint32_t height,
         .vertexShader   = "depthprepass_cube.vert",
         .fragmentShader = "depthprepass.frag",
     });
-    setOcclusionMode(OcclusionMode::HiZ);
 }
 
 Prepass::ObjectUniforms
@@ -71,72 +64,17 @@ Prepass::ObjectUniforms
     };
 }
 
-Prepass::~Prepass() = default;
-
-void Prepass::setOcclusionMode(const OcclusionMode newMode) {
-    mode = newMode;
-    if (mode != OcclusionMode::Queries && !hizCuller) {
-        hizCuller = std::make_unique<HiZCuller>(width, height, objectCount);
-    }
-}
-
-void Prepass::resize(const uint32_t newWidth, const uint32_t newHeight) {
-    width  = newWidth;
-    height = newHeight;
+void Prepass::resize(const uint32_t width, const uint32_t height) {
     depth->resize(width, height);
-    if (hizCuller) {
-        hizCuller->resize(width, height);
-    }
+    hizCuller->resize(width, height);
 }
 
 void Prepass::pollOcclusion() {
-    if (mode != OcclusionMode::HiZ) {
-        occlusionCuller->pollResults();
-    }
-    if (mode == OcclusionMode::Queries) {
-        return;
-    }
     hizCuller->pollResults();
-    if (mode != OcclusionMode::Compare) {
-        return;
-    }
-
-    // An object stays visible until its first query answer, so the first
-    // frames would count Hi-Z answers as extra.
-    constexpr uint64_t warmupFrames = 60;
-    if (++compareTotals.frames <= warmupFrames) {
-        return;
-    }
-    for (size_t i = 0; i < objectCount; i++) {
-        const bool queryHides = !occlusionCuller->isVisible(i);
-        const bool hizHides   = !hizCuller->isVisible(i);
-        compareTotals.queryHidden += queryHides ? 1 : 0;
-        compareTotals.hizHidden += hizHides ? 1 : 0;
-        compareTotals.hizOnlyHidden += hizHides && !queryHides ? 1 : 0;
-        compareTotals.queryOnlyHidden += queryHides && !hizHides ? 1 : 0;
-    }
-
-    constexpr uint64_t reportEvery = 60;
-    if (compareTotals.frames % reportEvery == 0) {
-        writeCompareReport();
-    }
-}
-
-void Prepass::writeCompareReport() const {
-    // A file, not the log: release builds compile SPONGE_INFO out.
-    std::ofstream out("capture_occlusion.txt");
-    out << std::format(
-        "frames={} queryHidden={} hizHidden={} hizHidOnly={} queryHidOnly={}\n",
-        compareTotals.frames, compareTotals.queryHidden,
-        compareTotals.hizHidden, compareTotals.hizOnlyHidden,
-        compareTotals.queryOnlyHidden);
 }
 
 bool Prepass::visible(const size_t object) const {
-    if (mode == OcclusionMode::HiZ) {
-        return hizCuller->isVisible(object);
-    }
-    return occlusionCuller->isVisible(object);
+    return hizCuller->isVisible(object);
 }
 
 size_t Prepass::draw(const thread::MazeRenderFrame& frame,
@@ -248,23 +186,12 @@ size_t Prepass::draw(const thread::MazeRenderFrame& frame,
     return drawn;
 }
 
-void Prepass::queryOcclusion(
+void Prepass::cullOcclusion(
     const thread::MazeRenderFrame&         frame,
     const std::vector<sponge::math::AABB>& bounds) const {
-    SPONGE_PROFILE_SECTION("renderOcclusionQueries");
-    if (mode != OcclusionMode::Queries) {
-        hizCuller->cull(depth->getDepthTexture(), bounds, frame.cameraMVP,
-                        frame.cameraPos);
-    }
-    if (mode == OcclusionMode::HiZ) {
-        return;
-    }
-    // Test every object's AABB against the depth prepass just rasterized.
-    // The query writes no depth, so it can't perturb the buffer the opaque
-    // pass is about to blit and depth-test against.
-    depth->bind();
-    occlusionCuller->query(bounds, frame.cameraMVP, frame.cameraPos);
-    depth->unbind();
+    SPONGE_PROFILE_SECTION("renderOcclusionCull");
+    hizCuller->cull(depth->getDepthTexture(), bounds, frame.cameraMVP,
+                    frame.cameraPos);
 }
 
 void Prepass::drawLightCubes(const thread::MazeRenderFrame& frame,

@@ -3,7 +3,6 @@
 #include "capture/menucapturelayer.hpp"
 #include "capture/menudump.hpp"
 #include "debug/profiler.hpp"
-#include "gpu/commands.hpp"
 #include "gpu/readback.hpp"
 #include "layer/mazelayer.hpp"
 #include "logging/log.hpp"
@@ -47,10 +46,6 @@ CaptureHooks CaptureHooks::parse(const int argc, char** argv) {
             hooks.nanStats = true;
         } else if (args[i].starts_with("--capture-off=")) {
             hooks.off = std::string(args[i].substr(14));
-        } else if (args[i] == "--capture-sync") {
-            hooks.syncFrames = true;
-        } else if (args[i].starts_with("--capture-occlusion=")) {
-            hooks.occlusion = std::string(args[i].substr(20));
         } else if (args[i].starts_with("--capture-walk=")) {
             parseNumber(args[i].substr(15), hooks.walk);
         } else if (args[i].starts_with("--capture-menu=")) {
@@ -149,11 +144,6 @@ bool CaptureHooks::hasOff(const std::string_view name) const {
 void CaptureHooks::enable(layer::MazeLayer& layer) {
     frameCapture.emplace(frames, nanStats);
     layer.lodOff = hasOff("lod");
-    if (occlusion == "queries") {
-        layer.occlusionMode = layer::passes::OcclusionMode::Queries;
-    } else if (occlusion == "compare") {
-        layer.occlusionMode = layer::passes::OcclusionMode::Compare;
-    }
     if (cascades != 0) {
         layer.setShadowCascades(cascades);
     }
@@ -162,12 +152,6 @@ void CaptureHooks::enable(layer::MazeLayer& layer) {
         layer.edit([this](auto& s) {
             s.numLights = std::min(lights, ClusteredLights::maxLights);
         });
-    }
-}
-
-void CaptureHooks::beforeRender() const {
-    if (syncFrames) {
-        sponge::gpu::waitIdle();
     }
 }
 

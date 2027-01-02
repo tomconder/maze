@@ -915,13 +915,10 @@ void MazeLayer::onRender() {
         gpuTimer->nextFrame();
     }
 
-    Maze::get().getCaptureHooks().beforeRender();
-
-    // Pick up whichever occlusion queries resolved since last frame, before
-    // any pass decides what's visible.
+    // Pick up the newest Hi-Z results that finished, before any pass decides
+    // what's visible.
     {
         SPONGE_PROFILE_SECTION("occlusion poll");
-        prepass->setOcclusionMode(occlusionMode);
         prepass->pollOcclusion();
     }
 
@@ -950,10 +947,10 @@ void MazeLayer::onRender() {
         prepass->draw(frame, sceneDesc.lighting.point.debugCubeScale);
     gpuEnd();
 
-    // Occlusion queries against the depth just rasterized —
+    // Hi-Z cull against the depth just rasterized —
     // results feed next frame's occlusion skip, not this one's.
     gpuBegin("occlusion");
-    prepass->queryOcclusion(frame, objectWorldBounds);
+    prepass->cullOcclusion(frame, objectWorldBounds);
     gpuEnd();
     // Start the GPU on the prepass while the CPU records the opaque pass.
     sponge::gpu::flush();
